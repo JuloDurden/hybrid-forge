@@ -57,7 +57,7 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
 
   return (
     <section className="card reps">
-      <div className="between"><span className="overline">Reps du jour · {target} par mouvement</span><span className="muted small">{saving === 'pending' ? 'enregistrement…' : saving === 'error' ? 'échec, réessaie' : s > 0 ? `🔥 ${s} jour${s > 1 ? 's' : ''} d'affilée` : ''}</span></div>
+      <div className="between"><span className="overline">Quickies · {target} reps par mouvement</span><span className="muted small">{saving === 'pending' ? 'enregistrement…' : saving === 'error' ? 'échec, réessaie' : s > 0 ? `🔥 ${s} jour${s > 1 ? 's' : ''} d'affilée` : ''}</span></div>
       {!loaded ? <span className="muted small">Chargement…</span> : (
         <>
           {todayMoves.length === 0

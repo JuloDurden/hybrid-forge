@@ -73,7 +73,7 @@ export function Summary({ data, config }: { data: AppData; config: RepoConfig })
 
   // ---- Séance du jour
   const todayPlanned = data.calendar.filter((c) => c.date === today)
-  const todayDone = sessionsOf(weekActs.filter((a) => a.start.startsWith(today)), rules).filter((s) => s.category !== 'warmup' && s.category !== 'walk')
+  const todayDone = sessionsOf(weekActs.filter((a) => a.start.startsWith(today)), rules).filter((s) => s.category !== 'warmup' && s.category !== 'walk' && s.category !== 'quick')
 
   // ---- Charge 6 semaines
   const weeks = Array.from({ length: 6 }, (_, i) => {
@@ -87,7 +87,7 @@ export function Summary({ data, config }: { data: AppData; config: RepoConfig })
   const loadMax = Math.max(1, ...weeks.map((w) => w.load))
 
   // ---- Dernières séances
-  const recent = sessionsOf(data.activities.slice(0, 120), rules).filter((s) => s.category !== 'warmup' && s.category !== 'walk').reverse().slice(0, 5)
+  const recent = sessionsOf(data.activities.slice(0, 120), rules).filter((s) => s.category !== 'warmup' && s.category !== 'walk' && s.category !== 'quick').reverse().slice(0, 5)
 
   async function sync() {
     setSyncMsg('Envoi…')
@@ -198,7 +198,8 @@ export function Summary({ data, config }: { data: AppData; config: RepoConfig })
             const d = addDays(monday, i)
             const ds = isoDay(d)
             const all = sessionsOf(weekActs.filter((a) => a.start.startsWith(ds)), rules)
-            const sess = all.filter((s) => s.category !== 'warmup' && s.category !== 'walk')
+            const sess = all.filter((s) => s.category !== 'warmup' && s.category !== 'walk' && s.category !== 'quick')
+            const quick = all.filter((s) => s.category === 'quick')
             const walk = Math.round(all.filter((s) => s.category === 'walk').reduce((t, s) => t + s.durationS, 0) / 60)
             const planned = data.calendar.filter((c) => c.date === ds)
             if (i >= 5 && !sess.length && !planned.length) return null
@@ -220,6 +221,7 @@ export function Summary({ data, config }: { data: AppData; config: RepoConfig })
                 ))}
                 {!sess.length && !planned.length && <span className="small muted">Repos</span>}
                 {walk > 0 && <span className="small" style={{ color: 'var(--walk)' }}>+ {walk}' de marche avec Willow</span>}
+                {quick.length > 0 && <span className="small" style={{ color: 'var(--quick)' }}>+ {quick.length} quickie{quick.length > 1 ? 's' : ''}</span>}
                 {sess.length > 0 && <span className="tag">{[...new Set(sess.flatMap((x) => x.activities.map((a) => (a.source === 'healthfit' ? 'Apple Watch' : 'Garmin'))))].join(' + ')}</span>}
               </div>
             )

@@ -106,7 +106,7 @@ export async function loadAll(c: RepoConfig): Promise<AppData> {
 
 // ---------- Catégories ----------
 
-export type Category = 'run' | 'strength' | 'wod' | 'mobility' | 'warmup' | 'walk' | 'other'
+export type Category = 'run' | 'strength' | 'wod' | 'mobility' | 'warmup' | 'walk' | 'quick' | 'other'
 
 export const CATEGORY_META: Record<Category, { label: string; color: string }> = {
   run: { label: 'Course', color: 'var(--run)' },
@@ -115,7 +115,8 @@ export const CATEGORY_META: Record<Category, { label: string; color: string }> =
   mobility: { label: 'Mobilité', color: 'var(--mobility)' },
   warmup: { label: 'Échauffement', color: 'var(--muted)' },
   walk: { label: 'Marche', color: 'var(--walk)' },
-  other: { label: 'Reps du jour / autre', color: 'var(--muted)' },
+  quick: { label: 'Quickies', color: 'var(--quick)' },
+  other: { label: 'Autre', color: 'var(--muted)' },
 }
 
 const RUN_TYPES = new Set(['running', 'treadmill_running', 'trail_running', 'track_running', 'virtual_run', 'indoor_running'])
@@ -134,7 +135,7 @@ export function categorize(a: Activity, rules: Profile['activityRules'] = DEFAUL
   const name = ` ${(a.name || '').toLowerCase()} `
   const has = (ps: string[]) => ps.some((p) => name.includes(p))
   if (WALK_TYPES.has(a.type)) return 'walk'
-  if (name.includes('reps du jour') || name.trimStart().startsWith('reps ·')) return 'other' // défi quotidien : suivi dans sa carte, hors séances et anneaux
+  if (name.includes('reps du jour') || name.trimStart().startsWith('reps ·')) return 'quick' // Quickies (reps du jour) : comptent dans la charge et les stats, pas dans le plan ni les anneaux
   if (RUN_TYPES.has(a.type)) return has(rules.wodNamePatterns) ? 'wod' : 'run'
   if (MOBILITY_TYPES.has(a.type)) return 'mobility'
   if (a.type === 'hiit') return 'wod'
@@ -216,7 +217,7 @@ export function sessionsOf(acts: Activity[], rules?: Profile['activityRules']): 
     if (cat === 'other') continue
     const t = new Date(a.start.replace(' ', 'T')).getTime()
     const sameDay = cur && cur.start.slice(0, 10) === a.start.slice(0, 10)
-    if (cur && sameDay && t - lastEnd < 20 * 60000 && cat !== 'walk' && cur.category !== 'walk') {
+    if (cur && sameDay && t - lastEnd < 20 * 60000 && cat !== 'walk' && cur.category !== 'walk' && cat !== 'quick' && cur.category !== 'quick') {
       cur.activities.push(a)
       cur.durationS += a.durationS || 0
       cur.load += a.load || 0

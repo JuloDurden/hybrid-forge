@@ -15,6 +15,7 @@
   --wod: #f472b6;
   --mobility: #a3e635;
   --walk: #5eead4;
+  --quick: #c4b5fd;
   --good: #34d399;
   --warn: #fbbf24;
   --bad: #f87171;
@@ -436,3 +437,13 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 .reps-week i { width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; min-height: 3px; display: block; }
 .reps-week span { font-size: 10px; color: var(--muted); }
 .reps-list { display: flex; flex-direction: column; gap: 8px; }
+.clickable { cursor: pointer; }
+.plan-day.clickable:hover, .plan-sess.clickable:hover { outline: 1px solid var(--surface-3); }
+.plan-sess.clickable { border-radius: 10px; padding: 4px; margin: -4px; }
+.ps { display: flex; flex-direction: column; gap: 14px; }
+.ps-block { background: var(--surface-2); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.ps-block.ps-main { border: 1px solid var(--surface-3); }
+.ps-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ps-table th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; padding: 4px 6px; }
+.ps-table td { padding: 6px; border-top: 1px solid var(--border); }
+.ps-table .r { text-align: right; white-space: nowrap; }

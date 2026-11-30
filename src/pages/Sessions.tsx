@@ -7,9 +7,9 @@ import { buildCalendar, loadState, PLANS, type Instance } from '../lib/plans'
 import { loadMine, saveMine, WMOVES, type Wod } from '../lib/wod'
 import { blocks, fmtKg, fmtMinSec, fmtPace, hrDrift, loadLaps, topSet, type Lap, loadFeel, loadSets, redoSteps, saveFeel, trend, volume, type ExerciseBlock, type Feel, type Trend } from '../lib/sessions'
 
-type Filter = 'all' | 'run' | 'strength' | 'wod' | 'mobility' | 'walk'
+type Filter = 'all' | 'run' | 'strength' | 'wod' | 'mobility' | 'walk' | 'quick'
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Tout' }, { id: 'run', label: 'Course' }, { id: 'strength', label: 'Muscu' }, { id: 'wod', label: 'WOD' }, { id: 'mobility', label: 'Mobilité' }, { id: 'walk', label: 'Marche' },
+  { id: 'all', label: 'Tout' }, { id: 'run', label: 'Course' }, { id: 'strength', label: 'Muscu' }, { id: 'wod', label: 'WOD' }, { id: 'mobility', label: 'Mobilité' }, { id: 'walk', label: 'Marche' }, { id: 'quick', label: 'Quickies' },
 ]
 const TREND_COLOR: Record<Trend['kind'], string> = { record: 'var(--warn)', first: 'var(--muted)', up: 'var(--good)', same: 'var(--muted)', down: 'var(--bad)' }
 const TREND_ICON: Record<Trend['kind'], string> = { record: '🏅', first: '✦', up: '↑', same: '=', down: '↓' }

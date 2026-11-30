@@ -52,7 +52,7 @@ export function moveOfGarmin(cat: string | null, ex: string | null): string {
   if (cat === 'SQUAT') return 'squats'
   return 'autres'
 }
-export const isRepsActivity = (name: string) => /^\s*reps ·|reps du jour/i.test(name)
+export const isRepsActivity = (name: string) => /^\s*(reps|quickie) ·|reps du jour/i.test(name)
 
 /** Reps des séances « reps du jour » faites avec la montre, par jour et par mouvement. */
 export async function loadWatchReps(c: RepoConfig, data: AppData, from: string) {

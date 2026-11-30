@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, categorize, isoDay, parseDay, type AppData } from '../lib/data'
 import { triggerSync, type RepoConfig } from '../lib/github'
 import { loadFeel, type Feel } from '../lib/sessions'
+import { PlanSessionDetail } from '../components/PlanSession'
 import {
   buildCalendar, COLOR, criteria, EMPTY, gates, KIND_COLOR, loadState, nextMonday, PLANS, proposals, saveState,
   publishSchedule, scheduleOf, SEND_MODES, walkMinutes, type Adjust, type Instance, type PlanState, type PlanT,
@@ -33,6 +34,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
   const sha = useRef<string | null>(null)
   const [msg, setMsg] = useState<{ t: string; err?: boolean } | null>(null)
   const [view, setView] = useState<PlanT | null>(null)
+  const [sess, setSess] = useState<{ inst?: Instance; t: Instance['t'] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [feel, setFeel] = useState<Record<string, Feel>>({})
   const today = isoDay(new Date())
@@ -195,7 +197,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                   const [c, l] = ST_LABEL[x.status]
                   const title = x.ov?.mobility ? 'Mobilité sciatique 15\'' : x.t.title
                   return (
-                    <div key={x.id} className={`plan-day ${x.status}`}>
+                    <div key={x.id} className={`plan-day ${x.status} clickable`} onClick={() => setSess({ inst: x, t: x.t })}>
                       <span className="plan-date">{fmtDate(x.date)}</span>
                       <span className="plan-kind" style={{ background: x.ov?.mobility ? 'var(--mobility)' : KIND_COLOR[x.t.kind] }} />
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -260,6 +262,17 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
         </div>
       )}
 
+      {sess && (
+        <div className="drawer-bg" onClick={() => setSess(null)}>
+          <div className="drawer" onClick={(e) => e.stopPropagation()}>
+            <button className="drawer-close" onClick={() => setSess(null)} aria-label="Fermer">✕</button>
+            {sess.inst && <span className="muted small" style={{ textTransform: 'capitalize' }}>{fmtDate(sess.inst.date, { weekday: 'long', day: 'numeric', month: 'long' })} · {ST_LABEL[sess.inst.status][1]}</span>}
+            <PlanSessionDetail t={sess.t} min={sess.inst?.min} note={sess.inst?.note} mobilityOverride={sess.inst?.ov?.mobility} />
+            {sess.inst && (sess.inst.status === 'planned' || sess.inst.status === 'today') && <span className="muted small">⌚ Arrive sur la 965 automatiquement {(st.sendMode ?? 'day') === 'day' ? 'la veille au soir' : 'le dimanche précédent'}, échauffement et retour au calme compris.</span>}
+          </div>
+        </div>
+      )}
+
       {view && (
         <div className="drawer-bg" onClick={() => setView(null)}>
           <div className="drawer" onClick={(e) => e.stopPropagation()}>
@@ -272,7 +285,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
               <div key={wk.n} className="plan-week-detail">
                 <div className="between"><strong>Semaine {wk.n} · {view.phases?.find((p) => p.weeks.includes(wk.n))?.name}</strong><span className="muted small">{wk.sessions.reduce((n, s) => n + s.min, 0)}' au total</span></div>
                 {wk.sessions.map((s, k) => (
-                  <div key={k} className="plan-sess"><span className="plan-kind" style={{ background: KIND_COLOR[s.kind] }} /><span className="muted small" style={{ width: 34 }}>{'LMMJV'[s.d]}</span><div style={{ flex: 1 }}><span className="small"><b>{s.title}</b>{s.key ? ' · clé' : ''}</span><div className="muted small">{s.detail}</div></div><span className="muted small">{s.min}'</span></div>
+                  <div key={k} className="plan-sess clickable" onClick={() => { setView(null); setSess({ t: s }) }}><span className="plan-kind" style={{ background: KIND_COLOR[s.kind] }} /><span className="muted small" style={{ width: 34 }}>{'LMMJV'[s.d]}</span><div style={{ flex: 1 }}><span className="small"><b>{s.title}</b>{s.key ? ' · clé' : ''}</span><div className="muted small">{s.detail}</div></div><span className="muted small">{s.min}'</span></div>
                 ))}
                 <span className="muted small">Passage : {wk.criteria.sessions} séances mini, douleur ≤ {wk.criteria.pain}/10{wk.criteria.runHr ? ', au moins la moitié des courses sous la FC cible' : ''}.</span>
               </div>

@@ -6,7 +6,7 @@ import { combine, daySuccess, loadReps, loadWatchReps, REP_MOVES, type RepsFile 
 import { buildReverse, loadLibraryData, type ExerciseHistory, type Overrides } from '../lib/library'
 
 type Period = 12 | 26 | 52
-const CATS: Category[] = ['run', 'strength', 'wod', 'mobility']
+const CATS: Category[] = ['run', 'strength', 'wod', 'mobility', 'quick']
 const wk = (d: string) => isoDay(mondayOf(parseDay(d)))
 const short = (d: string) => `${+d.slice(8)}/${+d.slice(5, 7)}`
 const fr1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',')
