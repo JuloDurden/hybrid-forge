@@ -49,7 +49,7 @@ PULL_2 = [mv("dead-hang", 25), mv("scap-pull", 8), mv("negative-pull-up", 3), mv
 PULL_3 = [mv("scap-pull", 8), mv("banded-pull-up", 5), mv("negative-pull-up", 3), mv("ring-row", 12), mv("knee-raise", 10)]
 
 REPRISE = dict(
-    id="reprise", name="Reprise en douceur", weeks_label="6 semaines", per_week="3 à 5 séances", color="lime",
+    id="reprise", name="Reprise course en douceur", weeks_label="6 semaines", per_week="3 à 5 séances", color="lime",
     desc="Après une blessure ou une coupure. Mobilité quotidienne, course-marche, muscu sans charge sur le dos, puis retour progressif au rythme normal.",
     tags=["Mobilité", "Course", "Muscu"],
     gates=["Mobilité sciatique faite au moins 4 fois cette semaine", "Douleur ≤ 2/10 au quotidien depuis 7 jours",
@@ -109,6 +109,91 @@ REPRISE = dict(
     ],
 )
 
+# ---------- Reprise : tout refortifier (8 semaines, sans course) ----------
+def S(key, sets, reps, load=None):
+    return {k: v for k, v in dict(key=key, sets=sets, reps=reps, load=load).items() if v is not None}
+
+
+def series(d, title, moves, minutes, kind="strength", key=False, rest=75, warm="act-bas", cool="cl-sciatique"):
+    return dict(d=d, kind=kind, title=title, min=minutes, key=key, detail=None,
+                wod=dict(format="sets", rest=rest, moves=moves, warmup=dict(protocol=warm, minutes=8), cooldown=dict(protocol=cool, minutes=8)),
+                _s=[(m["key"], m["sets"], m["reps"], m.get("load")) for m in moves])
+
+
+def metcon(d, title, wod, minutes, detail, key=False, warm="act-wod", cool="cl-sciatique"):
+    return dict(d=d, kind="wod", title=title, detail=detail, min=minutes, key=key,
+                wod=dict(wod, warmup=dict(protocol=warm, minutes=8), cooldown=dict(protocol=cool, minutes=8)))
+
+
+def week_force(n, sess, crit):
+    return dict(n=n, criteria=dict(sessions=crit, pain=2, runHr=0), sessions=sess)
+
+
+# charges : reprise après 5 semaines d'arrêt, ~60-70 % des charges de travail d'août, +2,5 kg max par séance sur les tirages et charnières (dos)
+FORCE = dict(
+    id="reprise-force", name="Reprise : tout refortifier", weeks_label="8 semaines", per_week="3 à 5 séances", color="lime",
+    desc="Après la sciatique, sans course : muscu haltères puis barre, tractions élastiques, metcons à faible impact. Les marches avec Willow assurent le foncier.",
+    tags=["Muscu", "Tractions", "WOD", "Mobilité"],
+    gates=["Plus de douleur sciatique au quotidien", "Plus de douleur qui descend dans la jambe", "Feu vert du médecin ou du kiné"],
+    rules=["Échauffement libre en plus : 10 à 15' de tapis (marche rapide ou course très facile, FC < 130).",
+           "À partir de la semaine 6, si tout va bien : une séance Apple Fitness+ tapis possible à la place du metcon.",
+           "Douleur > 2/10 pendant une séance ou le lendemain : la séance suivante devient une mobilité sciatique.",
+           "Charnière de hanche et rowing (RDL, rowing barre, swing) : +2,5 kg maximum d'une séance à l'autre.",
+           "Tractions : on avance d'un palier d'élastique seulement après 2 séances de 3 × 6 propres.",
+           "Une séance manquée n'est jamais rattrapée en doublant une journée."],
+    phases=[dict(name="Réactivation", weeks=[1, 2], color="lime"), dict(name="Reconstruction", weeks=[3, 4], color="blue"),
+            dict(name="Semaine allégée", weeks=[5], color="pink"), dict(name="Retour à la barre", weeks=[6, 7, 8], color="orange")],
+    weeks=[
+        week_force(1, [
+            series(1, "Full body haltères", [S("goblet-squat", 3, 10, 16), S("db-rdl", 3, 10, 12.5), S("db-bench", 3, 10, 15), S("db-row", 3, 10, 17.5), S("glute-bridge", 3, 12), S("bird-dog", 2, 8)], 45, key=True),
+            series(3, "Tractions et gainage", [S("scap-pull", 3, 8), S("banded-pull-up", 3, 5), S("ring-row", 3, 10), S("face-pull", 3, 12), S("knee-raise", 3, 8), S("bird-dog", 2, 8)], 40, kind="pull", key=True, warm="act-haut"),
+            metcon(4, "EMOM doux 12'", dict(format="emom", minutes=12, every=60, emom="alternate", moves=[mv("step-up", 10), mv("push-up", 8), mv("ring-row", 10), mv("air-squat", 12)]), 35, "Step-up, pompes, rowing TRX, squats · rythme confortable"),
+        ], 2),
+        week_force(2, [
+            series(0, "Full body haltères", [S("goblet-squat", 3, 12, 16), S("db-rdl", 3, 10, 15), S("db-bench", 3, 10, 17.5), S("db-row", 3, 10, 20), S("glute-bridge", 3, 15), S("bird-dog", 3, 8)], 45, key=True),
+            series(2, "Tractions et gainage", [S("scap-pull", 3, 8), S("banded-pull-up", 3, 6), S("negative-pull-up", 2, 3), S("ring-row", 3, 12), S("face-pull", 3, 12), S("knee-raise", 3, 10)], 40, kind="pull", key=True, warm="act-haut"),
+            metcon(4, "EMOM 16'", dict(format="emom", minutes=16, every=60, emom="alternate", moves=[mv("kb-swing", 10, 16), mv("push-up", 10), mv("ring-row", 10), mv("goblet-squat", 10, 16)]), 40, "Swing, pompes, rowing TRX, goblet squat"),
+        ], 3),
+        week_force(3, [
+            series(0, "Bas du corps haltères", [S("goblet-squat", 4, 10, 20), S("db-rdl", 3, 10, 17.5), S("reverse-lunge", 3, 8, 12.5), S("glute-bridge", 3, 15), S("knee-raise", 3, 10)], 45, key=True),
+            series(1, "Tractions et haut du corps", [S("scap-pull", 2, 8), S("banded-pull-up", 4, 5), S("db-press", 3, 10, 17.5), S("db-row", 3, 10, 22.5), S("push-up", 3, 12), S("face-pull", 3, 12)], 45, kind="pull", key=True, warm="act-haut"),
+            metcon(3, "AMRAP 12'", dict(format="amrap", minutes=12, moves=[mv("kb-swing", 12, 16), mv("ring-row", 10), mv("goblet-squat", 10, 16), mv("push-up", 8)]), 35, "Swing, rowing TRX, goblet squat, pompes"),
+            series(4, "Full body et core", [S("db-bench", 3, 10, 20), S("db-thruster", 3, 10, 12.5), S("farmer-carry", 3, 40, 22.5), S("rollout", 3, 6), S("kb-windmill", 2, 6, 6)], 40, warm="act-wod"),
+        ], 3),
+        week_force(4, [
+            series(0, "Bas du corps haltères", [S("goblet-squat", 4, 10, 22.5), S("db-rdl", 3, 10, 20), S("reverse-lunge", 3, 10, 12.5), S("glute-bridge", 3, 15), S("knee-raise", 3, 12)], 45, key=True),
+            series(1, "Tractions et haut du corps", [S("scap-pull", 2, 8), S("banded-pull-up", 4, 6), S("negative-pull-up", 2, 3), S("db-press", 3, 10, 20), S("db-row", 3, 12, 22.5), S("push-up", 3, 15)], 45, kind="pull", key=True, warm="act-haut"),
+            metcon(3, "AMRAP 15'", dict(format="amrap", minutes=15, moves=[mv("kb-swing", 15, 16), mv("banded-pull-up", 5), mv("goblet-squat", 12, 16), mv("burpee", 6)]), 40, "Swing, tractions élastique, goblet squat, burpees"),
+            series(4, "Full body et core", [S("db-bench", 3, 10, 22.5), S("db-thruster", 3, 10, 15), S("farmer-carry", 3, 40, 22.5), S("rollout", 3, 8), S("kb-windmill", 3, 6, 6)], 40, warm="act-wod"),
+        ], 3),
+        week_force(5, [
+            series(0, "Full body allégé", [S("goblet-squat", 2, 10, 20), S("db-rdl", 2, 10, 17.5), S("db-bench", 2, 10, 20), S("db-row", 2, 10, 22.5), S("glute-bridge", 2, 15)], 35, key=True),
+            series(2, "Tractions et gainage", [S("scap-pull", 2, 8), S("banded-pull-up", 3, 6), S("ring-row", 2, 12), S("knee-raise", 2, 12)], 30, kind="pull", key=True, warm="act-haut"),
+            dict(d=4, kind="mobility", title="Mobilité sciatique", detail="+ marche avec Willow", min=15, key=False, mob=dict(protocol="cl-sciatique", minutes=15)),
+        ], 2),
+        week_force(6, [
+            series(0, "Force bas du corps (barre)", [S("back-squat", 4, 8, 60), S("rdl", 3, 10, 45), S("reverse-lunge", 3, 10, 12.5), S("glute-bridge", 3, 15)], 50, key=True, rest=120),
+            series(1, "Tractions et haut (barre)", [S("scap-pull", 2, 8), S("banded-pull-up", 4, 6), S("strict-press", 4, 8, 42.5), S("barbell-row", 3, 10, 40), S("db-bench", 3, 10, 22.5)], 50, kind="pull", key=True, warm="act-haut", rest=90),
+            metcon(3, "EMOM olympique 16'", dict(format="emom", minutes=16, every=60, emom="alternate", moves=[mv("power-clean", 4, 35), mv("front-squat", 5, 35), mv("push-press", 5, 35), mv("burpee", 8)]), 40, "Power clean, front squat, push press @ 35 kg, burpees · ou Apple Fitness+ tapis"),
+            series(4, "Full body et core", [S("db-thruster", 3, 10, 15), S("farmer-carry", 3, 40, 22.5), S("rollout", 3, 8), S("kb-windmill", 3, 6, 6), S("db-pullover", 3, 10, 10)], 40, warm="act-wod"),
+        ], 3),
+        week_force(7, [
+            series(0, "Force bas du corps (barre)", [S("back-squat", 4, 8, 65), S("rdl", 3, 10, 47.5), S("reverse-lunge", 3, 10, 15), S("glute-bridge", 3, 15)], 50, key=True, rest=120),
+            series(1, "Tractions et haut (barre)", [S("scap-pull", 2, 8), S("banded-pull-up", 4, 6), S("strict-press", 4, 8, 45), S("barbell-row", 3, 10, 42.5), S("db-bench", 3, 10, 22.5)], 50, kind="pull", key=True, warm="act-haut", rest=90),
+            metcon(2, "AMRAP 15'", dict(format="amrap", minutes=15, moves=[mv("db-snatch", 10, 17.5), mv("banded-pull-up", 6), mv("goblet-squat", 12, 16), mv("burpee", 8)]), 40, "Arraché haltère, tractions élastique, goblet squat, burpees"),
+            series(3, "Full body et core", [S("db-thruster", 3, 10, 17.5), S("farmer-carry", 3, 40, 22.5), S("rollout", 3, 10), S("kb-windmill", 3, 6, 16), S("db-pullover", 3, 10, 12.5)], 40, warm="act-wod"),
+            metcon(4, "EMOM 12' léger", dict(format="emom", minutes=12, every=60, emom="alternate", moves=[mv("kb-swing", 15, 16), mv("push-up", 12), mv("ring-row", 12)]), 30, "Swing, pompes, rowing TRX · ou Apple Fitness+ tapis"),
+        ], 4),
+        week_force(8, [
+            series(0, "Force bas du corps (barre)", [S("back-squat", 4, 8, 70), S("rdl", 3, 10, 50), S("reverse-lunge", 3, 10, 15), S("glute-bridge", 3, 15)], 50, key=True, rest=120),
+            series(1, "Tractions et haut (barre)", [S("scap-pull", 2, 8), S("banded-pull-up", 4, 7), S("strict-press", 4, 8, 47.5), S("barbell-row", 3, 10, 45), S("db-bench", 3, 12, 22.5)], 50, kind="pull", key=True, warm="act-haut", rest=90),
+            metcon(2, "Test : Cindy adaptée", dict(format="amrap", minutes=20, moves=[mv("banded-pull-up", 5), mv("push-up", 10), mv("air-squat", 15)]), 40, "AMRAP 20' : 5 tractions élastique, 10 pompes, 15 squats · note ton nombre de tours", key=True),
+            series(3, "Full body et core", [S("db-thruster", 3, 10, 17.5), S("farmer-carry", 3, 40, 22.5), S("rollout", 3, 10), S("kb-windmill", 3, 6, 16), S("db-pullover", 3, 10, 12.5)], 40, warm="act-wod"),
+            metcon(4, "EMOM olympique 20'", dict(format="emom", minutes=20, every=60, emom="alternate", moves=[mv("power-clean", 4, 40), mv("front-squat", 5, 40), mv("push-press", 5, 40), mv("burpee", 8)]), 45, "Power clean, front squat, push press @ 40 kg, burpees · ou Apple Fitness+ tapis"),
+        ], 4),
+    ],
+)
+
 # Plans dont le contenu détaillé reste à rédiger (affichés dans la bibliothèque)
 OTHERS = [
     dict(id="semi", name="Prépa semi", weeks_label="16 semaines", per_week="5 séances", color="blue", tags=["Course", "Muscu"], draft=True,
@@ -126,11 +211,17 @@ OTHERS = [
 if __name__ == "__main__":
     R = Path(__file__).resolve().parent.parent
     names = {k: v["fr"] for k, v in json.loads((R / "src/data/wods.json").read_text())["moves"].items()}
+    for w in FORCE["weeks"]:
+        for s in w["sessions"]:
+            if "_s" in s:
+                s["detail"] = ", ".join(f"{names[k]} {n}×{r}" + (f" @ {str(l).replace('.', ',')} kg" for l in [l] if l).__next__() if l else f"{names[k]} {n}×{r}" for k, n, r, l in s.pop("_s"))
+            for m in s.get("wod", {}).get("moves", []):
+                assert m["key"] in names, m
     for w in REPRISE["weeks"]:
         for s in w["sessions"]:
             if "_d" in s:
                 s["detail"] = ", ".join(names[k] for k in s.pop("_d").split(", "))
                 for m in s["wod"]["moves"]:
                     assert m["key"] in names, m
-    (R / "src/data/plans.json").write_text(json.dumps([REPRISE, *OTHERS], ensure_ascii=False, separators=(",", ":")))
+    (R / "src/data/plans.json").write_text(json.dumps([FORCE, REPRISE, *OTHERS], ensure_ascii=False, separators=(",", ":")))
     print("plans.json :", 1 + len(OTHERS), "plans,", sum(len(w["sessions"]) for w in REPRISE["weeks"]), "séances dans Reprise")

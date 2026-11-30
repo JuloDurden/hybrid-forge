@@ -93,6 +93,12 @@ M = {
     "db-bench": dict(fr="Développé couché haltères", en="Dumbbell bench press", alias=["dumbbell bench press(es)?"], garmin="BENCH_PRESS/DUMBBELL_BENCH_PRESS", load="db", rx=22.5, my=20, sc=15),
     "reverse-lunge": dict(fr="Fente arrière haltères", en="Dumbbell reverse lunge", alias=["(dumbbell )?reverse lunges?"], garmin="LUNGE/DUMBBELL_REVERSE_LUNGE", load="db", rx=22.5, my=12.5, sc=10),
     "face-pull": dict(fr="Face pull TRX", en="Suspension face pull", alias=["face pulls?"], garmin="SUSPENSION/FACE_PULL"),
+    "rdl": dict(fr="Soulevé de terre roumain", en="Romanian deadlift", alias=["romanian deadlifts?", "rdls?"], garmin="DEADLIFT/ROMANIAN_DEADLIFT", load="bar", rx=None, my=50, sc=40),
+    "barbell-row": dict(fr="Rowing barre buste penché", en="Bent-over barbell row", alias=["bent[- ]over (barbell )?rows?", "barbell rows?"], garmin="ROW/BENT_OVER_ROW_WITH_BARBELL", load="bar", rx=None, my=45, sc=35),
+    "lat-pulldown": dict(fr="Tirage poulie haute", en="Lat pulldown", alias=["lat pull[- ]?downs?"], garmin="PULL_UP/LAT_PULLDOWN", load="bar", rx=None, my=40, sc=30),
+    "rollout": dict(fr="Roll-out barre à genoux", en="Barbell rollout", alias=["(barbell )?roll[- ]?outs?", "ab wheel"], garmin="CORE/BARBELL_ROLLOUT"),
+    "kb-windmill": dict(fr="Windmill kettlebell", en="Kettlebell windmill", alias=["(kettlebell )?windmills?"], garmin="CORE/KETTLEBELL_WINDMILL", load="kb", rx=16, my=6, sc=6),
+    "db-pullover": dict(fr="Pullover haltères", en="Dumbbell pullover", alias=["dumbbell pullovers?"], garmin="TRICEPS_EXTENSION/LYING_DUMBBELL_PULLOVER_TO_EXTENSION", load="db", rx=None, my=10, sc=7.5),
 }
 
 # Benchmarks : format + paramètres ; reps None = schéma de la séance (21-15-9…)

@@ -57,7 +57,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
   }, [st, feel, data])
   const cal = useMemo(() => (plan && st.active ? buildCalendar(plan, stView, data) : null), [plan, st, stView, data])
   const props = useMemo(() => (plan && cal && !st.active?.paused ? proposals(plan, stView, cal, data) : []), [plan, cal, st, data])
-  const g = useMemo(() => gates(stView, data), [stView, data])
+  const g = useMemo(() => gates(stView, data, PLANS[0]), [stView, data])
 
   const setPain = (n: number) => persist({ ...st, pain: { ...st.pain, [today]: n } }, `douleur ${today}: ${n}`)
   const decide = (a: Adjust, ok: boolean) => {
@@ -92,7 +92,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
   }), [data])
   const counts = strip.reduce<Record<string, number>>((m, x) => { if (x.c) m[x.c] = (m[x.c] ?? 0) + 1; return m }, {})
   const SC: Record<string, string> = { run: 'var(--run)', wod: 'var(--wod)', strength: 'var(--lift)', mobility: 'var(--mobility)', '': 'var(--surface-3)' }
-  const reprise = PLANS.find((p) => p.id === 'reprise')!
+  const reprise = PLANS[0]
   const allGreen = g.every((x) => x.ok)
 
   if (!loaded) return <div className="muted">Chargement…</div>
@@ -126,7 +126,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
           <section className="card plan-ready" style={{ flex: '2 1 340px', gap: 12 }}>
             <span className="overline" style={{ color: 'var(--mobility)' }}>Prêt à reprendre ?</span>
             <h2 style={{ margin: 0 }}>{reprise.name}</h2>
-            <span className="small" style={{ color: 'var(--soft)' }}>À lancer quand ces 4 feux sont au vert. Rien ne démarre tout seul.</span>
+            <span className="small" style={{ color: 'var(--soft)' }}>À lancer quand ces feux sont au vert. Rien ne démarre tout seul.</span>
             <ul className="gates">
               {g.map((x) => (
                 <li key={x.label}>
@@ -136,10 +136,10 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                 </li>
               ))}
             </ul>
-            <span className="muted small">Les 2 premiers se cochent seuls (activités et notes de douleur). Coche les 2 autres toi-même.</span>
+            <span className="muted small">Coche-les toi-même quand c'est le cas.</span>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 'auto' }}>
               <button className="btn ghost" onClick={() => setView(reprise)}>Voir le plan</button>
-              <button className="btn" disabled={!allGreen} onClick={() => start(reprise)}>{allGreen ? `Démarrer lundi ${fmtDate(nextMonday(), { day: 'numeric' })}` : `Démarrer (${g.filter((x) => x.ok).length}/4 feux au vert)`}</button>
+              <button className="btn" disabled={!allGreen} onClick={() => start(reprise)}>{allGreen ? `Démarrer lundi ${fmtDate(nextMonday(), { day: 'numeric' })}` : `Démarrer (${g.filter((x) => x.ok).length}/${g.length} feux au vert)`}</button>
             </div>
           </section>
         </div>
@@ -274,7 +274,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                 {wk.sessions.map((s, k) => (
                   <div key={k} className="plan-sess"><span className="plan-kind" style={{ background: KIND_COLOR[s.kind] }} /><span className="muted small" style={{ width: 34 }}>{'LMMJV'[s.d]}</span><div style={{ flex: 1 }}><span className="small"><b>{s.title}</b>{s.key ? ' · clé' : ''}</span><div className="muted small">{s.detail}</div></div><span className="muted small">{s.min}'</span></div>
                 ))}
-                <span className="muted small">Passage : {wk.criteria.sessions} séances mini, douleur ≤ {wk.criteria.pain}/10, au moins la moitié des courses sous la FC cible.</span>
+                <span className="muted small">Passage : {wk.criteria.sessions} séances mini, douleur ≤ {wk.criteria.pain}/10{wk.criteria.runHr ? ', au moins la moitié des courses sous la FC cible' : ''}.</span>
               </div>
             ))}
             {view.rules && <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="overline">Règles</span>{view.rules.map((r) => <span key={r} className="small" style={{ color: 'var(--soft)' }}>• {r}</span>)}</div>}

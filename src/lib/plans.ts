@@ -35,7 +35,7 @@ export interface PlanState {
   active: { planId: string; start: string; paused?: boolean; repeats: number[] } | null
   sendMode?: SendMode
   pain: Record<string, number>
-  gates: { leg?: boolean; doctor?: boolean }
+  gates: Record<string, boolean>
   decisions: Record<string, 'accepted' | 'refused'>
   overrides: Record<string, Override>
   history: { planId: string; start: string; end: string; status: string }[]
@@ -127,7 +127,8 @@ export function criteria(w: Calendar['weeks'][number], st: PlanState) {
     { label: 'Marche avec Willow (pour info)', value: `${Math.floor(w.walkMin / 60)} h ${String(w.walkMin % 60).padStart(2, '0')}`, ok: null, need: 'compte dans ta charge' },
     { label: `Courses sous la FC cible`, value: `${runsOk} / ${plannedRuns}`, ok: plannedRuns === 0 ? true : runsOk / plannedRuns >= c.runHr, need: `${Math.ceil(plannedRuns * c.runHr)} mini` },
   ]
-  return { items, pass: items.every((x) => x.ok !== false) }
+  const shown = plannedRuns === 0 ? items.filter((x) => !x.label.startsWith('Courses')) : items
+  return { items: shown, pass: shown.every((x) => x.ok !== false) }
 }
 
 // ---------- Ajustements proposés ----------
@@ -209,16 +210,8 @@ export function proposals(_p: PlanT, st: PlanState, cal: Calendar, data: AppData
 
 // ---------- Feux de reprise ----------
 
-export function gates(st: PlanState, data: AppData) {
-  const from = isoDay(addDays(new Date(), -6))
-  const mob = data.activities.filter((a) => a.start.slice(0, 10) >= from && categorize(a, data.profile?.activityRules) === 'mobility').length
-  const pains = Object.entries(st.pain).filter(([d]) => d >= from).map(([, v]) => v)
-  return [
-    { label: 'Mobilité sciatique faite au moins 4 fois sur 7 jours', ok: mob >= 4, info: `${mob} / 4`, auto: true },
-    { label: 'Douleur ≤ 2/10 depuis 7 jours', ok: pains.length >= 5 && pains.every((v) => v <= 2), info: pains.length ? `max ${Math.max(...pains)}/10 · ${pains.length} notes` : 'à noter chaque jour', auto: true },
-    { label: 'Plus de douleur qui descend dans la jambe', ok: !!st.gates.leg, key: 'leg' as const },
-    { label: 'Feu vert du médecin ou du kiné', ok: !!st.gates.doctor, key: 'doctor' as const },
-  ]
+export function gates(st: PlanState, _data: AppData, p: PlanT) {
+  return (p.gates ?? []).map((label, k) => ({ label, ok: !!st.gates[String(k)], key: String(k), auto: false as const, info: '' }))
 }
 
 // ---------- Envoi Garmin ----------
@@ -242,7 +235,8 @@ export function instanceJob(x: Instance) {
     return { name, date: x.date, description, workouts: [{ name, sport: 'running', steps: [{ t: 'warm', sec: r.warm }, ...body, { t: 'cool', sec: r.cool }] }] }
   }
   const w = { format: 'fortime', moves: [], ...(x.t.wod as Partial<Wod>), id: x.id, name } as Wod
-  return { name, date: x.date, description, workouts: garminWorkouts(w, 'my') }
+  // charges du plan prescrites telles quelles (niveau RX = charges écrites dans le plan)
+  return { name, date: x.date, description, workouts: garminWorkouts(w, 'rx') }
 }
 
 export async function sendJobs(c: RepoConfig, jobs: ReturnType<typeof instanceJob>[]) {
