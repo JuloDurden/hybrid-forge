@@ -8,7 +8,7 @@ const LINKS = [
   { to: 'bibliotheque', label: 'Bibliothèque' },
   { to: 'wod', label: 'WOD' },
   { to: 'mobilite', label: 'Mobilité' },
-  { to: 'stats', label: 'Statistiques', soon: true },
+  { to: 'stats', label: 'Statistiques' },
   { to: 'reglages', label: 'Réglages' },
 ]
 
@@ -23,7 +23,7 @@ export function Layout({ route, syncedAt, children }: { route: string; syncedAt?
           Hybrid Forge
         </div>
         {LINKS.map((l) => (
-          <a key={l.to} href={`#${l.to}`} className={`${route === l.to ? 'active' : ''} ${l.soon ? 'soon' : ''}`}>{l.label}</a>
+          <a key={l.to} href={`#${l.to}`} className={route === l.to ? 'active' : ''}>{l.label}</a>
         ))}
         <div className="sync-box">
           <span className="small muted" style={{ fontWeight: 600 }}>SYNCHRO</span>

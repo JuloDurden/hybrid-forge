@@ -7,6 +7,7 @@ import { Mobility } from './pages/Mobility'
 import { WodPage } from './pages/Wod'
 import { Plans } from './pages/Plans'
 import { Sessions } from './pages/Sessions'
+import { Stats } from './pages/Stats'
 import { Settings } from './pages/Settings'
 import { Summary } from './pages/Summary'
 
@@ -51,6 +52,8 @@ export default function App() {
     content = <div className="muted">Chargement des données…</div>
   } else if (effectiveRoute === 'bibliotheque') {
     content = <Library config={config!} />
+  } else if (effectiveRoute === 'stats') {
+    content = <Stats config={config!} data={data} />
   } else if (effectiveRoute === 'seances') {
     content = <Sessions config={config!} data={data} />
   } else if (effectiveRoute === 'plan') {

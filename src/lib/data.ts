@@ -18,6 +18,7 @@ export interface Activity {
   teLabel: string | null
   calories: number | null
   hrZonesS: (number | null)[]
+  vo2max?: number | null
   source: 'garmin' | 'healthfit'
 }
 
