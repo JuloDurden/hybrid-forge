@@ -101,6 +101,13 @@ M = {
     "db-pullover": dict(fr="Pullover haltères", en="Dumbbell pullover", alias=["dumbbell pullovers?"], garmin="TRICEPS_EXTENSION/LYING_DUMBBELL_PULLOVER_TO_EXTENSION", load="db", rx=None, my=10, sc=7.5),
 }
 
+# Lien explicite vers la bibliothèque quand la correspondance automatique se trompe ou manque
+LIB = {
+    "push-up": "Pushups", "glute-bridge": "Butt_Lift_Bridge", "scap-pull": "Scapular_Pull-Up", "lunge": "Bodyweight_Walking_Lunge",
+    "lat-pulldown": "Wide-Grip_Lat_Pulldown", "db-row": "One-Arm_Dumbbell_Row", "negative-pull-up": "Pullups", "dead-hang": "Pullups",
+    "shoulder-to-overhead": "Push_Press", "pull-up": "Pullups",
+}
+
 # Benchmarks : format + paramètres ; reps None = schéma de la séance (21-15-9…)
 def mv(key, reps=None, **kw):
     return dict(key=key, reps=reps, **kw)

@@ -447,3 +447,13 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 .ps-table th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; padding: 4px 6px; }
 .ps-table td { padding: 6px; border-top: 1px solid var(--border); }
 .ps-table .r { text-align: right; white-space: nowrap; }
+.ps-row { cursor: pointer; }
+.ps-row:hover td { background: rgba(255,255,255,0.03); }
+.ps-link { border-bottom: 1px dotted var(--muted); }
+.move-info { background: var(--surface); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; margin: 4px 0 8px; cursor: default; }
+.move-info-media { display: flex; flex-direction: column; gap: 8px; }
+.move-info-body { display: flex; gap: 12px; align-items: center; }
+.move-info-body > :first-child { width: 140px; flex-shrink: 0; }
+.move-info-how, .move-info-fiche ol, .move-info-fiche ul { margin: 0; padding-left: 18px; color: var(--soft); line-height: 1.5; }
+.move-info-fiche { display: flex; flex-direction: column; gap: 8px; }
+.move-info-fiche p { margin: 2px 0 0; color: var(--soft); }

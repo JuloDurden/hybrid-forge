@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { isoDay, parseDay, addDays, type AppData } from '../lib/data'
 import { readJson, type RepoConfig } from '../lib/github'
 import { DURATIONS, PROTOCOLS, ytThumb } from '../lib/mobility'
+import { LibMoveInfo } from '../components/MoveInfo'
 import {
   BENCH, countSteps, estimate, fmtAmount, fmtKg, FORMATS, formatLine, GARMIN_MAX, garminWorkouts, LEVELS, loadMine, parseWod,
   moveDef, roundMoves, saveMine, sendWod, stimulus, UNIT_FR, WMOVES, type CfWod, type Format, type Level, type MineFile, type Wod,
@@ -56,6 +57,7 @@ export function WodPage({ config, data }: { config: RepoConfig; data: AppData })
   const [unknown, setUnknown] = useState<string[]>([])
   const [date, setDate] = useState(isoDay(new Date()))
   const [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState<number | null>(null)
 
   const setW = (next: Wod) => { setWRaw(next); lsSet(DRAFT_KEY, next) }
   const patch = (p: Partial<Wod>) => setW({ ...w, ...p })
@@ -225,8 +227,8 @@ export function WodPage({ config, data }: { config: RepoConfig; data: AppData })
                   <div key={i} className="wod-move">
                     <span className="wod-badge">{badge}</span>
                     <div className="wod-move-thumb">{(def.img || def.yt) && <img src={def.img ?? ytThumb(def.yt)!} alt="" loading="lazy" />}</div>
-                    <div className="wod-move-name">
-                      <strong>{r.def.fr}</strong>
+                    <div className="wod-move-name" style={{ cursor: 'pointer' }} onClick={() => setInfo(info === i ? null : i)} title="Voir la fiche">
+                      <strong className="ps-link">{r.def.fr}</strong>
                       <span className="muted small">{r.swapped ? `à la place de ${r.swapped} · ` : ''}{def.en}</span>
                       <span className="wod-map">⌚ {r.def.garmin ? r.def.garmin.split('/')[1].toLowerCase().replace(/_/g, ' ') : 'repos'}</span>
                     </div>
@@ -241,6 +243,7 @@ export function WodPage({ config, data }: { config: RepoConfig; data: AppData })
                         kg RX{level !== 'rx' && r.load != null ? <b> → {fmtKg(r.load)}</b> : null}
                       </span>
                     ) : <span className="wod-mini muted">{r.amount != null && r.def.key !== def.key && !(w.scheme && m.reps == null) ? `→ ${fmtAmount(r)}` : ''}</span>}
+                    {info === i && <div style={{ flexBasis: '100%' }}><LibMoveInfo config={config} libId={r.def.lib} garmin={r.def.garmin} fallback={r.def.fr} /></div>}
                     <span className="wod-row-btns">
                       <button onClick={() => moveRow(i, -1)} aria-label="Monter">↑</button>
                       <button onClick={() => moveRow(i, 1)} aria-label="Descendre">↓</button>

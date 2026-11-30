@@ -2,7 +2,7 @@
 import json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from wod_content import M, BENCH
+from wod_content import M, BENCH, LIB
 
 R = Path(__file__).resolve().parent.parent
 garmin = {f"{g['category']}/{g['exercise']}" for g in json.loads((R / 'src/data/garmin-exercises.json').read_text())}
@@ -16,9 +16,10 @@ moves = {}
 for k, m in M.items():
     if m['garmin'] and m['garmin'] not in garmin:
         bad.append((k, m['garmin']))
-    hit = by_en.get(m['en'].lower()) or by_en.get(('the ' + m['en']).lower())
-    if not hit:
-        cand = [x for x in lib if x['src'] == 'crossfit' and m['en'].lower() in x['en'].lower()]
+    by_id = {x['id']: x for x in lib}
+    hit = by_id.get(LIB[k]) if k in LIB else (by_en.get(m['en'].lower()) or by_en.get(('the ' + m['en']).lower()))
+    if not hit and k not in LIB:
+        cand = [x for x in lib if x['src'] == 'crossfit' and x['en'].lower() == m['en'].lower()]
         hit = cand[0] if cand else None
     moves[k] = dict(m, key=k, unit=m.get('unit', 'reps'), load=m.get('load'), rx=m.get('rx'), my=m.get('my'), sc=m.get('sc'),
                     sub=m.get('sub', {}), lib=hit['id'] if hit else None, yt=(hit or {}).get('yt'), img=((hit or {}).get('img') or [None])[0])
