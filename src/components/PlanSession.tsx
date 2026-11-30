@@ -3,16 +3,16 @@ import type { RepoConfig } from '../lib/github'
 import { fitToDuration, MOVES, PROTOCOLS } from '../lib/mobility'
 import { LibMoveInfo, MobMoveInfo } from './MoveInfo'
 import { KIND_COLOR, type SessionT } from '../lib/plans'
-import { estimate, fmtKg, formatLine, roundMoves, UNIT_FR, type Wod } from '../lib/wod'
+import { estimate, fmtKg, formatLine, mainMoves, roundMoves, UNIT_FR, type Wod } from '../lib/wod'
 
 const KIND_FR: Record<SessionT['kind'], string> = { run: 'Course', long: 'Sortie longue', strength: 'Muscu', pull: 'Tractions', mobility: 'Mobilité', wod: 'WOD' }
 const mmss = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}'${s % 60 ? String(s % 60).padStart(2, '0') : ''}` : `${s} s`)
 
-function MobBlock({ title, color, protocol, minutes }: { title: string; color: string; protocol: string; minutes: number }) {
+function MobBlock({ title, color, protocol, minutes, exclude }: { title: string; color: string; protocol: string; minutes: number; exclude?: Set<string> }) {
   const [open, setOpen] = useState<number | null>(null)
   const p = PROTOCOLS.find((x) => x.id === protocol)
   if (!p) return null
-  const steps = fitToDuration(p.steps, minutes)
+  const steps = fitToDuration(p.steps, minutes, exclude)
   // regroupe gauche / droite sur une ligne
   const rows: { id: string; name: string; sides: boolean; sec: number }[] = []
   for (const s of steps) {
@@ -50,7 +50,7 @@ export function PlanSessionDetail({ config, t, min, note, mobilityOverride }: { 
 
       {mob && <MobBlock title="Séance" color="var(--mobility)" protocol={mob.protocol} minutes={mob.minutes} />}
 
-      {!mobilityOverride && w?.warmup && <MobBlock title="Échauffement" color="var(--run)" protocol={w.warmup.protocol} minutes={w.warmup.minutes} />}
+      {!mobilityOverride && w?.warmup && <MobBlock title="Échauffement" color="var(--run)" protocol={w.warmup.protocol} minutes={w.warmup.minutes} exclude={mainMoves(w)} />}
 
       {!mobilityOverride && w && (
         <div className="ps-block ps-main">
@@ -95,7 +95,7 @@ export function PlanSessionDetail({ config, t, min, note, mobilityOverride }: { 
         </div>
       )}
 
-      {!mobilityOverride && w?.cooldown && <MobBlock title="Retour au calme" color="var(--mobility)" protocol={w.cooldown.protocol} minutes={w.cooldown.minutes} />}
+      {!mobilityOverride && w?.cooldown && <MobBlock title="Retour au calme" color="var(--mobility)" protocol={w.cooldown.protocol} minutes={w.cooldown.minutes} exclude={mainMoves(w)} />}
     </div>
   )
 }

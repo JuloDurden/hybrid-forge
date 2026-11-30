@@ -234,10 +234,18 @@ export function wodSteps(w: Wod, level: Level): GStep[] {
   }
 }
 
-function mobilitySteps(protocol: string, minutes: number): GStep[] {
+/** Mouvements déjà travaillés dans la partie principale : on ne les répète pas à l'échauffement ni au retour au calme. */
+export function mainMoves(w: Wod) {
+  const out = new Set<string>()
+  for (const m of w.moves) { out.add(m.key); const g = moveDef(m).garmin; if (g) out.add(g) }
+  if (w.skill) { out.add(w.skill.key); const g = WMOVES[w.skill.key]?.garmin; if (g) out.add(g) }
+  return out
+}
+
+function mobilitySteps(protocol: string, minutes: number, exclude?: Set<string>): GStep[] {
   const p = PROTOCOLS.find((x) => x.id === protocol)
   if (!p) return []
-  return fitToDuration(p.steps, minutes).map((s) => ({ t: 'ex', g: s.move.garmin, sec: s.seconds, note: s.move.name + (s.side ? ` (${s.side})` : '') }))
+  return fitToDuration(p.steps, minutes, exclude).map((s) => ({ t: 'ex', g: s.move.garmin, sec: s.seconds, note: s.move.name + (s.side ? ` (${s.side})` : '') }))
 }
 
 export function skillSteps(w: Wod): GStep[] {
@@ -253,10 +261,11 @@ export const GARMIN_MAX = 100
 
 /** Un ou deux entraînements Garmin (découpe au-delà de 100 étapes). */
 export function garminWorkouts(w: Wod, level: Level) {
-  const warm = w.warmup ? mobilitySteps(w.warmup.protocol, w.warmup.minutes) : []
+  const ex = mainMoves(w)
+  const warm = w.warmup ? mobilitySteps(w.warmup.protocol, w.warmup.minutes, ex) : []
   const skill = skillSteps(w)
   const wod = wodSteps(w, level)
-  const cool = w.cooldown ? mobilitySteps(w.cooldown.protocol, w.cooldown.minutes) : []
+  const cool = w.cooldown ? mobilitySteps(w.cooldown.protocol, w.cooldown.minutes, ex) : []
   const all = [...warm, ...skill, ...wod, ...cool]
   if (countSteps(all) <= GARMIN_MAX) return [{ name: w.name, steps: all }]
   return [{ name: `${w.name} (1/2)`, steps: [...warm, ...skill] }, { name: `${w.name} (2/2)`, steps: [...wod, ...cool] }]

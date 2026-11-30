@@ -57,11 +57,11 @@ const r5 = (n: number) => Math.max(20, Math.round(n / 5) * 5)
 const cost = (m: MobMove, s: number) => (m.sides ? 2 : 1) * (s + TRANSITION)
 
 /** Choisit et dose les mouvements pour tenir la durée cible (3, 8, 15 ou 22 min). */
-export function fitToDuration(steps: { id: string; prio?: number }[], minutes: number): PlayStep[] {
+export function fitToDuration(steps: { id: string; prio?: number }[], minutes: number, exclude?: Set<string>): PlayStep[] {
   const target = minutes * 60
   const ordered = steps
     .map((s, i) => ({ m: MOVES[s.id], prio: s.prio ?? 1, i }))
-    .filter((x) => x.m)
+    .filter((x) => x.m && !(exclude && (exclude.has(x.m.id) || (x.m.garmin !== 'WARM_UP/WARM_UP' && exclude.has(x.m.garmin)))))
   // on ajoute par priorité croissante jusqu'à couvrir ~90 % de la cible avec les durées de base
   const byPrio = [...ordered].sort((a, b) => a.prio - b.prio || a.i - b.i)
   const chosen: typeof ordered = []
