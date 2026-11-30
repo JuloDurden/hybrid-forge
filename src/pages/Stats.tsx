@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { LineChart, StackedBars } from '../components/Charts'
 import { addDays, CATEGORY_META, categorize, isoDay, mondayOf, parseDay, type AppData, type Category } from '../lib/data'
 import { readJson, type RepoConfig } from '../lib/github'
-import { dayTotal, loadReps, REP_MOVES, type RepsFile } from '../lib/reps'
+import { combine, dayTotal, loadReps, loadWatchReps, REP_MOVES, type RepsFile } from '../lib/reps'
 import { buildReverse, loadLibraryData, type ExerciseHistory, type Overrides } from '../lib/library'
 
 type Period = 12 | 26 | 52
@@ -31,7 +31,7 @@ export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
 
   useEffect(() => {
     readJson<Record<string, { kg: number }>>(config, 'data/health/weight.json', {}).then(setWeight).catch(() => {})
-    loadReps(config).then((r) => setReps(r.data)).catch(() => {})
+    Promise.all([loadReps(config), loadWatchReps(config, data, '2026-01-01')]).then(([r, w]) => setReps(combine(r.data, w))).catch(() => {})
     loadLibraryData(config).then((d) => {
       const rev = buildReverse(d.lib, d.overrides as Overrides)
       setLib({ hist: d.history, name: (k) => rev.get(k)?.name ?? d.garminFr[k] ?? k })
@@ -140,7 +140,7 @@ export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
           rows.push({ x: k, v: Object.fromEntries(REP_MOVES.map((m) => [m.label, reps.log[k]?.[m.id] ?? 0])) })
         }
         const all = Object.values(reps.log).reduce((t, day) => t + Object.values(day).reduce((a, b) => a + b, 0), 0)
-        const colors = ['var(--lift)', 'var(--run)', 'var(--wod)', 'var(--mobility)', 'var(--walk)', 'var(--soft)']
+        const colors = ['var(--lift)', 'var(--run)', 'var(--wod)', 'var(--mobility)', 'var(--walk)', 'var(--soft)', 'var(--muted)']
         return (
           <section className="card stat-card">
             <div className="between"><span className="overline">Reps du jour</span><span className="muted small">{all.toLocaleString('fr-FR')} reps au total · objectif actuel {reps.target}/jour · {rows.filter((r) => dayTotal(reps, r.x) >= reps.target).length} jours réussis</span></div>

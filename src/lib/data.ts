@@ -114,7 +114,7 @@ export const CATEGORY_META: Record<Category, { label: string; color: string }> =
   mobility: { label: 'Mobilité', color: 'var(--mobility)' },
   warmup: { label: 'Échauffement', color: 'var(--muted)' },
   walk: { label: 'Marche', color: 'var(--walk)' },
-  other: { label: 'Autre', color: 'var(--muted)' },
+  other: { label: 'Reps du jour / autre', color: 'var(--muted)' },
 }
 
 const RUN_TYPES = new Set(['running', 'treadmill_running', 'trail_running', 'track_running', 'virtual_run', 'indoor_running'])
@@ -133,6 +133,7 @@ export function categorize(a: Activity, rules: Profile['activityRules'] = DEFAUL
   const name = ` ${(a.name || '').toLowerCase()} `
   const has = (ps: string[]) => ps.some((p) => name.includes(p))
   if (WALK_TYPES.has(a.type)) return 'walk'
+  if (name.includes('reps du jour')) return 'other' // défi quotidien : suivi dans sa carte, hors séances et anneaux
   if (RUN_TYPES.has(a.type)) return has(rules.wodNamePatterns) ? 'wod' : 'run'
   if (MOBILITY_TYPES.has(a.type)) return 'mobility'
   if (a.type === 'hiit') return 'wod'

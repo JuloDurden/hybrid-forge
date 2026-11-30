@@ -1,4 +1,6 @@
 import { readJsonWithSha, writeJson, type RepoConfig } from './github'
+import { loadSets } from './sessions'
+import type { AppData } from './data'
 
 /** Défi quotidien : X répétitions de mouvements de base, découpées comme on veut dans la journée. */
 export interface RepsFile {
@@ -18,6 +20,7 @@ export const REP_MOVES: { id: string; label: string; note?: string }[] = [
   { id: 'pont', label: 'Pont fessier' },
   { id: 'situps', label: 'Sit-ups', note: 'flexion du dos répétée : à doser après la sciatique' },
   { id: 'burpees', label: 'Burpees' },
+  { id: 'autres', label: 'Autres' },
 ]
 
 export const dayTotal = (f: RepsFile, d: string) => Object.values(f.log[d] ?? {}).reduce((a, b) => a + b, 0)
@@ -31,4 +34,41 @@ export function streak(f: RepsFile, today: Date) {
   if (dayTotal(f, iso(d)) < targetOn(f, iso(d))) d.setDate(d.getDate() - 1)
   while (dayTotal(f, iso(d)) >= targetOn(f, iso(d)) && dayTotal(f, iso(d)) > 0) { n++; d.setDate(d.getDate() - 1) }
   return n
+}
+
+/** Exercice Garmin -> mouvement du défi. */
+export function moveOfGarmin(cat: string | null, ex: string | null): string {
+  const k = `${cat}/${ex}`
+  if (cat === 'PUSH_UP') return 'pompes'
+  if (cat === 'HIP_RAISE' || cat === 'HIP_STABILITY') return 'pont'
+  if (cat === 'LUNGE') return 'fentes'
+  if (cat === 'SIT_UP' || cat === 'CRUNCH') return 'situps'
+  if (/BURPEE/.test(k)) return 'burpees'
+  if (cat === 'SQUAT') return 'squats'
+  return 'autres'
+}
+export const isRepsActivity = (name: string) => /reps du jour/i.test(name)
+
+/** Reps des séances « reps du jour » faites avec la montre, par jour et par mouvement. */
+export async function loadWatchReps(c: RepoConfig, data: AppData, from: string) {
+  const acts = data.activities.filter((a) => a.source === 'garmin' && isRepsActivity(a.name) && a.start.slice(0, 10) >= from)
+  const rs = await Promise.all(acts.map((a) => loadSets(c, a.id).then((sets) => ({ d: a.start.slice(0, 10), sets })).catch(() => ({ d: a.start.slice(0, 10), sets: [] }))))
+  const m: Record<string, Record<string, number>> = {}
+  for (const r of rs) for (const x of r.sets) {
+    if (x.type !== 'ACTIVE' || !x.reps) continue
+    const k = moveOfGarmin(x.category, x.exercise)
+    m[r.d] = { ...(m[r.d] ?? {}), [k]: (m[r.d]?.[k] ?? 0) + x.reps }
+  }
+  return m
+}
+
+/** Ajouts manuels + séances montre. */
+export function combine(f: RepsFile, watch: Record<string, Record<string, number>>): RepsFile {
+  const both: RepsFile = { ...f, log: { ...f.log } }
+  for (const [d, mv] of Object.entries(watch)) {
+    const day = { ...(both.log[d] ?? {}) }
+    for (const [k, v] of Object.entries(mv)) day[k] = (day[k] ?? 0) + v
+    both.log[d] = day
+  }
+  return both
 }

@@ -228,7 +228,7 @@ export function Summary({ data, config }: { data: AppData; config: RepoConfig })
       </section>
 
       <div className="grid">
-        <RepsCard config={config} />
+        <RepsCard config={config} data={data} />
         {/* Objectifs */}
         <section className="card">
           <span className="overline">Objectifs</span>
