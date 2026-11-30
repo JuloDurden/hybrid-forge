@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { LineChart, StackedBars } from '../components/Charts'
 import { addDays, CATEGORY_META, categorize, isoDay, mondayOf, parseDay, type AppData, type Category } from '../lib/data'
 import { readJson, type RepoConfig } from '../lib/github'
+import { dayTotal, loadReps, REP_MOVES, type RepsFile } from '../lib/reps'
 import { buildReverse, loadLibraryData, type ExerciseHistory, type Overrides } from '../lib/library'
 
 type Period = 12 | 26 | 52
@@ -26,9 +27,11 @@ export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
   const [weight, setWeight] = useState<Record<string, { kg: number }>>({})
   const [lib, setLib] = useState<{ hist: Record<string, ExerciseHistory>; name: (k: string) => string } | null>(null)
   const [ex, setEx] = useState<string>('')
+  const [reps, setReps] = useState<RepsFile | null>(null)
 
   useEffect(() => {
     readJson<Record<string, { kg: number }>>(config, 'data/health/weight.json', {}).then(setWeight).catch(() => {})
+    loadReps(config).then((r) => setReps(r.data)).catch(() => {})
     loadLibraryData(config).then((d) => {
       const rev = buildReverse(d.lib, d.overrides as Overrides)
       setLib({ hist: d.history, name: (k) => rev.get(k)?.name ?? d.garminFr[k] ?? k })
@@ -127,6 +130,24 @@ export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
           <StackedBars rows={vol.map((w) => ({ x: w.x, v: { Charge: Math.round(w.load) } }))} stacks={[{ name: 'Charge', color: 'var(--soft)' }]} xLabel={short} height={180} />
         </section>
       </div>
+
+      {reps && Object.keys(reps.log).length > 0 && (() => {
+        const ds = Object.keys(reps.log).sort()
+        const start = ds[0] > from ? ds[0] : from
+        const rows: { x: string; v: Record<string, number> }[] = []
+        for (let d = parseDay(start); isoDay(d) <= isoDay(today); d = addDays(d, 1)) {
+          const k = isoDay(d)
+          rows.push({ x: k, v: Object.fromEntries(REP_MOVES.map((m) => [m.label, reps.log[k]?.[m.id] ?? 0])) })
+        }
+        const all = Object.values(reps.log).reduce((t, day) => t + Object.values(day).reduce((a, b) => a + b, 0), 0)
+        const colors = ['var(--lift)', 'var(--run)', 'var(--wod)', 'var(--mobility)', 'var(--walk)', 'var(--soft)']
+        return (
+          <section className="card stat-card">
+            <div className="between"><span className="overline">Reps du jour</span><span className="muted small">{all.toLocaleString('fr-FR')} reps au total · objectif actuel {reps.target}/jour · {rows.filter((r) => dayTotal(reps, r.x) >= reps.target).length} jours réussis</span></div>
+            <StackedBars rows={rows} stacks={REP_MOVES.map((m, i) => ({ name: m.label, color: colors[i] }))} unit=" reps" fmt={(v) => String(Math.round(v))} xLabel={short} height={180} />
+          </section>
+        )
+      })()}
 
       <h3 className="mob-h">Récupération</h3>
       <div className="stat-grid">

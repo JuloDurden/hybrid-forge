@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { buildCalendar, loadState, PLANS, type PlanState } from '../lib/plans'
+import { RepsCard } from '../components/RepsCard'
 import { Rings, ScoreRing } from '../components/Ring'
 import {
   addDays, CATEGORY_META, categorize, currentMacro, DAY_SHORT, formatDuration, isoDay, mondayOf,
@@ -227,6 +228,7 @@ export function Summary({ data, config }: { data: AppData; config: RepoConfig })
       </section>
 
       <div className="grid">
+        <RepsCard config={config} />
         {/* Objectifs */}
         <section className="card">
           <span className="overline">Objectifs</span>

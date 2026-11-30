@@ -415,3 +415,23 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 .chart-legend i, .chart-tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .chart-tip { position: absolute; transform: translateX(-50%); background: #0b0b0c; border: 1px solid var(--surface-3); border-radius: 10px; padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; white-space: nowrap; z-index: 5; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 .chart-empty { padding: 30px 10px; text-align: center; }
+
+/* ---------- Reps du jour ---------- */
+.reps { gap: 12px; }
+.reps-top { display: flex; gap: 16px; align-items: center; }
+.reps-ring { position: relative; width: 100px; height: 100px; flex-shrink: 0; }
+.reps-ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.reps-ring strong { font-size: 26px; line-height: 1; }
+.reps-ring span { font-size: 11px; color: var(--muted); }
+.reps-split { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.reps-moves { display: flex; gap: 6px; flex-wrap: wrap; }
+.reps-moves button { font-size: 13px; font-weight: 600; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--surface-3); background: transparent; color: var(--soft); cursor: pointer; font-family: inherit; }
+.reps-moves button.on { background: var(--lift); color: #000; border-color: var(--lift); }
+.reps-add { display: flex; gap: 6px; flex-wrap: wrap; }
+.reps-add button { min-width: 52px; height: 44px; border-radius: 12px; border: none; background: var(--surface-2); color: var(--text); font-size: 16px; font-weight: 800; cursor: pointer; font-family: inherit; }
+.reps-add button.ghost { background: transparent; border: 1px solid var(--surface-3); font-size: 14px; }
+.reps-add input { width: 76px; height: 44px; border-radius: 12px; border: 1px solid var(--surface-3); background: var(--surface-2); color: var(--text); font-size: 15px; text-align: center; font-family: inherit; }
+.reps-week { display: flex; gap: 6px; align-items: flex-end; height: 56px; }
+.reps-week > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+.reps-week i { width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; min-height: 3px; display: block; }
+.reps-week span { font-size: 10px; color: var(--muted); }
