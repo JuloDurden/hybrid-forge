@@ -81,3 +81,39 @@ export function redoSteps(bl: ExerciseBlock[]): GStep[] {
   if (out.length && out[out.length - 1].t === 'rest') out.pop()
   return out
 }
+
+// ---------- Tours de course ----------
+
+export interface Lap { durationS: number; movingS: number; distanceM: number; avgHR: number | null; maxHR: number | null; paceS: number | null; cadence: number | null; elevGainM: number | null; intensity: string | null }
+export const loadLaps = (c: RepoConfig, id: Activity['id']) => readJson<Lap[]>(c, `data/activities/laps/${id}.json`, [])
+export const fmtPace = (s: number | null | undefined) => (s ? `${Math.floor(s / 60)}'${String(Math.round(s % 60)).padStart(2, '0')}"` : '–')
+export const fmtMinSec = (s: number) => `${Math.floor(s / 60)}'${String(Math.round(s % 60)).padStart(2, '0')}`
+
+/** Dérive cardiaque (découplage) : efficacité vitesse/FC de la 1re moitié contre la 2de,
+ *  hors 10 premières minutes et hors échauffement/retour au calme. Seulement si l'allure est régulière. */
+export function hrDrift(laps: Lap[]): { value: number } | { reason: string } | null {
+  let t = 0
+  const ok: Lap[] = []
+  for (const l of laps) {
+    const start = t
+    t += l.durationS
+    if (start < 600 || /WARMUP|COOLDOWN|REST|RECOVERY/.test(l.intensity ?? '')) continue
+    if (l.avgHR && l.distanceM > 50 && l.movingS > 30) ok.push(l)
+  }
+  const total = ok.reduce((x, l) => x + l.movingS, 0)
+  if (ok.length < 2 || total < 20 * 60) return null
+  const paces = ok.map((l) => l.movingS / l.distanceM)
+  const mean = paces.reduce((a, b) => a + b, 0) / paces.length
+  const cv = Math.sqrt(paces.reduce((a, b) => a + (b - mean) ** 2, 0) / paces.length) / mean
+  if (cv > 0.06) return { reason: 'Allure variable (fractionné, côtes ou course-marche) : la dérive cardiaque n\'a de sens que sur une allure régulière.' }
+  let acc = 0
+  const half = [{ d: 0, t: 0, hb: 0 }, { d: 0, t: 0, hb: 0 }]
+  for (const l of ok) {
+    const h = acc + l.movingS / 2 < total / 2 ? 0 : 1
+    half[h].d += l.distanceM; half[h].t += l.movingS; half[h].hb += (l.avgHR ?? 0) * l.movingS
+    acc += l.movingS
+  }
+  if (!half[0].t || !half[1].t) return null
+  const ef = half.map((x) => (x.d / x.t) / (x.hb / x.t))
+  return { value: Math.round(((ef[0] - ef[1]) / ef[0]) * 1000) / 10 }
+}

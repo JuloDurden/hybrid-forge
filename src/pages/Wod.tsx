@@ -4,7 +4,7 @@ import { readJson, type RepoConfig } from '../lib/github'
 import { DURATIONS, PROTOCOLS, ytThumb } from '../lib/mobility'
 import {
   BENCH, countSteps, estimate, fmtAmount, fmtKg, FORMATS, formatLine, GARMIN_MAX, garminWorkouts, LEVELS, loadMine, parseWod,
-  roundMoves, saveMine, sendWod, stimulus, UNIT_FR, WMOVES, type CfWod, type Format, type Level, type MineFile, type Wod,
+  moveDef, roundMoves, saveMine, sendWod, stimulus, UNIT_FR, WMOVES, type CfWod, type Format, type Level, type MineFile, type Wod,
 } from '../lib/wod'
 
 type Tab = 'create' | 'mine' | 'cf' | 'bench'
@@ -158,6 +158,7 @@ export function WodPage({ config, data }: { config: RepoConfig; data: AppData })
                   <NumField label={w.intervals === 'amrap' ? 'Travail par tour' : 'Travail par atelier'} value={w.work ?? 60} suffix="s" step={15} onChange={(n) => patch({ work: n })} />
                 </>
               )}
+              {fmt === 'sets' && <NumField label="Repos entre séries" value={w.rest ?? 90} suffix="s" step={15} onChange={(n) => patch({ rest: n })} />}
               {(fmt === 'fortime' || fmt === 'intervals' || fmt === 'strength') && <NumField label="Repos entre tours" value={w.rest ?? 0} suffix="s" step={15} onChange={(n) => patch({ rest: n || undefined })} />}
               {(fmt === 'fortime' || fmt === 'chipper') && <NumField label="Time cap" value={w.cap} suffix="min" onChange={(n) => patch({ cap: n || undefined })} />}
             </div>
@@ -218,7 +219,7 @@ export function WodPage({ config, data }: { config: RepoConfig; data: AppData })
               {unknown.length > 0 && <div className="notice" style={{ color: 'var(--warn)' }}>Lignes non reconnues, à ajouter à la main : {unknown.join(' · ')}</div>}
               {w.moves.map((m, i) => {
                 const r = rm[i]
-                const def = WMOVES[m.key]
+                const def = moveDef(m)
                 const badge = fmt === 'emom' && w.emom !== 'all' ? `${i + 1}'` : String(i + 1)
                 return (
                   <div key={i} className="wod-move">
@@ -229,6 +230,7 @@ export function WodPage({ config, data }: { config: RepoConfig; data: AppData })
                       <span className="muted small">{r.swapped ? `à la place de ${r.swapped} · ` : ''}{def.en}</span>
                       <span className="wod-map">⌚ {r.def.garmin ? r.def.garmin.split('/')[1].toLowerCase().replace(/_/g, ' ') : 'repos'}</span>
                     </div>
+                    {fmt === 'sets' && <span className="wod-mini"><input type="number" min={1} value={m.sets ?? 3} onChange={(e) => setMove(i, { sets: +e.target.value })} /> ×</span>}
                     <span className="wod-mini">
                       <input type="number" placeholder={w.scheme ? w.scheme.join('-') : fmt === 'tabata' || (fmt === 'intervals' && w.intervals === 'stations') ? 'max' : ''} value={m.reps ?? ''} onChange={(e) => setMove(i, { reps: e.target.value ? +e.target.value : null })} />
                       {UNIT_FR[def.unit] || 'reps'}
@@ -323,7 +325,7 @@ function WodCard({ w, onOpen, onDelete }: { w: Wod; onOpen: () => void; onDelete
     <div className="wod-card" onClick={onOpen}>
       <span className="mob-tag" style={{ color: 'var(--wod)' }}>{formatLine(w)}</span>
       <strong>{w.name}</strong>
-      <ul>{rm.map((r, i) => <li key={i}>{w.scheme && w.moves[i].reps == null ? '' : fmtAmount(r) || 'max'} {r.def.fr}{r.load ? <span className="muted"> {fmtKg(r.load)}</span> : null}</li>)}</ul>
+      <ul>{rm.map((r, i) => <li key={i}>{w.format === 'sets' ? `${w.moves[i].sets ?? 3} × ` : ''}{w.scheme && w.moves[i].reps == null ? '' : fmtAmount(r) || 'max'} {r.def.fr}{r.load ? <span className="muted"> {fmtKg(r.load)}</span> : null}</li>)}</ul>
       {w.note && <span className="muted small">{w.note}</span>}
       {onDelete && <button className="link" onClick={(e) => { e.stopPropagation(); onDelete() }}>Supprimer</button>}
     </div>

@@ -390,3 +390,9 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 .sess-sets span { font-size: 13px; font-weight: 600; padding: 5px 9px; border-radius: 8px; background: var(--surface); }
 .zbar { display: flex; border-radius: 7px; overflow: hidden; gap: 2px; height: 14px; }
 .zbar i { display: block; }
+.drift { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: #111114; border-left: 4px solid; }
+.laps { display: flex; flex-direction: column; gap: 4px; }
+.laps-row { display: grid; grid-template-columns: 30px 64px 64px 60px minmax(80px, 1fr) 70px 76px 44px; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: #111114; font-size: 13px; }
+.laps-row.head { background: transparent; font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+.laps-row .bar { display: block; height: 8px; border-radius: 4px; background: var(--surface); overflow: hidden; }
+.laps-row .bar i { display: block; height: 100%; border-radius: 4px; }

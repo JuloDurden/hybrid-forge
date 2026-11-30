@@ -4,7 +4,8 @@ import { addDays, CATEGORY_META, categorize, formatDuration, isoDay, mondayOf, p
 import { writeJson, type RepoConfig } from '../lib/github'
 import { buildReverse, loadLibraryData, type ExerciseHistory, type Movement, type Overrides } from '../lib/library'
 import { buildCalendar, loadState, PLANS, type Instance } from '../lib/plans'
-import { blocks, fmtKg, topSet, loadFeel, loadSets, redoSteps, saveFeel, trend, volume, type ExerciseBlock, type Feel, type Trend } from '../lib/sessions'
+import { loadMine, saveMine, WMOVES, type Wod } from '../lib/wod'
+import { blocks, fmtKg, fmtMinSec, fmtPace, hrDrift, loadLaps, topSet, type Lap, loadFeel, loadSets, redoSteps, saveFeel, trend, volume, type ExerciseBlock, type Feel, type Trend } from '../lib/sessions'
 
 type Filter = 'all' | 'run' | 'strength' | 'wod' | 'mobility' | 'walk'
 const FILTERS: { id: Filter; label: string }[] = [
@@ -183,12 +184,15 @@ function Detail({ s, config, data, lib, feel, onFeel, plan, onBack }: {
 }) {
   const rules = data.profile?.activityRules
   const [sets, setSets] = useState<Record<string, ExerciseBlock[]>>({})
+  const [laps, setLaps] = useState<Lap[] | null>(null)
   const [note, setNote] = useState(feel.note ?? '')
   const [date, setDate] = useState(isoDay(addDays(new Date(), 1)))
   const [msg, setMsg] = useState<string | null>(null)
   useEffect(() => {
     s.activities.filter((a) => a.source === 'garmin' && ['strength', 'wod', 'mobility', 'warmup'].includes(categorize(a, rules)))
       .forEach((a) => loadSets(config, a.id).then((r) => setSets((m) => ({ ...m, [String(a.id)]: blocks(r) }))).catch(() => {}))
+    const run = s.activities.find((a) => a.source === 'garmin' && categorize(a, rules) === 'run')
+    if (run) loadLaps(config, run.id).then(setLaps).catch(() => setLaps([]))
   }, [s, config, rules])
   useEffect(() => setNote(feel.note ?? ''), [feel.note])
 
@@ -211,6 +215,23 @@ function Detail({ s, config, data, lib, feel, onFeel, plan, onBack }: {
   if (lib) for (const b of allBlocks) { const m = lib.rev.get(b.key); m?.pm.forEach((x) => prim.set(x, (prim.get(x) ?? 0) + b.sets.length)); m?.sm.forEach((x) => sec.add(x)) }
   const musc = [...prim.entries()].sort((a, b) => b[1] - a[1])
   const mx = Math.max(1, ...musc.map((x) => x[1]))
+
+  async function saveModel() {
+    const name = sessName(s, rules).slice(0, 40)
+    const byGarmin = new Map(Object.values(WMOVES).filter((m) => m.garmin).map((m) => [m.garmin, m.key]))
+    const moves = allBlocks.filter((b) => b.key !== 'INCONNU').map((b) => {
+      const top = topSet(b.sets)
+      const m = lib?.rev.get(b.key)
+      const label = m?.name ?? lib?.fr[b.key] ?? b.key
+      return { key: byGarmin.get(b.key) ?? 'g:' + b.key, g: b.key, label, en: m?.en, reps: top.r || b.sets[0]?.reps || 10, load: top.w || null, sets: b.sets.length }
+    })
+    const w: Wod = { id: 'w-' + Date.now(), name, format: 'sets', rest: 90, moves, warmup: { protocol: 'act-bas', minutes: 8 }, cooldown: { protocol: 'rec-muscu', minutes: 3 }, level: 'rx', note: `Modèle repris de la séance du ${s.start.slice(0, 10).split('-').reverse().join('/')}` }
+    try {
+      const cur = await loadMine(config)
+      await saveMine(config, { wods: [w, ...cur.data.wods] }, cur.sha, `modèle: ${name}`)
+      setMsg(`« ${name} » est enregistré dans WOD › Mes WOD (${moves.length} mouvements, charge de la meilleure série). Tu peux l'ajuster dans le créateur.`)
+    } catch (e) { setMsg((e as Error).message) }
+  }
 
   async function redo() {
     const steps = redoSteps(allBlocks)
@@ -245,6 +266,7 @@ function Detail({ s, config, data, lib, feel, onFeel, plan, onBack }: {
         {allBlocks.length > 0 && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <label className="small muted">Refaire le <input type="date" className="select" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+            <button className="btn ghost" onClick={saveModel}>Enregistrer comme modèle</button>
             <button className="btn" onClick={redo}>⌚ Envoyer à la 965</button>
           </div>
         )}
@@ -273,9 +295,9 @@ function Detail({ s, config, data, lib, feel, onFeel, plan, onBack }: {
               <span className="muted small">Séries lues sur la Garmin.</span>
             </>
           ) : (
-            <>
+            isRun && laps && laps.length > 0 ? <RunLaps laps={laps} /> : <>
               <span className="overline">{isRun ? 'Course' : 'Détail'}</span>
-              <span className="muted small">{isRun ? 'Le détail par tours (minutes, allure, dérive de la FC) arrivera avec la récupération des tours Garmin.' : acts.some((a) => a.source === 'healthfit') ? 'Séance Apple Watch : pas de séries enregistrées.' : 'Pas de séries enregistrées pour cette séance.'}</span>
+              <span className="muted small">{isRun ? (laps == null ? 'Chargement des tours…' : 'Tours pas encore récupérés : la synchro les télécharge (40 courses par passage).') : acts.some((a) => a.source === 'healthfit') ? 'Séance Apple Watch : pas de séries enregistrées.' : 'Pas de séries enregistrées pour cette séance.'}</span>
             </>
           )}
         </section>
@@ -314,5 +336,42 @@ function Detail({ s, config, data, lib, feel, onFeel, plan, onBack }: {
         </aside>
       </div>
     </div>
+  )
+}
+
+function RunLaps({ laps }: { laps: Lap[] }) {
+  const drift = hrDrift(laps)
+  const hrs = laps.map((l) => l.avgHR ?? 0).filter(Boolean)
+  const lo = Math.min(...hrs) - 10, hi = Math.max(...hrs)
+  let t = 0
+  return (
+    <>
+      <div className="between"><span className="overline">Tours · {laps.length}</span><span className="muted small">temps et FC d'abord, distance pour info</span></div>
+      {drift && 'reason' in drift && <div className="drift" style={{ borderColor: 'var(--surface-3)' }}><span className="muted small">{drift.reason}</span></div>}
+      {drift && 'value' in drift && (
+        <div className="drift" style={{ borderColor: drift.value < 5 ? 'var(--good)' : drift.value < 10 ? 'var(--warn)' : 'var(--bad)' }}>
+          <strong style={{ color: drift.value < 5 ? 'var(--good)' : drift.value < 10 ? 'var(--warn)' : 'var(--bad)' }}>Dérive cardiaque {String(drift.value).replace('.', ',')} %</strong>
+          <span className="muted small">{drift.value < 5 ? 'Moins de 5 % : FC stable à allure égale, endurance solide.' : drift.value < 10 ? 'Entre 5 et 10 % : la FC monte en fin de sortie (chaleur, fatigue, durée un peu longue pour l\'instant).' : 'Plus de 10 % : sortie trop longue ou trop rapide pour ta forme du moment.'}</span>
+        </div>
+      )}
+      <div className="laps">
+        <div className="laps-row head"><span>#</span><span>Fin à</span><span>Durée</span><span>FC moy.</span><span className="bar-col" /><span>Allure</span><span>Dist.</span><span>Cad.</span></div>
+        {laps.map((l, i) => {
+          t += l.durationS
+          return (
+            <div key={i} className="laps-row">
+              <span className="muted">{i + 1}</span>
+              <span className="muted">{fmtMinSec(t)}</span>
+              <b>{fmtMinSec(l.durationS)}</b>
+              <b>{l.avgHR ?? '–'}</b>
+              <span className="bar-col"><span className="bar"><i style={{ width: `${l.avgHR ? Math.max(4, ((l.avgHR - lo) / Math.max(1, hi - lo)) * 100) : 0}%`, background: (l.avgHR ?? 0) > 150 ? 'var(--run)' : 'var(--lift)' }} /></span></span>
+              <span>{fmtPace(l.paceS)}</span>
+              <span className="muted">{l.distanceM ? `${(l.distanceM / 1000).toFixed(2).replace('.', ',')} km` : '–'}</span>
+              <span className="muted">{l.cadence ? Math.round(l.cadence) : '–'}</span>
+            </div>
+          )
+        })}
+      </div>
+    </>
   )
 }

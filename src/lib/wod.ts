@@ -6,14 +6,18 @@ import { fitToDuration, PROTOCOLS } from './mobility'
 
 export type Unit = 'reps' | 'cal' | 'm' | 's'
 export type Level = 'rx' | 'my' | 'sc'
-export type Format = 'fortime' | 'amrap' | 'emom' | 'tabata' | 'chipper' | 'intervals' | 'strength'
+export type Format = 'fortime' | 'amrap' | 'emom' | 'tabata' | 'chipper' | 'intervals' | 'strength' | 'sets'
 
 export interface WodMoveDef {
   key: string; fr: string; en: string; alias: string[]; garmin: string; unit: Unit
   load: 'bar' | 'db' | 'kb' | 'wb' | null; rx: number | null; my: number | null; sc: number | null
   sub: Partial<Record<Level, [string, number]>>; lib: string | null; yt: string | null; img: string | null
 }
-export interface WodMove { key: string; reps?: number | null; load?: number | null; note?: string }
+export interface WodMove {
+  key: string; reps?: number | null; load?: number | null; note?: string
+  sets?: number // format « Séries » : nombre de séries de ce mouvement
+  g?: string; label?: string; en?: string // mouvement hors dictionnaire (repris d'une séance Garmin)
+}
 export interface Wod {
   id: string
   name: string
@@ -42,6 +46,7 @@ export const WMOVES = data.moves
 export const BENCH = data.bench
 
 export const FORMATS: { id: Format; label: string }[] = [
+  { id: 'sets', label: 'Séries' },
   { id: 'emom', label: 'EMOM' }, { id: 'amrap', label: 'AMRAP' }, { id: 'fortime', label: 'For Time' },
   { id: 'chipper', label: 'Chipper' }, { id: 'tabata', label: 'Tabata' }, { id: 'intervals', label: 'Intervalles' }, { id: 'strength', label: 'Force' },
 ]
@@ -50,12 +55,20 @@ export const UNIT_FR: Record<Unit, string> = { reps: '', cal: 'cal', m: 'm', s: 
 
 // ---------- Niveau : remplacements et charges ----------
 
+/** Définition d'un mouvement : dictionnaire WOD, ou mouvement repris tel quel d'une séance Garmin. */
+export function moveDef(m: WodMove): WodMoveDef {
+  return WMOVES[m.key] ?? {
+    key: m.key, fr: m.label ?? m.key, en: m.en ?? m.label ?? m.key, alias: [], garmin: m.g ?? 'CARDIO/CARDIO', unit: 'reps',
+    load: m.load ? 'db' : null, rx: null, my: null, sc: null, sub: {}, lib: null, yt: null, img: null,
+  }
+}
+
 export interface ResolvedMove { key: string; def: WodMoveDef; amount: number | null; load: number | null; swapped?: string; note?: string }
 
 const round = (n: number, step: number) => Math.max(step, Math.round(n / step) * step)
 
 export function resolveMove(m: WodMove, level: Level, schemeReps: number | null): ResolvedMove {
-  let def = WMOVES[m.key]
+  let def = moveDef(m)
   let amount = m.reps ?? schemeReps
   let swapped: string | undefined
   if (level !== 'rx' && def.sub[level]) {
@@ -119,6 +132,7 @@ export function estimate(w: Wod, level: Level) {
       const per = w.intervals === 'stations' ? w.moves.length * (w.work ?? 60) : (w.work ?? 180)
       wodS = n * per + (n - 1) * (w.rest ?? 60); rounds = n; break
     }
+    case 'sets': rounds = 1; wodS = rm.reduce((t, r, i) => t + (w.moves[i].sets ?? 3) * (secondsFor(r) + (w.rest ?? 90)), 0); break
     case 'strength': rounds = w.scheme?.length ?? w.rounds ?? 5; wodS = rounds * (tour + (w.rest ?? 150)); break
     default: {
       if (w.scheme) { wodS = w.scheme.reduce((s, _, i) => s + roundMoves(w, level, i).reduce((a, r) => a + secondsFor(r), 0), 0); rounds = w.scheme.length }
@@ -130,7 +144,7 @@ export function estimate(w: Wod, level: Level) {
   let volume = 0
   const nRounds = w.scheme ? w.scheme.length : rounds
   for (let i = 0; i < nRounds; i++) {
-    for (const r of w.scheme ? roundMoves(w, level, i) : rm) if (r.def.load === 'bar' && r.load && r.amount && r.def.unit === 'reps') volume += r.load * r.amount
+    (w.scheme ? roundMoves(w, level, i) : rm).forEach((r, k) => { if ((r.def.load === 'bar' || w.format === 'sets') && r.load && r.amount && r.def.unit === 'reps') volume += r.load * r.amount * (w.format === 'sets' ? w.moves[k].sets ?? 3 : 1) })
   }
   const warm = w.warmup ? w.warmup.minutes * 60 : 0
   const skill = w.skill ? w.skill.sets * (w.skill.reps * 5 + 90) : 0
@@ -201,6 +215,12 @@ export function wodSteps(w: Wod, level: Level): GStep[] {
         : rm.map((r) => exStep(r, work, 'max'))
       return [{ t: 'rep', n: w.rounds ?? 3, steps: [...inner, { t: 'rest', sec: w.rest ?? 60 }] }]
     }
+    case 'sets':
+      return rm.flatMap((r, i) => {
+        const n = w.moves[i].sets ?? 3
+        const g: GStep[] = [{ t: 'rep', n, steps: [exStep(r), { t: 'rest', sec: w.rest ?? 90 }] }]
+        return i < rm.length - 1 ? [...g, { t: 'rest' as const, sec: 60 }] : g
+      })
     case 'strength':
       if (w.scheme) return w.scheme.flatMap((_, i) => [...roundMoves(w, level, i).map((r) => exStep(r)), { t: 'rest' as const, sec: w.rest ?? 150 }])
       return [{ t: 'rep', n: w.rounds ?? 5, steps: [...rm.map((r) => exStep(r)), { t: 'rest', sec: w.rest ?? 150 }] }]
@@ -250,6 +270,7 @@ export function formatLine(w: Wod) {
     case 'emom': return `EMOM ${w.minutes ?? 12}'${w.every && w.every !== 60 ? ` · toutes les ${w.every} s` : ''}`
     case 'tabata': return `Tabata · ${w.moves.length} × 4'`
     case 'intervals': return `${w.rounds ?? 3} tours · ${w.intervals === 'amrap' ? `AMRAP ${Math.round((w.work ?? 180) / 60)}'` : `${w.work ?? 60} s par atelier`} · repos ${w.rest ?? 60} s`
+    case 'sets': return `Séries · ${w.moves.length} mouvements · repos ${w.rest ?? 90} s`
     case 'strength': return `Force · ${w.scheme ? w.scheme.join('-') : `${w.rounds ?? 5} × ${w.moves[0]?.reps ?? ''}`}`
     case 'chipper': return `Chipper${w.cap ? ` · cap ${w.cap}'` : ''}`
     default: return `For Time${w.scheme ? ' ' + w.scheme.join('-') : w.rounds && w.rounds > 1 ? ` · ${w.rounds} tours` : ''}${w.cap ? ` · cap ${w.cap}'` : ''}`
@@ -321,7 +342,7 @@ export function parseWod(text: string, name = 'WOD importé'): { wod: Wod; unkno
   // charges RX homme : on les distribue aux mouvements chargés sans charge
   if (loads.length) {
     let i = 0
-    wod.moves.forEach((mv) => { const d = WMOVES[mv.key]; if (d.load && mv.load == null) { mv.load = loads[Math.min(i, loads.length - 1)]; if (loads.length > 1) i++ } })
+    wod.moves.forEach((mv) => { const d = moveDef(mv); if (d.load && mv.load == null) { mv.load = loads[Math.min(i, loads.length - 1)]; if (loads.length > 1) i++ } })
   }
   // un même mouvement avec poids 1/2/3 sur un schéma : on garde la première ligne
   if (wod.scheme) {
