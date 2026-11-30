@@ -4,12 +4,13 @@ import type { AppData } from './data'
 
 /** Défi quotidien : X répétitions de mouvements de base, découpées comme on veut dans la journée. */
 export interface RepsFile {
-  target: number
+  target: number // objectif par mouvement choisi dans la journée
+  watchMoves?: string[] // mouvements disponibles sur la montre (un entraînement Garmin chacun)
   log: Record<string, Record<string, number>> // date -> mouvement -> reps
   history?: { from: string; target: number }[]
 }
 export const REPS_PATH = 'data/daily/reps.json'
-export const EMPTY_REPS: RepsFile = { target: 100, log: {}, history: [] }
+export const EMPTY_REPS: RepsFile = { target: 100, log: {}, history: [], watchMoves: ['pompes', 'squats', 'pont'] }
 export const loadReps = (c: RepoConfig) => readJsonWithSha<RepsFile>(c, REPS_PATH, EMPTY_REPS)
 export const saveReps = (c: RepoConfig, f: RepsFile, sha: string | null, msg: string) => writeJson(c, REPS_PATH, f, sha, msg)
 
@@ -26,13 +27,17 @@ export const REP_MOVES: { id: string; label: string; note?: string }[] = [
 export const dayTotal = (f: RepsFile, d: string) => Object.values(f.log[d] ?? {}).reduce((a, b) => a + b, 0)
 export const targetOn = (f: RepsFile, d: string) => [...(f.history ?? [])].sort((a, b) => a.from.localeCompare(b.from)).filter((h) => h.from <= d).pop()?.target ?? f.target
 
+/** Meilleur mouvement du jour (reps) : la journée est réussie dès qu'un mouvement atteint l'objectif. */
+export const dayBest = (f: RepsFile, d: string) => Math.max(0, ...Object.values(f.log[d] ?? {}))
+export const daySuccess = (f: RepsFile, d: string) => dayBest(f, d) >= targetOn(f, d)
+
 /** Série en cours : jours consécutifs à l'objectif (aujourd'hui compte s'il est atteint, sinon on part d'hier). */
 export function streak(f: RepsFile, today: Date) {
   let n = 0
   const d = new Date(today)
   const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
-  if (dayTotal(f, iso(d)) < targetOn(f, iso(d))) d.setDate(d.getDate() - 1)
-  while (dayTotal(f, iso(d)) >= targetOn(f, iso(d)) && dayTotal(f, iso(d)) > 0) { n++; d.setDate(d.getDate() - 1) }
+  if (!daySuccess(f, iso(d))) d.setDate(d.getDate() - 1)
+  while (daySuccess(f, iso(d)) && dayBest(f, iso(d)) > 0) { n++; d.setDate(d.getDate() - 1) }
   return n
 }
 
@@ -47,7 +52,7 @@ export function moveOfGarmin(cat: string | null, ex: string | null): string {
   if (cat === 'SQUAT') return 'squats'
   return 'autres'
 }
-export const isRepsActivity = (name: string) => /reps du jour/i.test(name)
+export const isRepsActivity = (name: string) => /^\s*reps ·|reps du jour/i.test(name)
 
 /** Reps des séances « reps du jour » faites avec la montre, par jour et par mouvement. */
 export async function loadWatchReps(c: RepoConfig, data: AppData, from: string) {

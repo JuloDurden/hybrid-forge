@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { LineChart, StackedBars } from '../components/Charts'
 import { addDays, CATEGORY_META, categorize, isoDay, mondayOf, parseDay, type AppData, type Category } from '../lib/data'
 import { readJson, type RepoConfig } from '../lib/github'
-import { combine, dayTotal, loadReps, loadWatchReps, REP_MOVES, type RepsFile } from '../lib/reps'
+import { combine, daySuccess, loadReps, loadWatchReps, REP_MOVES, type RepsFile } from '../lib/reps'
 import { buildReverse, loadLibraryData, type ExerciseHistory, type Overrides } from '../lib/library'
 
 type Period = 12 | 26 | 52
@@ -143,7 +143,7 @@ export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
         const colors = ['var(--lift)', 'var(--run)', 'var(--wod)', 'var(--mobility)', 'var(--walk)', 'var(--soft)', 'var(--muted)']
         return (
           <section className="card stat-card">
-            <div className="between"><span className="overline">Reps du jour</span><span className="muted small">{all.toLocaleString('fr-FR')} reps au total · objectif actuel {reps.target}/jour · {rows.filter((r) => dayTotal(reps, r.x) >= reps.target).length} jours réussis</span></div>
+            <div className="between"><span className="overline">Reps du jour</span><span className="muted small">{all.toLocaleString('fr-FR')} reps au total · objectif {reps.target} par mouvement · {rows.filter((r) => daySuccess(reps, r.x)).length} jours réussis</span></div>
             <StackedBars rows={rows} stacks={REP_MOVES.map((m, i) => ({ name: m.label, color: colors[i] }))} unit=" reps" fmt={(v) => String(Math.round(v))} xLabel={short} height={180} />
           </section>
         )

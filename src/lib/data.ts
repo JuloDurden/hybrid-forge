@@ -100,7 +100,8 @@ export async function loadAll(c: RepoConfig): Promise<AppData> {
     readJson<CalendarItem[]>(c, 'data/calendar.json', []),
     readJson<Profile | null>(c, 'data/profile.json', null),
   ])
-  return { activities, health, status, calendar, profile }
+  // les entraînements « Reps · … » (défi quotidien) sont suivis dans leur carte, pas comme séances planifiées
+  return { activities, health, status, calendar: calendar.filter((x) => !/^\s*reps ·|reps du jour/i.test(x.name ?? '')), profile }
 }
 
 // ---------- Catégories ----------
@@ -133,7 +134,7 @@ export function categorize(a: Activity, rules: Profile['activityRules'] = DEFAUL
   const name = ` ${(a.name || '').toLowerCase()} `
   const has = (ps: string[]) => ps.some((p) => name.includes(p))
   if (WALK_TYPES.has(a.type)) return 'walk'
-  if (name.includes('reps du jour')) return 'other' // défi quotidien : suivi dans sa carte, hors séances et anneaux
+  if (name.includes('reps du jour') || name.trimStart().startsWith('reps ·')) return 'other' // défi quotidien : suivi dans sa carte, hors séances et anneaux
   if (RUN_TYPES.has(a.type)) return has(rules.wodNamePatterns) ? 'wod' : 'run'
   if (MOBILITY_TYPES.has(a.type)) return 'mobility'
   if (a.type === 'hiit') return 'wod'
