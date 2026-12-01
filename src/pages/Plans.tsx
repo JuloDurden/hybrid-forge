@@ -61,7 +61,24 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
   const props = useMemo(() => (plan && cal && !st.active?.paused ? proposals(plan, stView, cal, data) : []), [plan, cal, st, data])
   const g = useMemo(() => gates(stView, data, PLANS[0]), [stView, data])
 
-  const setPain = (n: number) => persist({ ...st, pain: { ...st.pain, [today]: n } }, `douleur ${today}: ${n}`)
+  const [painDay, setPainDay] = useState(today)
+  const setPain = (n: number) => persist({ ...st, pain: { ...st.pain, [painDay]: n } }, `douleur ${painDay}: ${n}`)
+  const painLabel = painDay === today ? "aujourd'hui" : painDay === isoDay(addDays(new Date(), -1)) ? 'hier' : fmtDate(painDay, { weekday: 'long', day: 'numeric' })
+  const painNav = (
+    <span className="pain-nav">
+      <button aria-label="Jour précédent" disabled={painDay <= isoDay(addDays(new Date(), -13))} onClick={() => setPainDay(isoDay(addDays(parseDay(painDay), -1)))}>‹</button>
+      <span>Douleur {painLabel}</span>
+      <button aria-label="Jour suivant" disabled={painDay >= today} onClick={() => setPainDay(isoDay(addDays(parseDay(painDay), 1)))}>›</button>
+    </span>
+  )
+
+  // déplacer une séance (sans la doubler) : l'envoi sur la montre suit tout seul
+  async function moveSession(x: Instance, date: string) {
+    const next = { ...st, overrides: { ...st.overrides, [x.id]: { ...st.overrides[x.id], date } } }
+    await persist(next, `plan: ${x.t.title} déplacée au ${date}`, `« ${x.t.title} » déplacée au ${fmtDate(date, { weekday: 'long', day: 'numeric' })}. La montre sera mise à jour d'ici quelques minutes.`)
+    setSess(null)
+    setTimeout(() => { triggerSync(config).catch(() => {}) }, 4000) // laisse le calendrier se publier, puis synchro
+  }
   const decide = (a: Adjust, ok: boolean) => {
     const base = ok ? a.apply(st) : st
     persist({ ...base, decisions: { ...base.decisions, [a.id]: ok ? 'accepted' : 'refused' } }, `plan: ajustement ${ok ? 'accepté' : 'refusé'} (${a.id})`, ok ? 'Ajustement appliqué.' : 'Ajustement refusé.')
@@ -122,7 +139,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
               <span><b style={{ color: 'var(--mobility)' }}>●</b> Mobilité · {counts.mobility ?? 0}</span><span><b style={{ color: 'var(--wod)' }}>●</b> WOD · {counts.wod ?? 0}</span>
               <span><b style={{ color: 'var(--run)' }}>●</b> Course · {counts.run ?? 0}</span><span><b style={{ color: 'var(--lift)' }}>●</b> Muscu · {counts.strength ?? 0}</span><span><b style={{ color: 'var(--walk)' }}>●</b> Marche avec Willow · {strip.filter((x) => x.walk).length} j</span>
             </div>
-            <div className="pain-row"><span>Douleur sciatique aujourd'hui</span><PainPicker value={st.pain[today]} onPick={setPain} /></div>
+            <div className="pain-row">{painNav}<PainPicker value={stView.pain[painDay]} onPick={setPain} /></div>
             <span className="muted small">Note de 0 à 10, en 2 secondes. Elle sert à juger quand reprendre, puis à adapter le plan.</span>
           </section>
           <section className="card plan-ready" style={{ flex: '2 1 340px', gap: 12 }}>
@@ -210,7 +227,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                     </div>
                   )
                 })}
-                <div className="pain-row"><span>Douleur aujourd'hui</span><PainPicker value={st.pain[today]} onPick={setPain} /></div>
+                <div className="pain-row">{painNav}<PainPicker value={stView.pain[painDay]} onPick={setPain} /></div>
                 <div className="plan-crit">
                   <span className="overline">Pour passer à la semaine {cal.cur + 2}</span>
                   {crit.items.map((x) => <div key={x.label} className="between small"><span style={{ color: 'var(--soft)' }}>{x.label} <em className="muted">({x.need})</em></span><b style={{ color: x.ok == null ? 'var(--muted)' : x.ok ? 'var(--good)' : 'var(--warn)' }}>{x.value}</b></div>)}
@@ -268,6 +285,30 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
             <button className="drawer-close" onClick={() => setSess(null)} aria-label="Fermer">✕</button>
             {sess.inst && <span className="muted small" style={{ textTransform: 'capitalize' }}>{fmtDate(sess.inst.date, { weekday: 'long', day: 'numeric', month: 'long' })} · {ST_LABEL[sess.inst.status][1]}</span>}
             <PlanSessionDetail config={config} t={sess.t} min={sess.inst?.min} note={sess.inst?.note} mobilityOverride={sess.inst?.ov?.mobility} />
+            {sess.inst && (sess.inst.status === 'planned' || sess.inst.status === 'today' || sess.inst.status === 'missed') && cal && (() => {
+              const x = sess.inst!
+              const wk = cal.weeks.find((w) => w.inst.some((i) => i.id === x.id))!
+              const days = Array.from({ length: 7 }, (_, k) => isoDay(addDays(parseDay(wk.monday), k)))
+                .concat(Array.from({ length: 3 }, (_, k) => isoDay(addDays(parseDay(wk.end), k + 1))))
+                .filter((d) => d >= today && d !== x.date)
+              const busyOn = (d: string) => cal.weeks.flatMap((w) => w.inst).filter((i) => i.date === d && i.id !== x.id).map((i) => i.t.title)
+              const prev = isoDay(addDays(parseDay(x.date), -1)), next = isoDay(addDays(parseDay(x.date), 1))
+              return (
+                <div className="ps-move">
+                  <span className="overline">Déplacer cette séance</span>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {prev >= today && <button className="btn ghost sm" onClick={() => moveSession(x, prev)}>← La veille ({fmtDate(prev)})</button>}
+                    <button className="btn ghost sm" onClick={() => moveSession(x, next)}>Le lendemain ({fmtDate(next)}) →</button>
+                    <select className="fpill" value="" onChange={(e) => e.target.value && moveSession(x, e.target.value)}>
+                      <option value="">Autre jour…</option>
+                      {days.map((d) => <option key={d} value={d}>{fmtDate(d, { weekday: 'long', day: 'numeric' })}{busyOn(d).length ? ` · déjà : ${busyOn(d).join(', ')}` : ''}</option>)}
+                    </select>
+                  </div>
+                  {busyOn(next).length > 0 && <span className="small" style={{ color: 'var(--warn)' }}>Le {fmtDate(next)}, il y a déjà « {busyOn(next).join(', ')} » : deux séances le même jour. Mieux vaut un jour libre (samedi, dimanche) si tu peux.</span>}
+                  {x.ov?.date && <button className="link" onClick={() => moveSession(x, x.baseDate)}>Remettre au jour prévu ({fmtDate(x.baseDate)})</button>}
+                </div>
+              )
+            })()}
             {sess.inst && (sess.inst.status === 'planned' || sess.inst.status === 'today') && <span className="muted small">⌚ Arrive sur la 965 automatiquement {(st.sendMode ?? 'day') === 'day' ? 'la veille au soir' : 'le dimanche précédent'}, échauffement et retour au calme compris.</span>}
           </div>
         </div>
