@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { checkAccess, clearConfig, DEFAULT_REPO, loadConfig, saveConfig } from '../lib/github'
+import qrcode from 'qrcode-generator'
+import { checkAccess, clearConfig, connectLink, DEFAULT_REPO, loadConfig, saveConfig } from '../lib/github'
 
 export function Settings({ onSaved }: { onSaved: () => void }) {
   const current = loadConfig()
@@ -7,6 +8,9 @@ export function Settings({ onSaved }: { onSaved: () => void }) {
   const [owner, setOwner] = useState(current?.owner ?? DEFAULT_REPO.owner)
   const [repo, setRepo] = useState(current?.repo ?? DEFAULT_REPO.repo)
   const [busy, setBusy] = useState(false)
+  const [show, setShow] = useState(false)
+  const [qr, setQr] = useState<string | null>(null)
+  const makeQr = () => { const q = qrcode(0, 'M'); q.addData(connectLink(current!)); q.make(); setQr(q.createSvgTag({ cellSize: 6, margin: 4, scalable: true })) }
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   async function submit(e: React.FormEvent) {
@@ -36,8 +40,9 @@ export function Settings({ onSaved }: { onSaved: () => void }) {
           <label className="field">Propriétaire<input value={owner} onChange={(e) => setOwner(e.target.value)} autoComplete="off" /></label>
           <label className="field">Repo<input value={repo} onChange={(e) => setRepo(e.target.value)} autoComplete="off" /></label>
           <label className="field">Jeton GitHub (fine-grained)
-            <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" autoComplete="off" />
+            <input type={show ? 'text' : 'password'} value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" autoComplete="off" />
           </label>
+          {token && <button type="button" className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => setShow(!show)}>{show ? 'Masquer le jeton' : 'Afficher le jeton'}</button>}
           {msg && <div className={`notice ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</div>}
           <div className="row">
             <button className="btn" type="submit" disabled={busy || !token}>{busy ? 'Vérification…' : 'Enregistrer'}</button>
@@ -48,6 +53,19 @@ export function Settings({ onSaved }: { onSaved: () => void }) {
             )}
           </div>
         </form>
+        {current && (
+          <section className="card">
+            <span className="overline">Connecter un autre appareil (iPad, iPhone)</span>
+            <p className="small" style={{ margin: 0 }}>Scanne ce QR code avec l'appareil photo de l'iPad : Hybrid Forge s'ouvre déjà connecté, sur la séance du jour.</p>
+            {!qr ? <button className="btn" type="button" onClick={makeQr}>Afficher le QR code</button> : (
+              <>
+                <div style={{ background: '#fff', borderRadius: 12, padding: 8, width: 260 }} dangerouslySetInnerHTML={{ __html: qr }} />
+                <button className="btn ghost" type="button" onClick={() => setQr(null)}>Masquer le QR code</button>
+              </>
+            )}
+            <p className="small" style={{ margin: 0, color: 'var(--warn)' }}>Le QR code contient ton jeton : ne le prends pas en photo et ne le partage pas.</p>
+          </section>
+        )}
         <section className="card">
           <span className="overline">Créer le jeton (une fois)</span>
           <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, lineHeight: 1.45 }}>

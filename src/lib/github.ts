@@ -27,6 +27,23 @@ export function saveConfig(c: RepoConfig): void {
   localStorage.setItem(KEY, JSON.stringify(c))
 }
 
+/** Lien à scanner depuis un autre appareil : le jeton voyage dans le fragment (#), jamais envoyé à un serveur. */
+export function connectLink(c: RepoConfig): string {
+  return `${location.origin}${location.pathname}#connect=${encodeURIComponent(btoa(JSON.stringify(c)))}`
+}
+
+/** À l'ouverture d'un lien de connexion : enregistre le jeton et l'efface aussitôt de l'adresse et de l'historique. */
+export function consumeConnectLink(): boolean {
+  const m = location.hash.match(/^#connect=(.+)$/)
+  if (!m) return false
+  try {
+    const c = JSON.parse(atob(decodeURIComponent(m[1]))) as RepoConfig
+    if (c.token && c.owner && c.repo) saveConfig(c)
+  } catch { /* lien abîmé : on ignore */ }
+  history.replaceState(null, '', `${location.pathname}#jour`)
+  return true
+}
+
 export function clearConfig(): void {
   localStorage.removeItem(KEY)
 }

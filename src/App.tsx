@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Layout } from './components/Layout'
 import { loadAll, type AppData } from './lib/data'
-import { GitHubError, loadConfig, type RepoConfig } from './lib/github'
+import { consumeConnectLink, GitHubError, loadConfig, type RepoConfig } from './lib/github'
+
+consumeConnectLink()
 import { Library } from './pages/Library'
 import { Mobility } from './pages/Mobility'
 import { WodPage } from './pages/Wod'
