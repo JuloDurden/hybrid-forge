@@ -106,6 +106,7 @@ LIB = {
     "push-up": "Pushups", "glute-bridge": "Butt_Lift_Bridge", "scap-pull": "Scapular_Pull-Up", "lunge": "Bodyweight_Walking_Lunge",
     "lat-pulldown": "Wide-Grip_Lat_Pulldown", "db-row": "One-Arm_Dumbbell_Row", "negative-pull-up": "Pullups", "dead-hang": "Pullups",
     "shoulder-to-overhead": "Push_Press", "pull-up": "Pullups",
+    "db-rdl": "Stiff-Legged_Dumbbell_Deadlift", "rdl": "Romanian_Deadlift",
 }
 
 # Benchmarks : format + paramètres ; reps None = schéma de la séance (21-15-9…)

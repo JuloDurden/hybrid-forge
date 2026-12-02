@@ -31,7 +31,7 @@ export function DemoVideo({ url }: { url: string }) {
   if (yt) {
     return (
       <div className="video">
-        <iframe src={`https://www.youtube-nocookie.com/embed/${yt}`} title="Vidéo de démonstration" allow="encrypted-media; picture-in-picture" allowFullScreen />
+        <iframe src={`https://www.youtube-nocookie.com/embed/${yt}`} title="Vidéo de démonstration" loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen />
       </div>
     )
   }

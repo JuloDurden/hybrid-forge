@@ -284,6 +284,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
           <div className="drawer" onClick={(e) => e.stopPropagation()}>
             <button className="drawer-close" onClick={() => setSess(null)} aria-label="Fermer">✕</button>
             {sess.inst && <span className="muted small" style={{ textTransform: 'capitalize' }}>{fmtDate(sess.inst.date, { weekday: 'long', day: 'numeric', month: 'long' })} · {ST_LABEL[sess.inst.status][1]}</span>}
+            {sess.inst && <a className="btn ghost sm" style={{ alignSelf: 'flex-start' }} href="#jour" onClick={() => setSess(null)}>📱 Vue entraînement (plein écran, iPad)</a>}
             <PlanSessionDetail config={config} t={sess.t} min={sess.inst?.min} note={sess.inst?.note} mobilityOverride={sess.inst?.ov?.mobility} />
             {sess.inst && (sess.inst.status === 'planned' || sess.inst.status === 'today' || sess.inst.status === 'missed') && cal && (() => {
               const x = sess.inst!

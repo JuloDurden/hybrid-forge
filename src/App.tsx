@@ -10,6 +10,7 @@ import { Sessions } from './pages/Sessions'
 import { Stats } from './pages/Stats'
 import { Settings } from './pages/Settings'
 import { Summary } from './pages/Summary'
+import { Today } from './pages/Today'
 
 function useRoute() {
   const get = () => window.location.hash.replace('#', '') || 'resume'
@@ -72,6 +73,9 @@ export default function App() {
       </>
     )
   }
+
+  // vue plein écran pour l'iPad, sans menu
+  if (effectiveRoute === 'jour' && data && !error) return <Today config={config!} data={data} />
 
   return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt}>{content}</Layout>
 }
