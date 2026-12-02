@@ -49,7 +49,7 @@ export const ytThumb = (id: string | null | undefined) => (id ? `https://i.ytimg
 /** Étape jouable : un mouvement, un côté éventuel, une durée. */
 export interface PlayStep { move: MobMove; side: 'G' | 'D' | null; seconds: number }
 
-const TRANSITION = 5
+const TRANSITION = 10 // se placer entre deux mouvements (aussi sur la montre)
 const BASE: Record<MobMove['kind'], number> = { dyn: 40, stat: 45, mass: 45 }
 const r5 = (n: number) => Math.max(20, Math.round(n / 5) * 5)
 

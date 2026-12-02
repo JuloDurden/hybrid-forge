@@ -473,7 +473,7 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 .sb-part { background: var(--surface); border-radius: 18px; padding: 6px 14px 14px; }
 .sb-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; color: var(--text); padding: 10px 0; cursor: pointer; text-align: left; }
 .sb-chev { display: inline-block; font-size: 20px; transition: transform .15s; color: var(--muted); }
-.sb-grid { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.sb-grid { display: grid; align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .sb-card { background: var(--surface-2); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .sb-card-top { display: flex; align-items: baseline; gap: 8px; }
 .sb-card-top strong { flex: 1; font-size: 16px; }
@@ -482,3 +482,6 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 .sb-imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .sb-imgs img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border-radius: 10px; }
 .sb-how { margin: 0; padding-left: 18px; }
+@media (max-width: 900px) { .sb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .sb-grid { grid-template-columns: 1fr; } }
+.sb-break { text-align: center; color: var(--muted); font-size: 13px; padding: 2px 0; }

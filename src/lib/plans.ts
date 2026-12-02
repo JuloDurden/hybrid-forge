@@ -1,8 +1,7 @@
 import raw from '../data/plans.json'
 import { addDays, categorize, isoDay, parseDay, type Activity, type AppData } from './data'
 import { readJsonWithSha, writeJson, type RepoConfig } from './github'
-import { fitToDuration, PROTOCOLS } from './mobility'
-import { garminWorkouts, type GStep, type Wod } from './wod'
+import { garminWorkouts, mobilitySteps, type GStep, type Wod } from './wod'
 
 // ---------- Modèles ----------
 
@@ -224,7 +223,7 @@ export function instanceJob(x: Instance) {
   if (x.ov?.mobility || x.t.kind === 'mobility') {
     const p = x.ov?.mobility ? 'cl-sciatique' : x.t.mob!.protocol
     const minutes = x.ov?.mobility ? 15 : x.t.mob!.minutes
-    const steps: GStep[] = fitToDuration(PROTOCOLS.find((q) => q.id === p)!.steps, minutes).map((s) => ({ t: 'ex', g: s.move.garmin, sec: s.seconds, note: s.move.name + (s.side ? ` (${s.side})` : '') }))
+    const steps: GStep[] = mobilitySteps(p, minutes)
     return { name: x.ov?.mobility ? 'Mobilité sciatique' : name, date: x.date, description, workouts: [{ name: x.ov?.mobility ? 'Mobilité sciatique' : name, steps }] }
   }
   if (x.t.run) {

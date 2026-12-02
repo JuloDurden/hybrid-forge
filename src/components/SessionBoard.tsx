@@ -6,6 +6,7 @@ import { estimate, fmtKg, formatLine, mainMoves, roundMoves, UNIT_FR, type Wod }
 import { DemoVideo } from './Media'
 import { useLibMove } from './MoveInfo'
 
+const Break = () => <div className="sb-break">⏸ Pause matériel · 2 à 5 min · appuie sur Lap pour repartir</div>
 const mmss = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}'${s % 60 ? String(s % 60).padStart(2, '0') : ''}` : `${s} s`)
 
 /** Partie repliable (seul niveau repliable de la vue). */
@@ -96,7 +97,7 @@ export function SessionBoard({ config, t, mobilityOverride }: { config: RepoConf
   return (
     <div className="sb">
       {mob && <MobPart config={config} title="Séance" color="var(--mobility)" protocol={mob.protocol} minutes={mob.minutes} />}
-      {!mobilityOverride && w?.warmup && <MobPart config={config} title="Échauffement" color="var(--run)" protocol={w.warmup.protocol} minutes={w.warmup.minutes} exclude={mainMoves(w)} />}
+      {!mobilityOverride && w?.warmup && <><MobPart config={config} title="Échauffement" color="var(--run)" protocol={w.warmup.protocol} minutes={w.warmup.minutes} exclude={mainMoves(w)} /><Break /></>}
       {!mobilityOverride && w && (
         <Part title={`Partie principale · ${formatLine(w)}`} color={color} right={est ? `≈ ${Math.round(est.wodS / 60)}'` : undefined}>
           {roundMoves(w, 'rx').map((r, i) => {
@@ -119,7 +120,7 @@ export function SessionBoard({ config, t, mobilityOverride }: { config: RepoConf
           <Card name="Retour au calme" dose={mmss(t.run.cool)} extra="Marche" />
         </Part>
       )}
-      {!mobilityOverride && w?.cooldown && <MobPart config={config} title="Retour au calme" color="var(--mobility)" protocol={w.cooldown.protocol} minutes={w.cooldown.minutes} exclude={mainMoves(w)} />}
+      {!mobilityOverride && w?.cooldown && <><Break /><MobPart config={config} title="Retour au calme" color="var(--mobility)" protocol={w.cooldown.protocol} minutes={w.cooldown.minutes} exclude={mainMoves(w)} /></>}
       {t.detail && w?.format !== 'sets' && <p className="muted small">{t.detail}</p>}
     </div>
   )

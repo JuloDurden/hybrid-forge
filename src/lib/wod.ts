@@ -1,6 +1,6 @@
 import raw from '../data/wods.json'
 import { readJsonWithSha, writeJson, type RepoConfig } from './github'
-import { fitToDuration, PROTOCOLS } from './mobility'
+import { fitToDuration, PROTOCOLS, TRANSITION_S } from './mobility'
 
 // ---------- Types ----------
 
@@ -242,11 +242,31 @@ export function mainMoves(w: Wod) {
   return out
 }
 
-function mobilitySteps(protocol: string, minutes: number, exclude?: Set<string>): GStep[] {
+/** Mobilité pour la montre : 10 s pour se placer avant chaque mouvement (pas après le dernier). */
+export function mobilitySteps(protocol: string, minutes: number, exclude?: Set<string>): GStep[] {
   const p = PROTOCOLS.find((x) => x.id === protocol)
   if (!p) return []
-  return fitToDuration(p.steps, minutes, exclude).map((s) => ({ t: 'ex', g: s.move.garmin, sec: s.seconds, note: s.move.name + (s.side ? ` (${s.side})` : '') }))
+  return fitToDuration(p.steps, minutes, exclude).flatMap((s, i): GStep[] => {
+    const ex: GStep = { t: 'ex', g: s.move.garmin, sec: s.seconds, note: s.move.name + (s.side ? ` (${s.side === 'G' ? 'gauche' : 'droite'})` : '') }
+    return i === 0 ? [ex] : [{ t: 'rest', sec: TRANSITION_S, note: 'Mise en place' }, ex]
+  })
 }
+
+/** Pas de repos en fin de partie : la pause entre deux parties le remplace. */
+export function trimTrailingRest(steps: GStep[]): GStep[] {
+  const last = steps[steps.length - 1]
+  if (!last) return steps
+  if (last.t === 'rest') return trimTrailingRest(steps.slice(0, -1))
+  if (last.t === 'rep' && last.steps[last.steps.length - 1]?.t === 'rest') {
+    const inner = trimTrailingRest(last.steps)
+    return [...steps.slice(0, -1), ...(last.n > 1 ? [{ ...last, n: last.n - 1 }] : []), ...inner]
+  }
+  return steps
+}
+
+/** Pause entre deux parties (matériel à installer) : se termine au bouton Lap. */
+export const PART_BREAK: GStep = { t: 'rest', note: 'Pause : installe le matériel (2 à 5 min), Lap pour repartir' }
+const joinParts = (parts: GStep[][]) => parts.filter((x) => x.length).map(trimTrailingRest).flatMap((x, i) => (i ? [PART_BREAK, ...x] : x))
 
 export function skillSteps(w: Wod): GStep[] {
   if (!w.skill) return []
@@ -266,9 +286,9 @@ export function garminWorkouts(w: Wod, level: Level) {
   const skill = skillSteps(w)
   const wod = wodSteps(w, level)
   const cool = w.cooldown ? mobilitySteps(w.cooldown.protocol, w.cooldown.minutes, ex) : []
-  const all = [...warm, ...skill, ...wod, ...cool]
+  const all = joinParts([warm, skill, wod, cool])
   if (countSteps(all) <= GARMIN_MAX) return [{ name: w.name, steps: all }]
-  return [{ name: `${w.name} (1/2)`, steps: [...warm, ...skill] }, { name: `${w.name} (2/2)`, steps: [...wod, ...cool] }]
+  return [{ name: `${w.name} (1/2)`, steps: joinParts([warm, skill]) }, { name: `${w.name} (2/2)`, steps: joinParts([wod, cool]) }]
 }
 
 // ---------- Description lisible ----------
