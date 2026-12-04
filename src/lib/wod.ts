@@ -46,6 +46,19 @@ const data = raw as unknown as { moves: Record<string, WodMoveDef>; bench: Wod[]
 export const WMOVES = data.moves
 export const BENCH = data.bench
 
+/** Mouvements perso de la bibliothèque (data/library/custom.json) : utilisables dans le créateur de WOD. */
+export function registerCustomMoves(list: { id: string; name: string; en: string; eq: string; g: { c: string; e: string }[]; img: string[]; video?: string }[]) {
+  for (const m of list) {
+    const g = m.g?.[0]
+    if (!g || WMOVES[m.id]) continue
+    const load: WodMoveDef['load'] = m.eq === 'dumbbell' ? 'db' : m.eq === 'kettlebell' ? 'kb' : m.eq === 'barbell' ? 'bar' : null
+    WMOVES[m.id] = {
+      key: m.id, fr: m.name, en: m.en, alias: [], garmin: `${g.c}/${g.e}`, unit: 'reps', load, rx: null, my: null, sc: null,
+      sub: {}, lib: m.id, yt: null, img: m.img?.[0] ?? null, fam: null,
+    }
+  }
+}
+
 export const FORMATS: { id: Format; label: string }[] = [
   { id: 'sets', label: 'Séries' },
   { id: 'emom', label: 'EMOM' }, { id: 'amrap', label: 'AMRAP' }, { id: 'fortime', label: 'For Time' },
@@ -218,9 +231,10 @@ export function wodSteps(w: Wod, level: Level): GStep[] {
     }
     case 'sets':
       return rm.flatMap((r, i) => {
-        const n = w.moves[i].sets ?? 3
-        const g: GStep[] = [{ t: 'rep', n, steps: [exStep(r), { t: 'rest', sec: w.rest ?? 90 }] }]
-        return i < rm.length - 1 ? [...g, { t: 'rest' as const, sec: 60 }] : g
+        // un seul repos entre deux mouvements : la dernière série enchaîne sur le repos de changement
+        const n = w.moves[i].sets ?? 3, rest = w.rest ?? 90
+        const g: GStep[] = [...(n > 1 ? [{ t: 'rep' as const, n: n - 1, steps: [exStep(r), { t: 'rest' as const, sec: rest }] }] : []), exStep(r)]
+        return i < rm.length - 1 ? [...g, { t: 'rest' as const, sec: Math.max(rest, 90), note: 'Changement de mouvement' }] : g
       })
     case 'strength':
       if (w.scheme) return w.scheme.flatMap((_, i) => [...roundMoves(w, level, i).map((r) => exStep(r)), { t: 'rest' as const, sec: w.rest ?? 150 }])

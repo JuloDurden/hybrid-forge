@@ -65,9 +65,15 @@ export function MobMoveInfo({ m }: { m: MobMove }) {
         <div><b>Comment</b><ol>{m.how.map((h) => <li key={h}>{h}</li>)}</ol></div>
         <div><b>À éviter</b><ul>{m.avoid.map((h) => <li key={h}>{h}</li>)}</ul></div>
       </div>
-      <span className="muted small">Bibliothèque mobilité · ⌚ {m.garminName ?? m.garmin}</span>
+      <span className="muted small">Bibliothèque mobilité · ⌚ {m.garminName ?? m.garmin} · 📚 aussi dans la Bibliothèque (même exercice Garmin), utilisable en partie principale</span>
     </div>
   )
 }
 
 export const mobMove = (id: string) => MOVES[id]
+
+/** Fiche mobilité correspondant à un mouvement de la bibliothèque (même exercice Garmin). */
+export const mobOfLib = (m: Pick<Movement, 'g'>) => {
+  const g = m.g?.[0]
+  return g ? Object.values(MOVES).find((x) => x.garmin === `${g.c}/${g.e}`) : undefined
+}

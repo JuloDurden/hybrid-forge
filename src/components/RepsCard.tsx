@@ -11,11 +11,11 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
   const [saving, setSaving] = useState<'idle' | 'pending' | 'saved' | 'error'>('idle')
   const [move, setMove] = useState(() => { try { return localStorage.getItem('hf.reps.move') ?? 'pompes' } catch { return 'pompes' } })
   const [custom, setCustom] = useState('')
-  const [watch, setWatch] = useState<Record<string, Record<string, number>>>({})
+  const [watch, setWatch] = useState<Record<string, Record<string, number>> & { session?: Record<string, Record<string, number>> }>({})
   const today = isoDay(new Date())
 
   useEffect(() => { loadReps(config).then((r) => { setF({ ...EMPTY_REPS, ...r.data }); setLoaded(true) }).catch(() => setLoaded(true)) }, [config])
-  useEffect(() => { loadWatchReps(config, data, isoDay(addDays(new Date(), -30))).then(setWatch).catch(() => {}) }, [config, data])
+  useEffect(() => { if (loaded) loadWatchReps(config, data, isoDay(addDays(new Date(), -30)), f).then(setWatch).catch(() => {}) }, [config, data, loaded, (f.watchMoves ?? []).join()])
 
   // enregistrement groupé : 2 s après le dernier changement, fusionné avec ce que l'autre appareil a pu écrire
   const persist = (next: RepsFile) => {
@@ -68,7 +68,7 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
                   const w = watch[today]?.[k] ?? 0
                   return (
                     <div key={k}>
-                      <div className="between small"><b>{label(k)}{v >= target ? ' ✓' : ''}</b><span className="muted">{v} / {target}{w ? ` · ⌚ ${w}` : ''}</span></div>
+                      <div className="between small"><b>{label(k)}{v >= target ? ' ✓' : ''}</b><span className="muted">{v} / {target}{w ? ` · ⌚ ${w}` : ''}{watch.session?.[today]?.[k] ? ` (dont ${watch.session[today][k]} en séance)` : ''}</span></div>
                       <div className="bar"><div style={{ width: `${Math.min(100, (v / target) * 100)}%`, background: v >= target ? 'var(--good)' : 'var(--lift)' }} /></div>
                     </div>
                   )

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Layout } from './components/Layout'
 import { loadAll, type AppData } from './lib/data'
-import { consumeConnectLink, GitHubError, loadConfig, type RepoConfig } from './lib/github'
+import { consumeConnectLink, GitHubError, loadConfig, readJson, type RepoConfig } from './lib/github'
+import { registerCustomMoves } from './lib/wod'
 
 consumeConnectLink()
 import { Library } from './pages/Library'
@@ -34,6 +35,7 @@ export default function App() {
   const refresh = useCallback(async (c: RepoConfig) => {
     setError(null)
     try {
+      await readJson<Parameters<typeof registerCustomMoves>[0]>(c, 'data/library/custom.json', []).then(registerCustomMoves).catch(() => {})
       setData(await loadAll(c))
     } catch (e) {
       setError(e instanceof GitHubError && e.status === 401 ? 'Jeton refusé : mets-le à jour dans Réglages.' : (e as Error).message)

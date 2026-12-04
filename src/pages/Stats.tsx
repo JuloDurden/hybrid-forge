@@ -31,7 +31,7 @@ export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
 
   useEffect(() => {
     readJson<Record<string, { kg: number }>>(config, 'data/health/weight.json', {}).then(setWeight).catch(() => {})
-    Promise.all([loadReps(config), loadWatchReps(config, data, '2026-01-01')]).then(([r, w]) => setReps(combine(r.data, w))).catch(() => {})
+    loadReps(config).then((r) => loadWatchReps(config, data, '2026-01-01', r.data).then((w) => setReps(combine(r.data, w)))).catch(() => {})
     loadLibraryData(config).then((d) => {
       const rev = buildReverse(d.lib, d.overrides as Overrides)
       setLib({ hist: d.history, name: (k) => rev.get(k)?.name ?? d.garminFr[k] ?? k })

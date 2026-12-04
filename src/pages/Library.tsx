@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BodyMap, MuscleThumb, ZONES, ZoneSelector } from '../components/BodyMap'
 import { AnimatedFrames, DemoVideo } from '../components/Media'
+import { MobMoveInfo, mobOfLib } from '../components/MoveInfo'
 import type { RepoConfig } from '../lib/github'
 import { displayName, otherName, useMovementLang } from '../lib/lang'
 import {
@@ -73,13 +74,14 @@ export function Library({ config }: { config: RepoConfig }) {
     const fq = fold(q.trim())
     const list = d.lib.filter((m) => {
       if (cat !== 'all' && m.cat !== cat) return false
-      if (onlyMine && !m.mine) return false
+      const mob = mobOfLib(m)
+      if (onlyMine && !m.mine && !mob) return false
       if (eq !== 'all' && m.eq !== eq) return false
       if (zoneDef) {
         const worked = withSecondary ? [...m.pm, ...m.sm] : m.pm
         if (!worked.some((x) => zoneDef.muscles.includes(x))) return false
       }
-      if (fq && !fold(`${m.name} ${m.en}`).includes(fq)) return false
+      if (fq && !fold(`${m.name} ${m.en} ${mob?.name ?? ''}`).includes(fq)) return false
       return true
     })
     // d'abord ce que tu fais déjà, puis ce qui a une image
@@ -201,7 +203,7 @@ export function Library({ config }: { config: RepoConfig }) {
                 return (
                   <Tile key={m.id} m={m} lang={lang} onClick={() => setSel({ kind: 'movement', id: m.id })}
                     badge={h ? `${h.sessions.length} séance${h.sessions.length > 1 ? 's' : ''}` : undefined}
-                    meta={<>{EQUIP_FR[m.eq] ?? m.eq} · <span style={{ color: band.color }}>Garmin {band.label.toLowerCase()}</span></>}
+                    meta={<>{mobOfLib(m) ? '🧘 Mobilité · ' : ''}{EQUIP_FR[m.eq] ?? m.eq} · <span style={{ color: band.color }}>Garmin {band.label.toLowerCase()}</span></>}
                     sub={h?.bestWeight ? `Ton max : ${kg(h.bestWeight[1])} × ${h.bestWeight[0]}` : undefined} />
                 )
               })}
@@ -366,6 +368,15 @@ function MovementDetail({ m, d, reverse, update }: { m: Movement; d: LibData; re
         <button className="btn ghost sm" type="submit" disabled={!videoInput.trim()}>Ajouter</button>
         {d.overrides.video[m.id] && <button className="btn ghost sm" type="button" onClick={() => update((o) => { const v = { ...o.video }; delete v[m.id]; return { ...o, video: v } }, `bibliothèque: retire la vidéo de ${m.en}`)}>Retirer</button>}
       </form>
+      {(() => {
+        const mob = mobOfLib(m)
+        return mob && (
+          <details className="card" style={{ padding: 12 }}>
+            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>🧘 Aussi en mobilité : {mob.name}</summary>
+            <MobMoveInfo m={mob} />
+          </details>
+        )
+      })()}
       <GarminCard m={m} d={d} update={update} />
       {keys.map((k) => <HistoryTable key={k} h={d.history[k]} title={`Mon historique (${prettyGarmin(k, d)})`} />)}
       {m.how.length > 0 && (
@@ -452,6 +463,24 @@ function NewMovement({ d, onSave, onCancel }: { d: LibData; onSave: (m: Movement
     else if (sm.includes(m)) setSm(sm.filter((x) => x !== m))
     else setPm([...pm, m])
   }
+  const [hint, setHint] = useState<string | null>(null)
+  // zones proposées : même exercice Garmin, sinon le mouvement le plus proche par le nom
+  const suggest = () => {
+    const words = fold(`${name} ${en}`).split(/[^a-z0-9]+/).filter((w) => w.length > 3)
+    const withZones = d.lib.filter((x) => x.pm.length && x.src !== 'custom')
+    let best = garmin ? withZones.find((x) => x.g?.[0]?.c === garmin.category && x.g[0].e === garmin.exercise) : undefined
+    if (!best && words.length) {
+      let top = 0
+      for (const x of withZones) {
+        const t = fold(`${x.name} ${x.en}`)
+        const sc = words.filter((w) => t.includes(w)).length
+        if (sc > top) { top = sc; best = x }
+      }
+    }
+    if (!best) { setHint('Pas de mouvement proche trouvé : choisis les zones à la main.'); return }
+    setPm(best.pm); setSm(best.sm.filter((x) => !best!.pm.includes(x)))
+    setHint(`Zones reprises de « ${best.name} ». Ajuste si besoin.`)
+  }
   const valid = (name.trim() || en.trim()) && garmin
   return (
     <form style={{ display: 'flex', flexDirection: 'column', gap: 12 }} onSubmit={(e) => {
@@ -482,7 +511,11 @@ function NewMovement({ d, onSave, onCancel }: { d: LibData; onSave: (m: Movement
         </label>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span className="small muted">Muscles : 1 clic = principal, 2 clics = secondaire, 3 clics = retirer</span>
+        <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className="small muted" style={{ flex: 1 }}>Zones travaillées : 1 clic = principal, 2 clics = secondaire, 3 clics = retirer</span>
+          <button type="button" className="btn ghost sm" disabled={!name.trim() && !en.trim() && !garmin} onClick={suggest}>✨ Suggérer les zones</button>
+        </div>
+        {hint && <span className="small" style={{ color: 'var(--warn)' }}>{hint}</span>}
         <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
           {MUSCLES.map((m) => (
             <button type="button" key={m} className={`mtag ${pm.includes(m) ? 'strong' : ''}`} style={{ border: sm.includes(m) ? '1px solid #7dd3fc' : '1px solid transparent', cursor: 'pointer' }} onClick={() => cycle(m)}>{m}</button>
