@@ -44,7 +44,7 @@ def mob(d, title, protocol, minutes, extra=""):
 MUSCU_1 = [mv("goblet-squat", 10, 16), mv("glute-bridge", 12), mv("ring-row", 10), mv("push-up", 8), mv("bird-dog", 8)]
 MUSCU_2 = [mv("goblet-squat", 10, 20), mv("db-rdl", 10, 12.5), mv("db-row", 10, 17.5), mv("db-bench", 10, 15), mv("bird-dog", 10)]
 MUSCU_3 = [mv("goblet-squat", 8, 22.5), mv("db-rdl", 8, 17.5), mv("reverse-lunge", 8, 10), mv("db-row", 10, 22.5), mv("db-press", 8, 15), mv("glute-bridge", 15)]
-PULL_1 = [mv("dead-hang", 20), mv("scap-pull", 8), mv("ring-row", 10), mv("face-pull", 12), mv("bird-dog", 8)]
+PULL_1 = [mv("dead-hang", 20), mv("scap-pull", 8), mv("ring-row", 10), mv("knee-raise", 8), mv("bird-dog", 8)]
 PULL_2 = [mv("dead-hang", 25), mv("scap-pull", 8), mv("negative-pull-up", 3), mv("ring-row", 10), mv("knee-raise", 8)]
 PULL_3 = [mv("scap-pull", 8), mv("banded-pull-up", 5), mv("negative-pull-up", 3), mv("ring-row", 12), mv("knee-raise", 10)]
 
@@ -146,17 +146,17 @@ FORCE = dict(
     weeks=[
         week_force(1, [
             series(1, "Full body haltères", [S("goblet-squat", 3, 10, 16), S("db-rdl", 3, 10, 12.5), S("db-bench", 3, 10, 15), S("db-row", 3, 10, 17.5), S("glute-bridge", 3, 12), S("bird-dog", 2, 8)], 45, key=True),
-            series(3, "Tractions et gainage", [S("scap-pull", 3, 8), S("banded-pull-up", 3, 5), S("ring-row", 3, 10), S("face-pull", 3, 12), S("knee-raise", 3, 8), S("bird-dog", 2, 8)], 40, kind="pull", key=True, warm="act-haut"),
+            series(3, "Tractions et gainage", [S("scap-pull", 3, 8), S("banded-pull-up", 3, 5), S("ring-row", 3, 10), S("dead-hang", 3, 20), S("knee-raise", 3, 8), S("bird-dog", 2, 8)], 40, kind="pull", key=True, warm="act-haut"),
             metcon(4, "EMOM doux 12'", dict(format="emom", minutes=12, every=60, emom="alternate", moves=[mv("step-up", 10), mv("push-up", 8), mv("ring-row", 10), mv("air-squat", 12)]), 35, "Step-up, pompes, rowing TRX, squats · rythme confortable"),
         ], 2),
         week_force(2, [
             series(0, "Full body haltères", [S("goblet-squat", 3, 12, 16), S("db-rdl", 3, 10, 15), S("db-bench", 3, 10, 17.5), S("db-row", 3, 10, 20), S("glute-bridge", 3, 15), S("bird-dog", 3, 8)], 45, key=True),
-            series(2, "Tractions et gainage", [S("scap-pull", 3, 8), S("banded-pull-up", 3, 6), S("negative-pull-up", 2, 3), S("ring-row", 3, 12), S("face-pull", 3, 12), S("knee-raise", 3, 10)], 40, kind="pull", key=True, warm="act-haut"),
+            series(2, "Tractions et gainage", [S("scap-pull", 3, 8), S("banded-pull-up", 3, 6), S("negative-pull-up", 2, 3), S("ring-row", 3, 12), S("dead-hang", 3, 25), S("knee-raise", 3, 10)], 40, kind="pull", key=True, warm="act-haut"),
             metcon(4, "EMOM 16'", dict(format="emom", minutes=16, every=60, emom="alternate", moves=[mv("kb-swing", 10, 16), mv("push-up", 10), mv("ring-row", 10), mv("goblet-squat", 10, 16)]), 40, "Swing, pompes, rowing TRX, goblet squat"),
         ], 3),
         week_force(3, [
             series(0, "Bas du corps haltères", [S("goblet-squat", 4, 10, 20), S("db-rdl", 3, 10, 17.5), S("reverse-lunge", 3, 8, 12.5), S("glute-bridge", 3, 15), S("knee-raise", 3, 10)], 45, key=True),
-            series(1, "Tractions et haut du corps", [S("scap-pull", 2, 8), S("banded-pull-up", 4, 5), S("db-press", 3, 10, 17.5), S("db-row", 3, 10, 22.5), S("push-up", 3, 12), S("face-pull", 3, 12)], 45, kind="pull", key=True, warm="act-haut"),
+            series(1, "Tractions et haut du corps", [S("scap-pull", 2, 8), S("banded-pull-up", 4, 5), S("db-press", 3, 10, 17.5), S("db-row", 3, 10, 22.5), S("push-up", 3, 12), S("dead-hang", 3, 30)], 45, kind="pull", key=True, warm="act-haut"),
             metcon(3, "AMRAP 12'", dict(format="amrap", minutes=12, moves=[mv("kb-swing", 12, 16), mv("ring-row", 10), mv("goblet-squat", 10, 16), mv("push-up", 8)]), 35, "Swing, rowing TRX, goblet squat, pompes"),
             series(4, "Full body et core", [S("db-bench", 3, 10, 20), S("db-thruster", 3, 10, 12.5), S("farmer-carry", 3, 40, 22.5), S("rollout", 3, 6), S("kb-windmill", 2, 6, 6)], 40, warm="act-wod"),
         ], 3),
@@ -223,5 +223,17 @@ if __name__ == "__main__":
                 s["detail"] = ", ".join(names[k] for k in s.pop("_d").split(", "))
                 for m in s["wod"]["moves"]:
                     assert m["key"] in names, m
+    # contrôle : pas deux fois le même geste dans une séance
+    from wod_content import FAMILY_OF
+    clash = []
+    for plan in [FORCE, REPRISE, *OTHERS]:
+        for w in plan.get("weeks", []):
+            for x in w["sessions"]:
+                seen = {}
+                for m in (x.get("wod") or {}).get("moves", []):
+                    f = FAMILY_OF.get(m["key"], m["key"])
+                    if f in seen: clash.append((plan["id"], w["n"], x["title"], seen[f], m["key"]))
+                    seen[f] = m["key"]
+    for c in clash: print("! même geste :", c)
     (R / "src/data/plans.json").write_text(json.dumps([FORCE, REPRISE, *OTHERS], ensure_ascii=False, separators=(",", ":")))
     print("plans.json :", 1 + len(OTHERS), "plans,", sum(len(w["sessions"]) for w in REPRISE["weeks"]), "séances dans Reprise")

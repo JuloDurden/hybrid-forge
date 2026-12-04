@@ -5,7 +5,7 @@ import { DURATIONS, PROTOCOLS, ytThumb } from '../lib/mobility'
 import { LibMoveInfo } from '../components/MoveInfo'
 import {
   BENCH, countSteps, estimate, fmtAmount, fmtKg, FORMATS, formatLine, GARMIN_MAX, garminWorkouts, LEVELS, loadMine, parseWod,
-  moveDef, roundMoves, saveMine, sendWod, stimulus, UNIT_FR, WMOVES, type CfWod, type Format, type Level, type MineFile, type Wod,
+  mergeMoves, moveDef, roundMoves, sameGesture, saveMine, sendWod, stimulus, UNIT_FR, WMOVES, type CfWod, type Format, type Level, type MineFile, type Wod,
 } from '../lib/wod'
 
 type Tab = 'create' | 'mine' | 'cf' | 'bench'
@@ -218,6 +218,12 @@ export function WodPage({ config, data }: { config: RepoConfig; data: AppData })
                 <span className="overline" style={{ color: 'var(--wod)' }}>WOD · {formatLine(w)}</span>
                 <span className="muted small">≈ {mmss(est.wodS)}{fmt === 'amrap' ? ` · ~${est.rounds} tours` : ''}</span>
               </div>
+              {sameGesture(w).map(([keep, drop, fam]) => (
+                <div key={`${keep}-${drop}`} className="notice" style={{ color: 'var(--warn)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span>⚠️ Même geste ({fam}) : {WMOVES[w.moves[keep].key].fr} et {WMOVES[w.moves[drop].key].fr}.</span>
+                  <button className="btn ghost sm" onClick={() => patch({ moves: mergeMoves(w, keep, drop).moves })}>Fusionner dans {WMOVES[w.moves[keep].key].fr}</button>
+                </div>
+              ))}
               {unknown.length > 0 && <div className="notice" style={{ color: 'var(--warn)' }}>Lignes non reconnues, à ajouter à la main : {unknown.join(' · ')}</div>}
               {w.moves.map((m, i) => {
                 const r = rm[i]

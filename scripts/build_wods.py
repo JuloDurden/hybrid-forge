@@ -2,7 +2,7 @@
 import json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from wod_content import M, BENCH, LIB
+from wod_content import M, BENCH, LIB, FAMILY_OF
 
 R = Path(__file__).resolve().parent.parent
 garmin = {f"{g['category']}/{g['exercise']}" for g in json.loads((R / 'src/data/garmin-exercises.json').read_text())}
@@ -22,7 +22,8 @@ for k, m in M.items():
         cand = [x for x in lib if x['src'] == 'crossfit' and x['en'].lower() == m['en'].lower()]
         hit = cand[0] if cand else None
     moves[k] = dict(m, key=k, unit=m.get('unit', 'reps'), load=m.get('load'), rx=m.get('rx'), my=m.get('my'), sc=m.get('sc'),
-                    sub=m.get('sub', {}), lib=hit['id'] if hit else None, yt=(hit or {}).get('yt'), img=((hit or {}).get('img') or [None])[0])
+                    sub=m.get('sub', {}), lib=hit['id'] if hit else None, yt=(hit or {}).get('yt'), img=((hit or {}).get('img') or [None])[0], fam=FAMILY_OF.get(k))
+for k in FAMILY_OF: assert k in moves, k
 for b in BENCH:
     for x in b['moves']:
         assert x['key'] in moves, (b['id'], x['key'])

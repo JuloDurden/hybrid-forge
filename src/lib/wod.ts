@@ -12,6 +12,7 @@ export interface WodMoveDef {
   key: string; fr: string; en: string; alias: string[]; garmin: string; unit: Unit
   load: 'bar' | 'db' | 'kb' | 'wb' | null; rx: number | null; my: number | null; sc: number | null
   sub: Partial<Record<Level, [string, number]>>; lib: string | null; yt: string | null; img: string | null
+  fam?: string | null // même geste qu'un autre mouvement (autre matériel)
 }
 export interface WodMove {
   key: string; reps?: number | null; load?: number | null; note?: string
@@ -232,6 +233,28 @@ export function wodSteps(w: Wod, level: Level): GStep[] {
       return [{ t: 'rep', n, steps: w.rest ? [...steps, { t: 'rest', sec: w.rest }] : steps }]
     }
   }
+}
+
+/** Paires de mouvements qui refont le même geste dans une séance : [index gardé, index en double, nom du geste]. */
+export function sameGesture(w: Wod): [number, number, string][] {
+  const out: [number, number, string][] = []
+  const seen = new Map<string, number>()
+  w.moves.forEach((m, i) => {
+    const f = WMOVES[m.key]?.fam ?? m.key
+    if (m.key === 'rest') return
+    if (seen.has(f)) out.push([seen.get(f)!, i, WMOVES[m.key]?.fam ?? WMOVES[m.key]?.fr ?? m.key])
+    else seen.set(f, i)
+  })
+  return out
+}
+
+/** Fusionne le double dans le premier : on additionne les séries (format séries) ou les répétitions. */
+export function mergeMoves(w: Wod, keep: number, drop: number): Wod {
+  const a = w.moves[keep], b = w.moves[drop]
+  const merged = w.format === 'sets'
+    ? { ...a, sets: (a.sets ?? 3) + (b.sets ?? 3), reps: a.reps ?? b.reps }
+    : { ...a, reps: a.reps != null || b.reps != null ? (a.reps ?? 0) + (b.reps ?? 0) : null }
+  return { ...w, moves: w.moves.map((m, i) => (i === keep ? merged : m)).filter((_, i) => i !== drop) }
 }
 
 /** Mouvements déjà travaillés dans la partie principale : on ne les répète pas à l'échauffement ni au retour au calme. */

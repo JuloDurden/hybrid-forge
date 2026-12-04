@@ -102,6 +102,15 @@ M = {
 }
 
 # Lien explicite vers la bibliothèque quand la correspondance automatique se trompe ou manque
+# Même geste avec un autre matériel : jamais deux fois dans une même séance (sinon on fusionne)
+FAMILIES = {
+    "Tirage horizontal": ["ring-row", "face-pull", "db-row", "barbell-row"],
+    "Pompe et développé couché": ["push-up", "db-bench", "bench-press"],
+    "Squat": ["air-squat", "goblet-squat", "front-squat", "back-squat"],
+    "Soulevé jambes tendues": ["db-rdl", "rdl"],
+}
+FAMILY_OF = {k: f for f, ks in FAMILIES.items() for k in ks}
+
 LIB = {
     "push-up": "Pushups", "glute-bridge": "Butt_Lift_Bridge", "scap-pull": "Scapular_Pull-Up", "lunge": "Bodyweight_Walking_Lunge",
     "lat-pulldown": "Wide-Grip_Lat_Pulldown", "db-row": "One-Arm_Dumbbell_Row", "negative-pull-up": "Pullups", "dead-hang": "Pullups",
