@@ -8,9 +8,12 @@ export interface RepsFile {
   watchMoves?: string[] // mouvements disponibles sur la montre (un entraînement Garmin chacun)
   log: Record<string, Record<string, number>> // date -> mouvement -> reps
   history?: { from: string; target: number }[]
+  offDays?: number[] // jours de repos (0 = dimanche … 6 = samedi) : rien sur la montre, la série n'est pas cassée
 }
 export const REPS_PATH = 'data/daily/reps.json'
-export const EMPTY_REPS: RepsFile = { target: 100, log: {}, history: [], watchMoves: ['pompes', 'squats', 'pont'] }
+export const EMPTY_REPS: RepsFile = { target: 100, log: {}, history: [], watchMoves: ['pompes', 'squats', 'pont'], offDays: [0] }
+export const offDaysOf = (f: RepsFile) => f.offDays ?? EMPTY_REPS.offDays!
+export const isOff = (f: RepsFile, d: string) => offDaysOf(f).includes(new Date(d + 'T12:00').getDay())
 export const loadReps = (c: RepoConfig) => readJsonWithSha<RepsFile>(c, REPS_PATH, EMPTY_REPS)
 export const saveReps = (c: RepoConfig, f: RepsFile, sha: string | null, msg: string) => writeJson(c, REPS_PATH, f, sha, msg)
 
@@ -37,7 +40,13 @@ export function streak(f: RepsFile, today: Date) {
   const d = new Date(today)
   const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
   if (!daySuccess(f, iso(d))) d.setDate(d.getDate() - 1)
-  while (daySuccess(f, iso(d)) && dayBest(f, iso(d)) > 0) { n++; d.setDate(d.getDate() - 1) }
+  // un jour off ne casse pas la série (il compte s'il a quand même été fait)
+  for (let k = 0; k < 3660; k++) {
+    const x = iso(d)
+    if (daySuccess(f, x) && dayBest(f, x) > 0) n++
+    else if (!isOff(f, x)) break
+    d.setDate(d.getDate() - 1)
+  }
   return n
 }
 

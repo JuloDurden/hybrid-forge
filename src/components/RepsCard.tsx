@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { addDays, isoDay, type AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
-import { combine, dayBest, dayTotal, daySuccess, EMPTY_REPS, loadReps, loadWatchReps, REP_MOVES, saveReps, streak, targetOn, type RepsFile } from '../lib/reps'
+import { combine, dayBest, dayTotal, daySuccess, EMPTY_REPS, isOff, loadReps, loadWatchReps, offDaysOf, REP_MOVES, saveReps, streak, targetOn, type RepsFile } from '../lib/reps'
 
 /** Défi à la carte : chaque mouvement choisi dans la journée vise l'objectif (100 au départ), découpé librement. */
 export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }) {
@@ -42,6 +42,10 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
     const cur = f.watchMoves ?? EMPTY_REPS.watchMoves!
     persist({ ...f, watchMoves: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] })
   }
+  const toggleOff = (k: number) => {
+    const cur = offDaysOf(f)
+    persist({ ...f, offDays: cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k].sort() })
+  }
   const setTarget = (t: number) => persist({ ...f, target: t, history: [...(f.history ?? []), { from: today, target: t }] })
 
   const both = combine(f, watch)
@@ -50,7 +54,9 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
   const total = dayTotal(both, today)
   const s = streak(both, new Date())
   const week = Array.from({ length: 7 }, (_, i) => isoDay(addDays(new Date(), i - 6)))
-  const ok14 = Array.from({ length: 14 }, (_, i) => isoDay(addDays(new Date(), -i - 1))).filter((d) => daySuccess(both, d)).length
+  const past = Array.from({ length: 21 }, (_, i) => isoDay(addDays(new Date(), -i - 1))).filter((d) => !isOff(f, d)).slice(0, 14)
+  const ok14 = past.filter((d) => daySuccess(both, d)).length
+  const offToday = isOff(f, today)
   const label = (id: string) => REP_MOVES.find((m) => m.id === id)?.label ?? id
   const mv = REP_MOVES.find((m) => m.id === move)
   const wm = f.watchMoves ?? EMPTY_REPS.watchMoves!
@@ -60,7 +66,9 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
       <div className="between"><span className="overline">Quickies · {target} reps par mouvement</span><span className="muted small">{saving === 'pending' ? 'enregistrement…' : saving === 'error' ? 'échec, réessaie' : s > 0 ? `🔥 ${s} jour${s > 1 ? 's' : ''} d'affilée` : ''}</span></div>
       {!loaded ? <span className="muted small">Chargement…</span> : (
         <>
-          {todayMoves.length === 0
+          {offToday && todayMoves.length === 0
+            ? <div className="reps-off">😴 Jour off : récupération. Rien sur la montre aujourd'hui, ta série continue.</div>
+            : todayMoves.length === 0
             ? <span className="muted small">Choisis un mouvement et vise {target} reps dans la journée, en autant de fois que tu veux. Tu peux en faire plusieurs.</span>
             : (
               <div className="reps-list">
@@ -87,6 +95,7 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
           <div className="reps-week">
             {week.map((d) => {
               const b = dayBest(both, d), tg = targetOn(f, d)
+              if (isOff(f, d) && !b) return <div key={d} title={`${d} : jour off`}><i style={{ height: '100%', background: 'var(--surface-3)' }} /><span>😴</span></div>
               return <div key={d} title={`${d} : ${dayTotal(both, d)} reps (meilleur mouvement ${b})`}><i style={{ height: `${Math.min(100, (b / tg) * 100)}%`, background: b >= tg ? 'var(--good)' : 'var(--lift)' }} /><span>{'DLMMJVS'[new Date(d + 'T12:00').getDay()]}</span></div>
             })}
           </div>
@@ -96,6 +105,8 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
               <span>⌚ Un entraînement par mouvement (« Reps · Pompes »…), planifié chaque jour. Relance-le autant de fois que tu veux : Lap pour terminer la série. Les reps arrivent ici à la synchro suivante.</span>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{REP_MOVES.filter((m) => m.id !== 'autres').map((m) => <button key={m.id} className={`fchip ${wm.includes(m.id) ? 'on' : ''}`} onClick={() => toggleWatch(m.id)}>{wm.includes(m.id) ? '⌚ ' : ''}{m.label}</button>)}</div>
+              <span>Jour off (repos, rien sur la montre, la série n'est pas cassée) :</span>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{[1, 2, 3, 4, 5, 6, 0].map((k) => <button key={k} className={`fchip ${offDaysOf(f).includes(k) ? 'on' : ''}`} onClick={() => toggleOff(k)}>{['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'][k]}</button>)}</div>
               <span>Objectif par mouvement :</span>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{[50, 100, 150, 200, 250, 300].map((t) => <button key={t} className={`fchip ${t === target ? 'on' : ''}`} onClick={() => setTarget(t)}>{t}</button>)}</div>
             </div>

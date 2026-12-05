@@ -485,3 +485,4 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 @media (max-width: 900px) { .sb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .sb-grid { grid-template-columns: 1fr; } }
 .sb-break { text-align: center; color: var(--muted); font-size: 13px; padding: 2px 0; }
+.reps-off { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
