@@ -4,9 +4,10 @@ import { triggerSync, type RepoConfig } from '../lib/github'
 import { loadFeel, type Feel } from '../lib/sessions'
 import { PlanSessionDetail } from '../components/PlanSession'
 import {
-  buildCalendar, COLOR, criteria, EMPTY, gates, KIND_COLOR, loadState, nextMonday, PLANS, proposals, saveState,
-  publishSchedule, scheduleOf, SEND_MODES, walkMinutes, type Adjust, type Instance, type PlanState, type PlanT,
+  calendars, COLOR, criteria, EMPTY, gates, KIND_COLOR, loadState, MAIN_PLANS, nextMonday, PLANS, proposals, rehabView, REHAB_PLANS, saveState,
+  publishSchedule, scheduleOf, SEND_MODES, walkMinutes, type Adjust, type Calendar, type Instance, type PlanState, type PlanT,
 } from '../lib/plans'
+import { WMOVES } from '../lib/wod'
 
 type Tab = 'plan' | 'library' | 'goals'
 const ST_LABEL: Record<Instance['status'], [string, string]> = {
@@ -34,7 +35,8 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
   const sha = useRef<string | null>(null)
   const [msg, setMsg] = useState<{ t: string; err?: boolean } | null>(null)
   const [view, setView] = useState<PlanT | null>(null)
-  const [sess, setSess] = useState<{ inst?: Instance; t: Instance['t'] } | null>(null)
+  const [sess, setSess] = useState<{ inst?: Instance; t: Instance['t']; rehab?: boolean } | null>(null)
+  const [rhOk, setRhOk] = useState(false)
   const [busy, setBusy] = useState(false)
   const [feel, setFeel] = useState<Record<string, Feel>>({})
   const today = isoDay(new Date())
@@ -50,20 +52,20 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
     catch (e) { setSt(prev); flash((e as Error).message, true) }
   }
 
-  const plan = st.active ? PLANS.find((p) => p.id === st.active!.planId) ?? null : null
   // douleur notée sur les séances (écran Séances) : prise en compte au jour de la séance
   const stView = useMemo(() => {
     const pain = { ...st.pain }
     for (const a of data.activities) { const f = feel[String(a.id)]; const d = a.start.slice(0, 10); if (f?.pain != null) pain[d] = Math.max(pain[d] ?? 0, f.pain) }
     return { ...st, pain }
   }, [st, feel, data])
-  const cal = useMemo(() => (plan && st.active ? buildCalendar(plan, stView, data) : null), [plan, st, stView, data])
+  const { plan, rplan, cal, rcal } = useMemo(() => calendars(stView, data), [stView, data])
   const props = useMemo(() => (plan && cal && !st.active?.paused ? proposals(plan, stView, cal, data) : []), [plan, cal, st, data])
   const g = useMemo(() => gates(stView, data, PLANS[0]), [stView, data])
 
   const [painDay, setPainDay] = useState(today)
   const [viewWeek, setViewWeek] = useState<number | null>(null)
   const setPain = (n: number) => persist({ ...st, pain: { ...st.pain, [painDay]: n } }, `douleur ${painDay}: ${n}`)
+  const setRehabPain = (n: number) => persist({ ...st, rehabPain: { ...(st.rehabPain ?? {}), [painDay]: n } }, `douleur ${rplan?.zone} ${painDay}: ${n}`)
   const painLabel = painDay === today ? "aujourd'hui" : painDay === isoDay(addDays(new Date(), -1)) ? 'hier' : fmtDate(painDay, { weekday: 'long', day: 'numeric' })
   const painNav = (
     <span className="pain-nav">
@@ -75,7 +77,9 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
 
   // déplacer une séance (sans la doubler) : l'envoi sur la montre suit tout seul
   async function moveSession(x: Instance, date: string) {
-    const next = { ...st, overrides: { ...st.overrides, [x.id]: { ...st.overrides[x.id], date } } }
+    const next = x.rehab
+      ? { ...st, rehabOverrides: { ...(st.rehabOverrides ?? {}), [x.id]: { ...(st.rehabOverrides ?? {})[x.id], date } } }
+      : { ...st, overrides: { ...st.overrides, [x.id]: { ...st.overrides[x.id], date } } }
     await persist(next, `plan: ${x.t.title} déplacée au ${date}`, `« ${x.t.title} » déplacée au ${fmtDate(date, { weekday: 'long', day: 'numeric' })}. La montre sera mise à jour d'ici quelques minutes.`)
     setSess(null)
     setTimeout(() => { triggerSync(config).catch(() => {}) }, 4000) // laisse le calendrier se publier, puis synchro
@@ -85,14 +89,27 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
     persist({ ...base, decisions: { ...base.decisions, [a.id]: ok ? 'accepted' : 'refused' } }, `plan: ajustement ${ok ? 'accepté' : 'refusé'} (${a.id})`, ok ? 'Ajustement appliqué.' : 'Ajustement refusé.')
   }
   const start = (p: PlanT) => persist({ ...st, active: { planId: p.id, start: nextMonday(), repeats: [] }, decisions: {}, overrides: {} }, `plan: démarrage ${p.name}`, `« ${p.name} » démarre le lundi ${fmtDate(nextMonday(), { day: 'numeric', month: 'long' })}.`)
+  // rééducation : démarre aujourd'hui (séances à J1, J3, J5 de chaque semaine), en parallèle du plan principal
+  const startRehab = (p: PlanT, when: string) => {
+    if (st.rehab && !window.confirm(`Remplacer la rééducation en cours ?`)) return
+    const hist = st.rehab ? [...st.history, { planId: st.rehab.planId, start: st.rehab.start, end: today, status: 'remplacée' }] : st.history
+    persist({ ...st, rehab: { planId: p.id, start: when, repeats: [] }, rehabPain: {}, rehabOverrides: {}, history: hist }, `rééducation: démarrage ${p.name}`,
+      `« ${p.name} » démarre ${when === today ? "aujourd'hui" : 'demain'}. Les séances arrivent sur la 965 comme celles du plan.`)
+    setView(null); setTab('plan'); setRhOk(false)
+  }
+  const stopRehab = (status = 'arrêtée') => {
+    if (!st.rehab || !window.confirm(status === 'terminée' ? 'Clore la rééducation ?' : 'Arrêter la rééducation ? Le plan principal reprend ses mouvements habituels.')) return
+    persist({ ...st, rehab: null, history: [...st.history, { planId: st.rehab.planId, start: st.rehab.start, end: today, status }] }, `rééducation: ${status}`, status === 'terminée' ? 'Rééducation terminée. Bravo.' : 'Rééducation arrêtée.')
+  }
+  const repeatRehabWeek = (i: number) => st.rehab && persist({ ...st, rehab: { ...st.rehab, repeats: [...st.rehab.repeats, i] } }, 'rééducation: semaine refaite', 'La semaine est refaite : les suivantes sont décalées.')
   const stop = () => {
     if (!st.active || !window.confirm('Arrêter ce plan ? L\'historique est conservé.')) return
     persist({ ...st, active: null, history: [...st.history, { planId: st.active.planId, start: st.active.start, end: today, status: 'arrêté' }] }, 'plan: arrêt', 'Plan arrêté. Tu repasses en séances libres.')
   }
   // calendrier publié pour l'envoi automatique : mis à jour dès que le plan ou ses ajustements changent
-  const sched = useMemo(() => (loaded ? scheduleOf(st, cal) : null), [loaded, st, cal])
+  const sched = useMemo(() => (loaded ? scheduleOf(st, cal, rcal) : null), [loaded, st, cal, rcal])
   useEffect(() => {
-    if (!sched || (!st.active && !sched.jobs.length && !st.history.length)) return
+    if (!sched || (!st.active && !st.rehab && !sched.jobs.length && !st.history.length)) return
     publishSchedule(config, sched).catch((e) => flash((e as Error).message, true))
   }, [sched, config]) // eslint-disable-line react-hooks/exhaustive-deps
   async function sendNow() {
@@ -128,6 +145,54 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
         </div>
       </div>
       {msg && <div className={`notice ${msg.err ? 'err' : 'ok'}`}>{msg.t}</div>}
+
+      {tab === 'plan' && rplan && rcal && st.rehab && (() => {
+        const w = rcal.weeks[rcal.cur]
+        const rv = rehabView(st)
+        const crit = criteria(w, rv)
+        const subsUsed = (cal?.weeks.flatMap((x) => x.inst).filter((x) => x.date >= today).flatMap((x) => x.adapted ?? []) ?? [])
+        const uniq = [...new Set(subsUsed)].map((x) => x.split('>').map((k) => WMOVES[k]?.fr ?? k).join(' → '))
+        const last = rcal.cur === rcal.weeks.length - 1
+        return (
+          <section className="card rehab-card" style={{ gap: 12 }}>
+            <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span className="overline" style={{ color: 'var(--warn)' }}>🩹 Rééducation en cours · semaine {rcal.cur + 1} sur {rcal.weeks.length} · {rplan.phases?.find((p) => p.weeks.includes(w.n))?.name}</span>
+                <h2 style={{ margin: 0, fontSize: 22 }}>{rplan.name}</h2>
+                <span className="muted small">Démarrée le {fmtDate(st.rehab.start, { day: 'numeric', month: 'long' })}{st.rehab.paused ? ' · en pause' : ''}{plan ? ' · en parallèle de ' + plan.name : ''}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn ghost sm" onClick={() => setView(rplan)}>Voir le plan</button>
+                <button className="btn ghost sm" onClick={() => persist({ ...st, rehab: { ...st.rehab!, paused: !st.rehab!.paused } }, 'rééducation: pause')}>{st.rehab.paused ? 'Reprendre' : 'Pause'}</button>
+                {rcal.finished ? <button className="btn sm" onClick={() => stopRehab('terminée')}>Terminer ✓</button> : <button className="btn ghost sm" onClick={() => stopRehab()}>Arrêter</button>}
+              </div>
+            </div>
+            {w.inst.map((x) => {
+              const [c, l] = ST_LABEL[x.status]
+              return (
+                <div key={x.id} className={`plan-day ${x.status} clickable`} onClick={() => setSess({ inst: x, t: x.t, rehab: true })}>
+                  <span className="plan-date">{fmtDate(x.date)}</span>
+                  <span className="plan-kind" style={{ background: 'var(--warn)' }} />
+                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <strong>{x.t.title}</strong>
+                    <span className="muted small">{x.t.detail}{x.ov?.date ? ` · déplacée du ${fmtDate(x.baseDate)}` : ''}</span>
+                  </div>
+                  <span className="small" style={{ color: c, whiteSpace: 'nowrap', fontWeight: 700 }}>{l}</span>
+                </div>
+              )
+            })}
+            <div className="pain-row">{painNav}<PainPicker value={(st.rehabPain ?? {})[painDay]} onPick={setRehabPain} /></div>
+            <span className="muted small">Douleur {rplan.zone} : note-la après chaque séance et le lendemain matin. ≤ 3/10 et revenue à la normale le lendemain = tu avances.</span>
+            <div className="plan-crit">
+              <span className="overline">{last ? 'Pour terminer' : `Pour passer à la semaine ${rcal.cur + 2}`}</span>
+              {crit.items.filter((x) => !/marche/i.test(x.label)).map((x) => <div key={x.label} className="between small"><span style={{ color: 'var(--soft)' }}>{x.label} <em className="muted">({x.need})</em></span><b style={{ color: x.ok == null ? 'var(--muted)' : x.ok ? 'var(--good)' : 'var(--warn)' }}>{x.value}</b></div>)}
+              {crit.pass === false && today >= w.end && <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => repeatRehabWeek(rcal.cur)}>Refaire cette semaine</button>}
+            </div>
+            {uniq.length > 0 && <div className="notice small">🔁 Plan principal adapté tant que la rééducation dure : {uniq.join(' · ')}.</div>}
+            <span className="muted small">Les autres jours : protocole Bobo en 3' ou 8' (Mobilité › Bobos).</span>
+          </section>
+        )
+      })()}
 
       {tab === 'plan' && !plan && (
         <div className="mob-hero-row">
@@ -231,6 +296,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                         <strong>{title}{x.t.key && <span className="plan-key" title="Séance clé">clé</span>}</strong>
                         <span className="muted small">{x.ov?.mobility ? `remplace « ${x.t.title} »` : x.t.detail}{x.min !== x.t.min ? ` · raccourcie à ${x.min}'` : ''}{x.ov?.date ? ` · déplacée du ${fmtDate(x.baseDate)}` : ''}</span>
                         {x.note && <span className="small" style={{ color: 'var(--warn)' }}>{x.note}</span>}
+                        {(x.adapted?.length ?? 0) > 0 && <span className="small" style={{ color: 'var(--warn)' }}>🩹 adaptée : {x.adapted!.map((a) => a.split('>').map((k) => WMOVES[k]?.fr ?? k).join(' → ')).join(', ')}</span>}
                         {walkMinutes(data, x.date) > 0 && <span className="small" style={{ color: 'var(--walk)' }}>+ {walkMinutes(data, x.date)}' de marche avec Willow</span>}
                       </div>
                       <span className="small" style={{ color: c, whiteSpace: 'nowrap', fontWeight: 700 }}>{l}{x.activity?.avgHR && x.t.run ? ` · FC ${x.activity.avgHR}` : ''}</span>
@@ -266,9 +332,10 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
         )
       })()}
 
+      {tab === 'library' && <h3 className="mob-h">Plans d'entraînement</h3>}
       {tab === 'library' && (
         <div className="mob-row" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
-          {PLANS.map((p) => (
+          {MAIN_PLANS.map((p) => (
             <button key={p.id} className="plan-card" style={{ borderColor: p.id === st.active?.planId ? COLOR[p.color] : undefined }} onClick={() => setView(p)}>
               <div className="between"><i style={{ background: COLOR[p.color] }} />{p.id === st.active?.planId ? <span className="pill" style={{ background: COLOR[p.color], color: '#000' }}>En cours</span> : p.draft ? <span className="pill">Contenu à rédiger</span> : p.combinable ? <span className="pill">Combinable</span> : null}</div>
               <strong>{p.name}</strong>
@@ -278,6 +345,23 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
             </button>
           ))}
         </div>
+      )}
+
+      {tab === 'library' && (
+        <>
+          <h3 className="mob-h">Rééducation <span className="muted small">2 à 4 semaines, en parallèle du plan principal</span></h3>
+          <div className="notice small">🩹 Programmes de reprise pour des bobos sans complication, pas des soins. Chacun liste les signes qui doivent faire consulter avant de commencer.</div>
+          <div className="mob-row" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+            {REHAB_PLANS.map((p) => (
+              <button key={p.id} className="plan-card" style={{ borderColor: p.id === st.rehab?.planId ? 'var(--warn)' : undefined }} onClick={() => { setRhOk(false); setView(p) }}>
+                <div className="between"><i style={{ background: 'var(--warn)' }} />{p.id === st.rehab?.planId && <span className="pill" style={{ background: 'var(--warn)', color: '#000' }}>En cours</span>}</div>
+                <strong>{p.name}</strong>
+                <span className="small" style={{ color: 'var(--warn)', fontWeight: 700 }}>{p.weeks_label} · {p.per_week}</span>
+                <span className="small" style={{ color: 'var(--soft)', lineHeight: 1.5 }}>{p.desc}</span>
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
       {tab === 'goals' && (
@@ -299,13 +383,14 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
             {sess.inst && <span className="muted small" style={{ textTransform: 'capitalize' }}>{fmtDate(sess.inst.date, { weekday: 'long', day: 'numeric', month: 'long' })} · {ST_LABEL[sess.inst.status][1]}</span>}
             {sess.inst && <a className="btn ghost sm" style={{ alignSelf: 'flex-start' }} href="#jour" onClick={() => setSess(null)}>📱 Vue entraînement (plein écran, iPad)</a>}
             <PlanSessionDetail config={config} t={sess.t} min={sess.inst?.min} note={sess.inst?.note} mobilityOverride={sess.inst?.ov?.mobility} />
-            {sess.inst && (sess.inst.status === 'planned' || sess.inst.status === 'today' || sess.inst.status === 'missed') && cal && (() => {
+            {sess.inst && (sess.inst.status === 'planned' || sess.inst.status === 'today' || sess.inst.status === 'missed') && (sess.rehab ? rcal : cal) && (() => {
               const x = sess.inst!
-              const wk = cal.weeks.find((w) => w.inst.some((i) => i.id === x.id))!
+              const cc = (sess.rehab ? rcal : cal) as Calendar
+              const wk = cc.weeks.find((w) => w.inst.some((i) => i.id === x.id))!
               const days = Array.from({ length: 7 }, (_, k) => isoDay(addDays(parseDay(wk.monday), k)))
                 .concat(Array.from({ length: 3 }, (_, k) => isoDay(addDays(parseDay(wk.end), k + 1))))
                 .filter((d) => d >= today && d !== x.date)
-              const busyOn = (d: string) => cal.weeks.flatMap((w) => w.inst).filter((i) => i.date === d && i.id !== x.id).map((i) => i.t.title)
+              const busyOn = (d: string) => [...(cal?.weeks ?? []), ...(rcal?.weeks ?? [])].flatMap((w) => w.inst).filter((i) => i.date === d && !(i.id === x.id && !!i.rehab === !!x.rehab)).map((i) => i.t.title)
               const prev = isoDay(addDays(parseDay(x.date), -1)), next = isoDay(addDays(parseDay(x.date), 1))
               return (
                 <div className="ps-move">
@@ -335,12 +420,24 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
             <span className="overline" style={{ color: COLOR[view.color] }}>{view.weeks_label} · {view.per_week}</span>
             <h2 style={{ margin: 0 }}>{view.name}</h2>
             <span className="small" style={{ color: 'var(--soft)' }}>{view.desc}</span>
+            {view.category === 'rehab' && (
+              <div className="card" style={{ gap: 8, background: 'var(--surface-2)' }}>
+                <span className="overline" style={{ color: 'var(--bad)' }}>🚩 Consulte avant de commencer si…</span>
+                {view.gates?.map((x) => <span key={x} className="small">• {x}</span>)}
+                <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}><input type="checkbox" checked={rhOk} onChange={(e) => setRhOk(e.target.checked)} />Je n'ai aucun de ces signes</label>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn sm" disabled={!rhOk} onClick={() => startRehab(view, today)}>Démarrer aujourd'hui</button>
+                  <button className="btn ghost sm" disabled={!rhOk} onClick={() => startRehab(view, isoDay(addDays(new Date(), 1)))}>Démarrer demain</button>
+                </div>
+                <span className="muted small">3 séances par semaine (jour 1, 3 et 5), en plus du plan principal{plan ? ` « ${plan.name} »` : ''}, qui remplace les mouvements qui chargent la zone.</span>
+              </div>
+            )}
             {view.draft && <div className="notice">Contenu détaillé pas encore rédigé. Dis-moi quand tu veux le préparer : il sera construit sur le même modèle que « Reprise en douceur ».</div>}
             {view.weeks?.map((wk) => (
               <div key={wk.n} className="plan-week-detail">
                 <div className="between"><strong>Semaine {wk.n} · {view.phases?.find((p) => p.weeks.includes(wk.n))?.name}</strong><span className="muted small">{wk.sessions.reduce((n, s) => n + s.min, 0)}' au total</span></div>
                 {wk.sessions.map((s, k) => (
-                  <div key={k} className="plan-sess clickable" onClick={() => { setView(null); setSess({ t: s }) }}><span className="plan-kind" style={{ background: KIND_COLOR[s.kind] }} /><span className="muted small" style={{ width: 34 }}>{'LMMJV'[s.d]}</span><div style={{ flex: 1 }}><span className="small"><b>{s.title}</b>{s.key ? ' · clé' : ''}</span><div className="muted small">{s.detail}</div></div><span className="muted small">{s.min}'</span></div>
+                  <div key={k} className="plan-sess clickable" onClick={() => { setView(null); setSess({ t: s }) }}><span className="plan-kind" style={{ background: KIND_COLOR[s.kind] }} /><span className="muted small" style={{ width: 34 }}>{view.category === 'rehab' ? `J${s.d + 1}` : 'LMMJV'[s.d]}</span><div style={{ flex: 1 }}><span className="small"><b>{s.title}</b>{s.key ? ' · clé' : ''}</span><div className="muted small">{s.detail}</div></div><span className="muted small">{s.min}'</span></div>
                 ))}
                 <span className="muted small">Passage : {wk.criteria.sessions} séances mini, douleur ≤ {wk.criteria.pain}/10{wk.criteria.runHr ? ', au moins la moitié des courses sous la FC cible' : ''}.</span>
               </div>

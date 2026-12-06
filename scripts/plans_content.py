@@ -210,7 +210,23 @@ OTHERS = [
 
 if __name__ == "__main__":
     R = Path(__file__).resolve().parent.parent
-    names = {k: v["fr"] for k, v in json.loads((R / "src/data/wods.json").read_text())["moves"].items()}
+    wm = json.loads((R / "src/data/wods.json").read_text())["moves"]
+    names = {k: v["fr"] for k, v in wm.items()}
+    from rehab_content import REHAB
+    U = {"s": " s", "m": " m"}
+    for plan in REHAB:
+        for w in plan["weeks"]:
+            for x in w["sessions"]:
+                sets = x.pop("_s")
+                x["detail"] = ", ".join(f"{names[k]} {n}×{r}{U.get(wm[k]['unit'], '')}" + (f" @ {str(l).replace('.', ',')} kg" if l else "") for k, n, r, l in sets)
+                # durée réelle : échauffement + séries (≈ 4 s par rep, repos compris) + retour au calme, arrondie à 5'
+                main = sum(n * ((r if wm[k]["unit"] == "s" else r * 4) + x["wod"]["rest"]) for k, n, r, l in sets) / 60
+                x["min"] = int(5 * round((x["wod"]["warmup"]["minutes"] + main + x["wod"]["cooldown"]["minutes"]) / 5))
+            ms = [x["min"] for x in w["sessions"]]
+        allm = [x["min"] for w in plan["weeks"] for x in w["sessions"]]
+        plan["per_week"] = f"3 séances de {min(allm)} à {max(allm)}'" if min(allm) != max(allm) else f"3 séances de {allm[0]}'"
+        for k, cands in plan["subs"].items():
+            for c in cands: assert c in names, (plan["id"], c)
     for w in FORCE["weeks"]:
         for s in w["sessions"]:
             if "_s" in s:
@@ -226,7 +242,7 @@ if __name__ == "__main__":
     # contrôle : pas deux fois le même geste dans une séance
     from wod_content import FAMILY_OF
     clash = []
-    for plan in [FORCE, REPRISE, *OTHERS]:
+    for plan in [FORCE, REPRISE, *OTHERS, *REHAB]:
         for w in plan.get("weeks", []):
             for x in w["sessions"]:
                 seen = {}
@@ -235,5 +251,5 @@ if __name__ == "__main__":
                     if f in seen: clash.append((plan["id"], w["n"], x["title"], seen[f], m["key"]))
                     seen[f] = m["key"]
     for c in clash: print("! même geste :", c)
-    (R / "src/data/plans.json").write_text(json.dumps([FORCE, REPRISE, *OTHERS], ensure_ascii=False, separators=(",", ":")))
-    print("plans.json :", 1 + len(OTHERS), "plans,", sum(len(w["sessions"]) for w in REPRISE["weeks"]), "séances dans Reprise")
+    (R / "src/data/plans.json").write_text(json.dumps([FORCE, REPRISE, *OTHERS, *REHAB], ensure_ascii=False, separators=(",", ":")))
+    print("plans.json :", 2 + len(OTHERS), "plans,", len(REHAB), "rééducations,", sum(len(w["sessions"]) for w in REPRISE["weeks"]), "séances dans Reprise")

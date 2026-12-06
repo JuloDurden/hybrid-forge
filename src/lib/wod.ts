@@ -13,6 +13,8 @@ export interface WodMoveDef {
   load: 'bar' | 'db' | 'kb' | 'wb' | null; rx: number | null; my: number | null; sc: number | null
   sub: Partial<Record<Level, [string, number]>>; lib: string | null; yt: string | null; img: string | null
   fam?: string | null // même geste qu'un autre mouvement (autre matériel)
+  mob?: string // fiche mobilité équivalente (vidéo, consignes)
+  how?: string[] // consignes quand il n'y a pas de fiche
 }
 export interface WodMove {
   key: string; reps?: number | null; load?: number | null; note?: string
@@ -279,6 +281,14 @@ export function mainMoves(w: Wod) {
   return out
 }
 
+/** À exclure du retour au calme : la partie principale et les mouvements déjà faits à l'échauffement. */
+export function coolExclude(w: Wod) {
+  const out = mainMoves(w)
+  const p = w.warmup && PROTOCOLS.find((x) => x.id === w.warmup!.protocol)
+  if (p) for (const s of fitToDuration(p.steps, w.warmup!.minutes, mainMoves(w))) out.add(s.move.id)
+  return out
+}
+
 /** Mobilité pour la montre : 10 s pour se placer avant chaque mouvement (pas après le dernier). */
 export function mobilitySteps(protocol: string, minutes: number, exclude?: Set<string>): GStep[] {
   const p = PROTOCOLS.find((x) => x.id === protocol)
@@ -322,7 +332,7 @@ export function garminWorkouts(w: Wod, level: Level) {
   const warm = w.warmup ? mobilitySteps(w.warmup.protocol, w.warmup.minutes, ex) : []
   const skill = skillSteps(w)
   const wod = wodSteps(w, level)
-  const cool = w.cooldown ? mobilitySteps(w.cooldown.protocol, w.cooldown.minutes, ex) : []
+  const cool = w.cooldown ? mobilitySteps(w.cooldown.protocol, w.cooldown.minutes, coolExclude(w)) : []
   const all = joinParts([warm, skill, wod, cool])
   if (countSteps(all) <= GARMIN_MAX) return [{ name: w.name, steps: all }]
   return [{ name: `${w.name} (1/2)`, steps: joinParts([warm, skill]) }, { name: `${w.name} (2/2)`, steps: joinParts([wod, cool]) }]

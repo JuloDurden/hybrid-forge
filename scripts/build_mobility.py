@@ -30,16 +30,19 @@ def video_for(i):
         if k.startswith(i): return v
     return None
 
+LIBRARY = {m['id']: m for m in json.loads((R / 'src/data/library.json').read_text())}
 moves, missing = {}, []
 for i, f in FICHES.items():
     g = f['garmin'] if f['garmin'] in garmin else 'WARM_UP/WARM_UP'
     if g != f['garmin']: missing.append(('garmin', i, f['garmin']))
     vid = video_for(f.get('video_of', i))
-    if not vid: missing.append(('video', i))
+    img = (LIBRARY.get(f.get('lib')) or {}).get('img') or []
+    if f.get('lib') and not img: missing.append(('lib', i, f['lib']))
+    if not vid and not img: missing.append(('visuel', i))
     s = site_by.get(f.get('video_of', i))
     moves[i] = dict(id=i, name=f['fr'], en=(s['name'] if s else None), kind=f['kind'], sides=f['sides'], zones=f['zones'],
                     garmin=g, garminName=garmin.get(g), yt=vid, url=(s['url'] if s else None),
-                    eq=(s['equipment'] if s else None), why=f['why'], how=f['how'], avoid=f['avoid'])
+                    eq=(s['equipment'] if s else None), img=img[:2], why=f['why'], how=f['how'], avoid=f['avoid'])
 
 for p in PROTOCOLS:
     for sid, _ in p['steps']:

@@ -30,12 +30,18 @@ export function useLibMove(c: RepoConfig, libId: string | null | undefined, garm
   return m
 }
 
-export function LibMoveInfo({ config, libId, garmin, fallback }: { config: RepoConfig; libId?: string | null; garmin?: string | null; fallback: string }) {
+export function LibMoveInfo({ config, libId, garmin, fallback, mob, how }: { config: RepoConfig; libId?: string | null; garmin?: string | null; fallback: string; mob?: string; how?: string[] }) {
   const r = useLibMove(config, libId, garmin)
   if (!r) return <div className="move-info muted small">Chargement de la fiche…</div>
   const m = r.mv
-  if (!m) return <div className="move-info muted small">« {fallback} » n'est pas encore relié à la bibliothèque.</div>
-  const video = r.video ?? m.video ?? (m.yt ? `https://youtu.be/${m.yt}` : undefined)
+  const video = m ? r.video ?? m.video ?? (m.yt ? `https://youtu.be/${m.yt}` : undefined) : undefined
+  // pas de visuel en bibliothèque : fiche mobilité équivalente, sinon les consignes
+  if (!m || (!video && !m.img?.length)) {
+    if (mob && MOVES[mob]) return <MobMoveInfo m={MOVES[mob]} />
+    if (how?.length) return <div className="move-info"><strong>{fallback}</strong><ol className="small move-info-how">{how.map((h) => <li key={h}>{h}</li>)}</ol></div>
+    if (!m) return <div className="move-info muted small">« {fallback} » n'est pas encore relié à la bibliothèque.</div>
+  }
+  if (!m) return null
   return (
     <div className="move-info">
       <div className="between"><strong>{m.name}</strong><span className="muted small">{m.en}</span></div>
@@ -59,7 +65,7 @@ export function MobMoveInfo({ m }: { m: MobMove }) {
   return (
     <div className="move-info">
       <div className="between"><strong>{m.name}</strong><span className="muted small">{KIND_FR[m.kind]}{m.sides ? ' · des deux côtés' : ''} · {m.zones.join(', ')}</span></div>
-      {m.yt && <DemoVideo url={`https://youtu.be/${m.yt}`} />}
+      {m.yt ? <DemoVideo url={`https://youtu.be/${m.yt}`} /> : m.img?.length ? <div className="sb-imgs">{m.img.map((x) => <img key={x} src={x} alt="" />)}</div> : null}
       <div className="move-info-fiche small">
         <div><b>Pourquoi</b><p>{m.why}</p></div>
         <div><b>Comment</b><ol>{m.how.map((h) => <li key={h}>{h}</li>)}</ol></div>

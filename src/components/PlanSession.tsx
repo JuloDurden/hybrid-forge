@@ -3,9 +3,9 @@ import type { RepoConfig } from '../lib/github'
 import { fitToDuration, MOVES, PROTOCOLS } from '../lib/mobility'
 import { LibMoveInfo, MobMoveInfo } from './MoveInfo'
 import { KIND_COLOR, type SessionT } from '../lib/plans'
-import { estimate, fmtKg, formatLine, mainMoves, roundMoves, UNIT_FR, type Wod } from '../lib/wod'
+import { estimate, fmtKg, formatLine, coolExclude, mainMoves, roundMoves, UNIT_FR, type Wod } from '../lib/wod'
 
-const KIND_FR: Record<SessionT['kind'], string> = { run: 'Course', long: 'Sortie longue', strength: 'Muscu', pull: 'Tractions', mobility: 'Mobilité', wod: 'WOD' }
+const KIND_FR: Record<SessionT['kind'], string> = { run: 'Course', long: 'Sortie longue', strength: 'Muscu', pull: 'Tractions', mobility: 'Mobilité', wod: 'WOD', rehab: 'Rééducation' }
 const mmss = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}'${s % 60 ? String(s % 60).padStart(2, '0') : ''}` : `${s} s`)
 
 function MobBlock({ title, color, protocol, minutes, exclude }: { title: string; color: string; protocol: string; minutes: number; exclude?: Set<string> }) {
@@ -70,7 +70,7 @@ export function PlanSessionDetail({ config, t, min, note, mobilityOverride }: { 
                     <td className="r">{r.load ? fmtKg(r.load) : r.def.load ? '–' : 'PDC'}</td>
                     {w.format === 'sets' && <td className="r muted">{mmss(w.rest ?? 90)}</td>}
                   </tr>
-                  {open === i && <tr><td colSpan={5}><LibMoveInfo config={config} libId={r.def.lib} garmin={r.def.garmin} fallback={r.def.fr} /></td></tr>}
+                  {open === i && <tr><td colSpan={5}><LibMoveInfo config={config} libId={r.def.lib} garmin={r.def.garmin} fallback={r.def.fr} mob={r.def.mob} how={r.def.how} /></td></tr>}
                   </Fragment>
                 )
               })}
@@ -95,7 +95,7 @@ export function PlanSessionDetail({ config, t, min, note, mobilityOverride }: { 
         </div>
       )}
 
-      {!mobilityOverride && w?.cooldown && <MobBlock title="Retour au calme" color="var(--mobility)" protocol={w.cooldown.protocol} minutes={w.cooldown.minutes} exclude={mainMoves(w)} />}
+      {!mobilityOverride && w?.cooldown && <MobBlock title="Retour au calme" color="var(--mobility)" protocol={w.cooldown.protocol} minutes={w.cooldown.minutes} exclude={coolExclude(w)} />}
     </div>
   )
 }

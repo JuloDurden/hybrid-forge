@@ -5,7 +5,7 @@ import { garminWorkouts, mobilitySteps, type GStep, type Wod } from './wod'
 
 // ---------- Modèles ----------
 
-export type Kind = 'run' | 'long' | 'strength' | 'pull' | 'mobility' | 'wod'
+export type Kind = 'run' | 'long' | 'strength' | 'pull' | 'mobility' | 'wod' | 'rehab'
 export interface RunSpec { warm: number; reps: number; on: number; off: number; cool: number; hr: [number, number] }
 export interface SessionT {
   d: number; kind: Kind; title: string; detail: string | null; min: number; key: boolean
@@ -16,10 +16,14 @@ export interface PlanT {
   id: string; name: string; weeks_label: string; per_week: string; color: string; desc: string; tags: string[]
   draft?: boolean; combinable?: boolean; gates?: string[]; rules?: string[]
   phases?: { name: string; weeks: number[]; color: string }[]; weeks?: WeekT[]
+  // plans de rééducation : en parallèle du plan principal
+  category?: 'rehab'; zone?: string; protocol?: string; subs?: Record<string, string[]>
 }
 export const PLANS = raw as unknown as PlanT[]
+export const MAIN_PLANS = PLANS.filter((p) => p.category !== 'rehab')
+export const REHAB_PLANS = PLANS.filter((p) => p.category === 'rehab')
 export const COLOR: Record<string, string> = { lime: 'var(--mobility)', blue: 'var(--lift)', pink: 'var(--wod)', orange: 'var(--run)' }
-export const KIND_COLOR: Record<Kind, string> = { run: 'var(--run)', long: 'var(--run)', strength: 'var(--lift)', pull: 'var(--wod)', mobility: 'var(--mobility)', wod: 'var(--wod)' }
+export const KIND_COLOR: Record<Kind, string> = { run: 'var(--run)', long: 'var(--run)', strength: 'var(--lift)', pull: 'var(--wod)', mobility: 'var(--mobility)', wod: 'var(--wod)', rehab: 'var(--warn)' }
 
 // ---------- État (repo privé) ----------
 
@@ -30,8 +34,13 @@ export const SEND_MODES: { id: SendMode; label: string; hint: string }[] = [
 ]
 
 export interface Override { date?: string; min?: number; note?: string; mobility?: boolean }
+export interface ActivePlan { planId: string; start: string; paused?: boolean; repeats: number[] }
 export interface PlanState {
-  active: { planId: string; start: string; paused?: boolean; repeats: number[] } | null
+  active: ActivePlan | null
+  // rééducation en parallèle : son propre calendrier, sa douleur, ses déplacements
+  rehab?: ActivePlan | null
+  rehabPain?: Record<string, number>
+  rehabOverrides?: Record<string, Override>
   sendMode?: SendMode
   pain: Record<string, number>
   gates: Record<string, boolean>
@@ -39,6 +48,8 @@ export interface PlanState {
   overrides: Record<string, Override>
   history: { planId: string; start: string; end: string; status: string }[]
 }
+/** Vue « plan principal » de la rééducation en cours, pour réutiliser calendrier et critères. */
+export const rehabView = (st: PlanState): PlanState => ({ ...st, active: st.rehab ?? null, pain: st.rehabPain ?? {}, overrides: st.rehabOverrides ?? {}, decisions: {} })
 export const EMPTY: PlanState = { active: null, pain: {}, gates: {}, decisions: {}, overrides: {}, history: [] }
 export const STATE_PATH = 'data/plans/state.json'
 export const loadState = (c: RepoConfig) => readJsonWithSha<PlanState>(c, STATE_PATH, EMPTY)
@@ -60,11 +71,34 @@ export type Status = 'ok' | 'warn' | 'missed' | 'today' | 'planned' | 'moved'
 export interface Instance {
   id: string; seq: number; week: WeekT; t: SessionT; date: string; baseDate: string
   status: Status; activity?: Activity; ov?: Override; min: number; note?: string
+  adapted?: string[] // mouvements remplacés pendant une rééducation (« A → B »)
+  rehab?: boolean
 }
 
-const CAT: Record<Kind, string[]> = { run: ['run'], long: ['run'], strength: ['strength', 'wod'], pull: ['strength', 'wod'], wod: ['wod', 'strength'], mobility: ['mobility', 'warmup'] }
+const CAT: Record<Kind, string[]> = { run: ['run'], long: ['run'], strength: ['strength', 'wod'], pull: ['strength', 'wod'], wod: ['wod', 'strength'], mobility: ['mobility', 'warmup'], rehab: ['strength', 'wod', 'mobility', 'warmup'] }
 
-export function buildCalendar(p: PlanT, st: PlanState, data: AppData) {
+/** Remplace les mouvements qui chargent la zone en rééducation (premier candidat absent de la séance). */
+export function adaptSession(t: SessionT, subs?: Record<string, string[]>): { t: SessionT; adapted: string[] } {
+  if (!subs || !t.wod?.moves?.length) return { t, adapted: [] }
+  const keys = new Set(t.wod.moves.map((m) => m.key))
+  const adapted: string[] = []
+  const moves = t.wod.moves.map((m) => {
+    const c = subs[m.key]?.find((k) => !keys.has(k))
+    if (!c) return m
+    keys.add(c)
+    adapted.push(`${m.key}>${c}`)
+    return { ...m, key: c, load: undefined }
+  })
+  return adapted.length ? { t: { ...t, wod: { ...t.wod, moves } }, adapted } : { t, adapted }
+}
+
+const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+
+/**
+ * Calendrier d'un plan. Une activité est d'abord rattachée à la séance qui porte son nom (entraînement envoyé sur la montre),
+ * sinon à une séance de la même catégorie ce jour-là. `others` : titres des séances d'un autre plan en cours (pas à prendre).
+ */
+export function buildCalendar(p: PlanT, st: PlanState, data: AppData, opt?: { subs?: Record<string, string[]>; others?: Set<string>; rehab?: boolean }) {
   const a = st.active!
   const seq = weekSequence(p, a.repeats)
   const start = parseDay(a.start)
@@ -78,20 +112,23 @@ export function buildCalendar(p: PlanT, st: PlanState, data: AppData) {
   const weeks = seq.map((n, i) => {
     const week = p.weeks!.find((w) => w.n === n)!
     const monday = addDays(start, 7 * i)
-    const inst: Instance[] = week.sessions.map((t, k) => {
+    const inst: Instance[] = week.sessions.map((t0, k) => {
       const id = `${i}-${n}-${k}`
       const ov = st.overrides[id]
+      const { t, adapted } = adaptSession(t0, opt?.subs)
       const baseDate = isoDay(addDays(monday, t.d))
       const date = ov?.date ?? baseDate
       const cats = ov?.mobility ? CAT.mobility : CAT[t.kind]
-      const act = (byDay.get(date) ?? []).find((x) => !used.has(String(x.id)) && cats.includes(categorize(x, data.profile?.activityRules)))
+      const day = (byDay.get(date) ?? []).filter((x) => !used.has(String(x.id)))
+      const act = day.find((x) => fold(x.name ?? '') === fold(t.title))
+        ?? day.find((x) => !opt?.others?.has(fold(x.name ?? '')) && cats.includes(categorize(x, data.profile?.activityRules)))
       let status: Status = date < today ? 'missed' : date === today ? 'today' : 'planned'
       if (act) {
         used.add(String(act.id))
         status = 'ok'
         if (t.run && !ov?.mobility && act.avgHR && act.avgHR > t.run.hr[1] + 3) status = 'warn'
       }
-      return { id, seq: i, week, t, date, baseDate, status, activity: act, ov, min: ov?.min ?? t.min, note: ov?.note }
+      return { id, seq: i, week, t, date, baseDate, status, activity: act, ov, min: ov?.min ?? t.min, note: ov?.note, adapted, rehab: opt?.rehab }
     })
     inst.sort((x, y) => x.date.localeCompare(y.date))
     const end = isoDay(addDays(monday, 6))
@@ -252,13 +289,23 @@ export function walkMinutes(data: AppData, day: string) {
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
 export const SCHEDULE_PATH = 'data/plans/schedule.json'
 
-export function scheduleOf(st: PlanState, cal: Calendar | null) {
+export function scheduleOf(st: PlanState, cal: Calendar | null, rcal?: Calendar | null) {
   const mode: SendMode = st.sendMode ?? 'day'
-  if (!cal || !st.active || st.active.paused) return { mode, jobs: [] }
-  const jobs = cal.weeks.flatMap((w) => w.inst)
-    .filter((x) => x.date >= cal.today && (x.status === 'planned' || x.status === 'today'))
-    .map((x) => { const job = instanceJob(x); return { key: `${st.active!.planId}:${st.active!.start}:${x.id}`, hash: hash(JSON.stringify([x.date, job])), date: x.date, job } })
-  return { mode, jobs }
+  const of = (a: ActivePlan | null | undefined, c: Calendar | null | undefined) => (!c || !a || a.paused ? [] : c.weeks.flatMap((w) => w.inst)
+    .filter((x) => x.date >= c.today && (x.status === 'planned' || x.status === 'today'))
+    .map((x) => { const job = instanceJob(x); return { key: `${a.planId}:${a.start}:${x.id}`, hash: hash(JSON.stringify([x.date, job])), date: x.date, job } }))
+  return { mode, jobs: [...of(st.active, cal), ...of(st.rehab, rcal)] }
+}
+
+/** Les deux calendriers (plan principal adapté + rééducation), sans qu'une activité compte deux fois. */
+export function calendars(st: PlanState, data: AppData) {
+  const plan = st.active ? PLANS.find((p) => p.id === st.active!.planId) ?? null : null
+  const rplan = st.rehab ? PLANS.find((p) => p.id === st.rehab!.planId) ?? null : null
+  const titles = (p: PlanT | null) => new Set((p?.weeks ?? []).flatMap((w) => w.sessions.map((x) => fold(x.title))))
+  const subs = rplan && !st.rehab?.paused ? rplan.subs : undefined
+  const cal = plan ? buildCalendar(plan, st, data, { subs, others: titles(rplan) }) : null
+  const rcal = rplan ? buildCalendar(rplan, rehabView(st), data, { others: titles(plan), rehab: true }) : null
+  return { plan, rplan, cal, rcal }
 }
 
 /** Publie le calendrier si différent de celui du repo (lu juste avant pour avoir le sha à jour). */

@@ -463,7 +463,7 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 .pain-nav span { text-transform: none; }
 .ps-move { background: var(--surface-2); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 /* Vue entraînement plein écran (iPad) */
-.today { max-width: 1400px; margin: 0 auto; padding: 16px 20px 60px; display: flex; flex-direction: column; gap: 16px; }
+.today-page { max-width: 1400px; margin: 0 auto; padding: 16px 20px 60px; display: flex; flex-direction: column; gap: 16px; }
 .today-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; }
 .today-nav { display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 600; text-transform: capitalize; }
 .today-nav button { width: 36px; height: 36px; border-radius: 18px; border: none; background: var(--surface-3); color: var(--text); font-size: 18px; cursor: pointer; }
@@ -490,3 +490,4 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 .week-nav > button:not(.link) { width: 28px; height: 28px; border-radius: 14px; border: none; background: var(--surface-3); color: var(--text); font-size: 16px; cursor: pointer; }
 .week-nav > button:disabled { opacity: .3; cursor: default; }
 .plan-weeks > .view .plan-wbar { outline: 2px solid var(--text); outline-offset: 2px; }
+.player-imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 100%; } .player-imgs img { width: 100%; height: 100%; object-fit: contain; background: #fff; border-radius: 12px; }

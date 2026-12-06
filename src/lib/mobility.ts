@@ -11,6 +11,7 @@ export interface MobMove {
   garmin: string
   garminName: string | null
   yt: string | null
+  img?: string[] // 2 images de la bibliothèque quand il n'y a pas de vidéo
   url: string | null
   eq: string[] | null
   why: string
@@ -19,7 +20,7 @@ export interface MobMove {
 }
 export interface Protocol {
   id: string
-  type: 'activation' | 'recuperation' | 'classique' | 'perso' | 'flow'
+  type: 'activation' | 'recuperation' | 'classique' | 'perso' | 'flow' | 'bobo'
   title: string
   sub?: string
   note?: string

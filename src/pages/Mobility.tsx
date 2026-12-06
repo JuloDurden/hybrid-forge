@@ -7,7 +7,7 @@ import {
   sendToGarmin, totalSeconds, TRANSITION_S, ytThumb, zoneFlow, type LibMob, type MobMove, type PersoFile, type PlayStep, type Protocol,
 } from '../lib/mobility'
 
-type Tab = 'today' | 'protocols' | 'library' | 'perso'
+type Tab = 'today' | 'protocols' | 'bobos' | 'library' | 'perso'
 type Drawer =
   | { kind: 'preview'; p: Protocol }
   | { kind: 'move'; id: string }
@@ -23,8 +23,11 @@ const lsGet = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem
 const lsSet = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }
 
 const firstVideo = (p: Protocol) => p.steps.map((s) => MOVES[s.id]?.yt).find(Boolean) ?? null
-const TYPE_COLOR: Record<Protocol['type'], string> = { activation: 'var(--run)', recuperation: 'var(--lift)', classique: 'var(--mobility)', perso: 'var(--wod)', flow: 'var(--mobility)' }
-const TYPE_FR: Record<Protocol['type'], string> = { activation: 'Activation', recuperation: 'Récupération', classique: 'Flow classique', perso: 'Mon protocole', flow: 'Flow' }
+/** Vignette d'un mouvement : vidéo, sinon première image de la bibliothèque. */
+const thumbOf = (m?: MobMove) => (m?.yt ? ytThumb(m.yt) : m?.img?.[0] ?? null)
+const protoThumb = (p: Protocol) => thumbOf(MOVES[p.steps.find((s) => MOVES[s.id]?.yt || MOVES[s.id]?.img?.length)?.id ?? ''])
+const TYPE_COLOR: Record<Protocol['type'], string> = { activation: 'var(--run)', recuperation: 'var(--lift)', classique: 'var(--mobility)', perso: 'var(--wod)', flow: 'var(--mobility)', bobo: 'var(--warn)' }
+const TYPE_FR: Record<Protocol['type'], string> = { activation: 'Activation', recuperation: 'Récupération', classique: 'Flow classique', perso: 'Mon protocole', flow: 'Flow', bobo: 'Bobo' }
 
 /** Protocole suggéré pour aujourd'hui : récup de la séance faite, sinon activation de la séance prévue, sinon routine selon l'heure. */
 function suggestToday(data: AppData): { p: Protocol; reason: string } {
@@ -56,7 +59,7 @@ function DurationChips({ value, onChange }: { value: number; onChange: (m: numbe
 }
 
 function ProtoCard({ p, onOpen, wide }: { p: Protocol; onOpen: () => void; wide?: boolean }) {
-  const thumb = ytThumb(firstVideo(p))
+  const thumb = protoThumb(p)
   return (
     <button className={`mob-card ${wide ? 'wide' : ''}`} onClick={onOpen}>
       <div className="mob-card-img">{thumb && <img src={thumb} alt="" loading="lazy" />}</div>
@@ -150,7 +153,8 @@ function Player({ title, steps, onClose }: { title: string; steps: PlayStep[]; o
             <div className="player-video">
               {cur.move.yt
                 ? <iframe key={cur.move.id} src={`https://www.youtube-nocookie.com/embed/${cur.move.yt}?autoplay=1&mute=1&loop=1&playlist=${cur.move.yt}&controls=0&modestbranding=1&rel=0&playsinline=1`} title={cur.move.name} allow="autoplay; encrypted-media" />
-                : <div className="mthumb muted">Pas de vidéo</div>}
+                : cur.move.img?.length ? <div className="player-imgs">{cur.move.img.map((x) => <img key={x} src={x} alt="" />)}</div>
+                : <div className="mthumb muted" style={{ padding: 20 }}><ol style={{ textAlign: 'left' }}>{cur.move.how.map((h) => <li key={h}>{h}</li>)}</ol></div>}
             </div>
             {cur.move.yt && <a className="small muted" style={{ marginTop: -10 }} href={`https://www.youtube.com/watch?v=${cur.move.yt}`} target="_blank" rel="noreferrer">Vidéo indisponible ? L'ouvrir sur YouTube</a>}
             <div className="player-ctrl">
@@ -245,7 +249,7 @@ export function Mobility({ config, data }: { config: RepoConfig; data: AppData }
       <div className="mob-head">
         <div><span className="overline">Mobilité</span><h1 style={{ margin: '4px 0 0' }}>Bouger mieux, chaque jour</h1></div>
         <div className="lib-tabs">
-          {([['today', 'Aujourd\'hui'], ['protocols', 'Protocoles'], ['library', 'Bibliothèque'], ['perso', `Mes protocoles (${perso.protocols.length})`]] as [Tab, string][]).map(([k, l]) => (
+          {([['today', 'Aujourd\'hui'], ['protocols', 'Protocoles'], ['bobos', 'Bobos'], ['library', 'Bibliothèque'], ['perso', `Mes protocoles (${perso.protocols.length})`]] as [Tab, string][]).map(([k, l]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
@@ -310,6 +314,14 @@ export function Mobility({ config, data }: { config: RepoConfig; data: AppData }
         </>
       )}
 
+      {tab === 'bobos' && (
+        <>
+          <div className="notice small">🩹 Programmes de reprise pour des petits bobos sans complication, pas des soins. Chaque protocole indique quand consulter plutôt que de s'en occuper seul. Choisis la durée : 3' pour soulager tout de suite, 8' en routine, 15' ou 22' pour une séance complète avec du renfo léger.</div>
+          <div className="mob-row">{byType('bobo').map((p) => <ProtoCard key={p.id} p={p} onOpen={() => setDrawer({ kind: 'preview', p })} />)}</div>
+          <p className="muted small">Pour un bobo plus sérieux (entorse, tendon, lumbago…), des plans de 2 à 4 semaines sont dans Plans › Bibliothèque de plans › Rééducation.</p>
+        </>
+      )}
+
       {tab === 'library' && (
         <>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -320,7 +332,7 @@ export function Mobility({ config, data }: { config: RepoConfig; data: AppData }
             {MOB_ZONES.map((z) => <button key={z} className={`fpill ${zoneF === z ? 'on' : ''}`} onClick={() => setZoneF(zoneF === z ? null : z)}>{z}</button>)}
           </div>
           <h3 className="mob-h">Fiches Hybrid Forge <span className="muted small">{fiches.length} · vidéo GOWOD + explications</span></h3>
-          <div className="tiles">{fiches.map((m) => <MoveTile key={m.id} name={m.name} yt={m.yt} sub={`${KIND_FR[m.kind]} · ${m.zones.slice(0, 2).join(', ')}`} onOpen={() => setDrawer({ kind: 'move', id: m.id })} />)}</div>
+          <div className="tiles">{fiches.map((m) => <MoveTile key={m.id} name={m.name} yt={m.yt} img={m.yt ? null : m.img?.[0]} sub={`${KIND_FR[m.kind]} · ${m.zones.slice(0, 2).join(', ')}`} onOpen={() => setDrawer({ kind: 'move', id: m.id })} />)}</div>
           <h3 className="mob-h">Vidéos GOWOD <span className="muted small">{gowod.length + clips.length} · sans fiche pour l'instant</span></h3>
           <div className="tiles">
             {gowod.map((m) => <MoveTile key={m.id} name={m.name} yt={m.yt} sub={m.zones.join(', ')} onOpen={() => m.yt && setDrawer({ kind: 'video', yt: m.yt, title: m.name, url: m.url })} />)}
@@ -430,7 +442,7 @@ function Preview({ p, minutes, setMinutes, onStart, onSend, onCopy, onEdit, onMo
       <ol className="mob-steps">
         {moves.map((s) => (
           <li key={s.move.id} onClick={() => onMove(s.move.id)}>
-            <div className="mob-step-img">{s.move.yt && <img src={ytThumb(s.move.yt)!} alt="" loading="lazy" />}</div>
+            <div className="mob-step-img">{thumbOf(s.move) && <img src={thumbOf(s.move)!} alt="" loading="lazy" />}</div>
             <div style={{ flex: 1, minWidth: 0 }}><strong>{s.move.name}</strong><div className="muted small">{KIND_FR[s.move.kind]} · {s.move.zones.slice(0, 3).join(', ')}</div></div>
             <span className="muted small" style={{ whiteSpace: 'nowrap' }}>{s.move.sides ? `2 × ${s.seconds} s` : `${s.seconds} s`}</span>
           </li>
@@ -451,7 +463,7 @@ function MoveDetail({ m, perso, onAdd }: { m: MobMove; perso: Protocol[]; onAdd:
       <span className="overline">{KIND_FR[m.kind]}{m.sides ? ' · des deux côtés' : ''}</span>
       <h2 style={{ margin: 0 }}>{m.name}</h2>
       {m.en && <span className="muted">{m.en}</span>}
-      {m.yt && <DemoVideo url={`https://youtu.be/${m.yt}`} />}
+      {m.yt ? <DemoVideo url={`https://youtu.be/${m.yt}`} /> : m.img?.length ? <div className="sb-imgs">{m.img.map((x) => <img key={x} src={x} alt="" />)}</div> : null}
       <div className="fpills">{m.zones.map((z) => <span key={z} className="pill">{z}</span>)}</div>
       <div className="player-fiche col">
         <div><h4>Pourquoi</h4><p>{m.why}</p></div>
@@ -487,7 +499,7 @@ function Editor({ p, onSave, onDelete }: { p: Protocol; onSave: (p: Protocol) =>
       <ol className="mob-steps edit">
         {steps.map((id, i) => (
           <li key={id + i}>
-            <div className="mob-step-img">{MOVES[id]?.yt && <img src={ytThumb(MOVES[id].yt)!} alt="" />}</div>
+            <div className="mob-step-img">{thumbOf(MOVES[id]) && <img src={thumbOf(MOVES[id])!} alt="" />}</div>
             <strong style={{ flex: 1 }}>{MOVES[id]?.name ?? id}</strong>
             <button onClick={() => mv(i, -1)} aria-label="Monter">↑</button>
             <button onClick={() => mv(i, 1)} aria-label="Descendre">↓</button>

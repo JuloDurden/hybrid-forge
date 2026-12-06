@@ -83,8 +83,8 @@ M = {
     "ski-cal": dict(fr="SkiErg (calories)", en="Ski (calories)", alias=["calorie ski", "cal(orie)? ski(erg)?"], garmin="CARDIO/CARDIO", unit="cal", sub={"my": ("run", 12), "sc": ("run", 10)}),
     "rest": dict(fr="Repos", en="Rest", alias=["rest"], garmin="", unit="s"),
     # --- renforcement (plans)
-    "glute-bridge": dict(fr="Pont fessier", en="Glute bridge", alias=["glute bridges?", "hip bridges?"], garmin="HIP_RAISE/HIP_RAISE"),
-    "bird-dog": dict(fr="Bird dog", en="Bird dog", alias=["bird[- ]dogs?"], garmin="HIP_STABILITY/QUADRUPED_WITH_LEG_LIFT"),
+    "glute-bridge": dict(mob="glute-bridge", fr="Pont fessier", en="Glute bridge", alias=["glute bridges?", "hip bridges?"], garmin="HIP_RAISE/HIP_RAISE"),
+    "bird-dog": dict(mob="bird-dog", fr="Bird dog", en="Bird dog", alias=["bird[- ]dogs?"], garmin="HIP_STABILITY/QUADRUPED_WITH_LEG_LIFT"),
     "scap-pull": dict(fr="Tirage scapulaire suspendu", en="Scap pull-up", alias=["scap(ular)? pull[- ]ups?"], garmin="SHRUG/SCAPULAR_RETRACTION"),
     "negative-pull-up": dict(fr="Traction négative (5 s)", en="Negative pull-up", alias=["negative pull[- ]ups?"], garmin="PULL_UP/PULL_UP"),
     "dead-hang": dict(fr="Suspension à la barre", en="Dead hang", alias=["dead hangs?"], garmin="PULL_UP/PULL_UP", unit="s"),
@@ -99,8 +99,40 @@ M = {
     "rollout": dict(fr="Roll-out barre à genoux", en="Barbell rollout", alias=["(barbell )?roll[- ]?outs?", "ab wheel"], garmin="CORE/BARBELL_ROLLOUT"),
     "kb-windmill": dict(fr="Windmill kettlebell", en="Kettlebell windmill", alias=["(kettlebell )?windmills?"], garmin="CORE/KETTLEBELL_WINDMILL", load="kb", rx=16, my=6, sc=6),
     "db-pullover": dict(fr="Pullover haltères", en="Dumbbell pullover", alias=["dumbbell pullovers?"], garmin="TRICEPS_EXTENSION/LYING_DUMBBELL_PULLOVER_TO_EXTENSION", load="db", rx=None, my=10, sc=7.5),
+    # ---- Rééducation (plans de reprise après un bobo)
+    "calf-raise": dict(mob="calf-raise", fr="Montées sur pointes", en="Standing calf raise", alias=["(standing )?calf raises?"], garmin="CALF_RAISE/STANDING_CALF_RAISE"),
+    "sl-calf-raise": dict(mob="single-leg-calf-raise", fr="Montées sur pointes, une jambe", en="Single-leg calf raise", alias=["single[- ]leg calf raises?"], garmin="CALF_RAISE/SINGLE_LEG_STANDING_CALF_RAISE", load="db", rx=None, my=None, sc=None),
+    "bent-knee-calf-raise": dict(how=['Debout sur une jambe, genou fléchi à 30°.', 'Monte sur la pointe en gardant le genou plié.', 'Redescends lentement.'], fr="Montées sur pointes genou fléchi", en="Bent-knee calf raise", alias=["bent[- ]knee calf raises?"], garmin="CALF_RAISE/SINGLE_LEG_BENT_KNEE_CALF_RAISE"),
+    "calf-iso": dict(how=['Debout, monte sur la pointe des pieds à mi-hauteur.', 'Tiens sans bouger.', "Main au mur pour l'équilibre."], fr="Tenue sur pointes", en="Calf raise hold", alias=["calf (raise )?holds?"], garmin="CALF_RAISE/STANDING_CALF_RAISE", unit="s"),
+    "ecc-calf": dict(how=['Sur une marche, monte sur les pointes avec les deux pieds.', 'Retire le pied sain et redescends sur la jambe touchée en 3 s, sous le niveau de la marche.', 'Remonte avec les deux pieds. Inconfort ≤ 3/10 accepté.'], fr="Mollets excentriques (sur une marche)", en="Eccentric heel drop", alias=["(eccentric )?heel drops?"], garmin="CALF_RAISE/SINGLE_LEG_STANDING_CALF_RAISE"),
+    "plantar-raise": dict(how=['Serviette roulée sous les orteils, sur une marche.', 'Monte sur la pointe en 3 s, tiens 2 s, redescends en 3 s.', 'Une jambe, main au mur.'], fr="Montées sur pointes, orteils relevés", en="Towel calf raise", alias=["towel calf raises?"], garmin="CALF_RAISE/SINGLE_LEG_STANDING_CALF_RAISE"),
+    "tibialis-raise": dict(mob="tibialis-raise", fr="Relevés de pointes", en="Tibialis raise", alias=["tib(ialis)? raises?", "toe raises?"], garmin="CALF_RAISE/SEATED_DUMBBELL_TOE_RAISE"),
+    "sl-balance": dict(mob="single-leg-balance", fr="Équilibre sur une jambe", en="Single-leg balance", alias=["single[- ]leg balance"], garmin="WARM_UP/WARM_UP", unit="s"),
+    "ankle-band": dict(how=["Assis, élastique autour de l'avant du pied.", "Pousse le pied vers le bas, puis tire-le vers toi, puis vers l'intérieur, puis vers l'extérieur.", 'Lent, 10 reps par direction.'], fr="Cheville à l'élastique, 4 directions", en="Banded ankle 4-way", alias=["banded ankle"], garmin="WARM_UP/ANKLE_DORSIFLEXION_WITH_BAND"),
+    "pogo": dict(how=['Debout, pieds largeur de hanches.', 'Petits rebonds rapides sur la pointe des pieds, genoux presque tendus.', 'Atterris en silence, comme un ressort.'], fr="Petits sauts sur place", en="Pogo hops", alias=["pogo( hops?)?"], garmin="CARDIO/JUMP_ROPE"),
+    "lateral-hop": dict(how=["Debout sur une jambe, à côté d'une ligne au sol.", 'Saute par-dessus la ligne de côté, reçois-toi sur la même jambe, stable.', "Reviens. Commence petit, agrandis si c'est stable."], fr="Sauts latéraux", en="Lateral hops", alias=["lateral hops?"], garmin="PLYO/LATERAL_LEAP_AND_HOP"),
+    "sl-rdl": dict(how=['Debout sur une jambe, haltère dans la main opposée.', "Penche le buste dos droit en tendant l'autre jambe en arrière.", "Remonte en poussant la hanche vers l'avant. Lent et stable."], fr="Soulevé de terre une jambe", en="Single-leg Romanian deadlift", alias=["single[- ]leg (romanian )?deadlifts?", "sl rdls?"], garmin="DEADLIFT/SINGLE_LEG_ROMANIAN_DEADLIFT_WITH_DUMBBELL", load="db", rx=None, my=12.5, sc=8),
+    "split-squat": dict(how=['Pieds décalés comme une grande fente, haltères en main.', 'Descends le genou arrière vers le sol, buste droit.', 'Remonte en poussant sur le talon avant.'], fr="Fente statique haltères", en="Dumbbell split squat", alias=["(dumbbell )?split squats?"], garmin="SQUAT/DUMBBELL_SPLIT_SQUAT", load="db", rx=None, my=12.5, sc=8),
+    "wall-sit": dict(mob="wall-sit", fr="Chaise contre le mur", en="Wall sit", alias=["wall sits?"], garmin="SQUAT/BODY_WEIGHT_WALL_SQUAT", unit="s"),
+    "step-down": dict(how=['Debout sur une marche, sur une jambe.', "Descends l'autre talon lentement vers le sol en 3 s, genou aligné avec le pied.", 'Effleure le sol et remonte.'], fr="Descente de marche lente", en="Step-down", alias=["step[- ]downs?"], garmin="SQUAT/STEP_UP"),
+    "clamshell": dict(mob="clamshell", fr="Coquillage", en="Clamshell", alias=["clam ?shells?"], garmin="BANDED_EXERCISES/CLAM_SHELLS"),
+    "side-leg-raise": dict(mob="side-lying-leg-raise", fr="Abduction allongé", en="Side-lying leg raise", alias=["side[- ]lying leg raises?"], garmin="HIP_STABILITY/SIDE_LYING_LEG_RAISE"),
+    "sl-glute-bridge": dict(how=["Sur le dos, un pied au sol, l'autre jambe tendue.", 'Monte le bassin en poussant sur le talon.', 'Redescends lentement.'], fr="Pont fessier, une jambe", en="Single-leg glute bridge", alias=["single[- ]leg (glute )?bridges?"], garmin="HIP_RAISE/SINGLE_LEG_HIP_RAISE"),
+    "side-plank": dict(mob="side-plank", fr="Gainage latéral", en="Side plank", alias=["side planks?"], garmin="PLANK/SIDE_PLANK", unit="s"),
+    "mcgill-curl-up": dict(mob="mcgill-curl-up", fr="McGill curl-up", en="McGill curl-up", alias=["mcgill curl[- ]ups?"], garmin="CRUNCH/MCGILL_CURL_UP"),
+    "dead-bug": dict(mob="dead-bug", fr="Dead bug", en="Dead bug", alias=["dead bugs?"], garmin="HIP_STABILITY/DEAD_BUG"),
+    "band-er": dict(how=['Coude collé au corps, plié à 90°, élastique en main.', "Tourne l'avant-bras vers l'extérieur sans décoller le coude.", 'Reviens lentement.'], fr="Rotation externe à l'élastique", en="Band external rotation", alias=["band external rotations?"], garmin="SHOULDER_STABILITY/BAND_EXTERNAL_ROTATION"),
+    "side-lying-er": dict(how=['Allongé sur le côté, coude collé, haltère léger.', "Monte l'avant-bras vers le plafond.", 'Redescends lentement.'], fr="Rotation externe allongé haltère", en="Side-lying external rotation", alias=["side[- ]lying external rotations?"], garmin="SHOULDER_STABILITY/LYING_EXTERNAL_ROTATION", load="db", rx=None, my=3, sc=2),
+    "band-pull-apart": dict(mob="band-pull-apart", fr="Écartés à l'élastique", en="Band pull-apart", alias=["band pull[- ]aparts?"], garmin="BANDED_EXERCISES/PULL_APART"),
+    "floor-y": dict(mob="floor-y-raise", fr="Y au sol", en="Prone Y raise", alias=["(prone|floor) y raises?"], garmin="SHOULDER_STABILITY/FLOOR_Y_RAISE"),
+    "floor-t": dict(how=['Allongé sur le ventre, bras en croix, pouces vers le ciel.', 'Décolle les bras en serrant les omoplates.', 'Tiens 2 s, repose.'], fr="T au sol", en="Prone T raise", alias=["(prone|floor) t raises?"], garmin="SHOULDER_STABILITY/FLOOR_T_RAISE"),
+    "wrist-curl": dict(how=['Avant-bras posé sur la cuisse, paume vers le haut.', 'Monte le poignet, redescends lentement.'], fr="Flexion du poignet haltère", en="Dumbbell wrist curl", alias=["(dumbbell )?wrist curls?"], garmin="CURL/DUMBBELL_WRIST_CURL", load="db", rx=None, my=5, sc=3),
+    "reverse-wrist-curl": dict(how=['Avant-bras posé sur la cuisse, paume vers le bas, haltère léger.', "Monte le poignet avec l'aide de l'autre main.", 'Redescends seul, lentement, en 3 à 4 s.'], fr="Extension du poignet haltère (descente lente)", en="Reverse wrist curl", alias=["reverse wrist curls?"], garmin="CURL/DUMBBELL_REVERSE_WRIST_CURL", load="db", rx=None, my=4, sc=2),
+    "wrist-iso-ext": dict(mob="wrist-iso", fr="Isométrique extenseurs du poignet", en="Wrist extensor isometric", alias=["wrist (extensor )?isometrics?"], garmin="CURL/DUMBBELL_REVERSE_WRIST_CURL", unit="s"),
+    "chin-tuck": dict(mob="chin-tuck", fr="Rentrer le menton", en="Chin tuck", alias=["chin tucks?"], garmin="WARM_UP/STRETCH_NECK"),
+    "neck-iso": dict(mob="neck-iso-front", fr="Isométrique du cou", en="Neck isometrics", alias=["neck isometrics?"], garmin="WARM_UP/WARM_UP", unit="s"),
+    "short-foot": dict(mob="short-foot", fr="Pied court", en="Short foot", alias=["short foot"], garmin="WARM_UP/WARM_UP"),
 }
-
 # Lien explicite vers la bibliothèque quand la correspondance automatique se trompe ou manque
 # Même geste avec un autre matériel : jamais deux fois dans une même séance (sinon on fusionne)
 FAMILIES = {
@@ -108,6 +140,7 @@ FAMILIES = {
     "Pompe et développé couché": ["push-up", "db-bench", "bench-press"],
     "Squat": ["air-squat", "goblet-squat", "front-squat", "back-squat"],
     "Soulevé jambes tendues": ["db-rdl", "rdl"],
+    "Montées sur pointes": ["calf-raise", "sl-calf-raise", "ecc-calf", "plantar-raise", "calf-iso"],
 }
 FAMILY_OF = {k: f for f, ks in FAMILIES.items() for k in ks}
 
@@ -116,6 +149,12 @@ LIB = {
     "lat-pulldown": "Wide-Grip_Lat_Pulldown", "db-row": "One-Arm_Dumbbell_Row", "negative-pull-up": "Pullups", "dead-hang": "Pullups",
     "shoulder-to-overhead": "Push_Press", "pull-up": "Pullups",
     "db-rdl": "Stiff-Legged_Dumbbell_Deadlift", "rdl": "Romanian_Deadlift",
+    "calf-raise": "Standing_Calf_Raises", "sl-calf-raise": "Calf_Raise_On_A_Dumbbell", "ecc-calf": "Calf_Raise_On_A_Dumbbell", "plantar-raise": "Standing_Calf_Raises",
+    "calf-iso": "Standing_Calf_Raises", "bent-knee-calf-raise": "Dumbbell_Seated_One-Leg_Calf_Raise", "split-squat": "Split_Squat_with_Dumbbells",
+    "side-leg-raise": "Side_Leg_Raises", "sl-glute-bridge": "Single_Leg_Glute_Bridge", "side-plank": "Side_Bridge", "dead-bug": "Dead_Bug",
+    "band-er": "External_Rotation_with_Band", "side-lying-er": "External_Rotation", "band-pull-apart": "Band_Pull_Apart",
+    "wrist-curl": "Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench", "reverse-wrist-curl": "Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench",
+    "wrist-iso-ext": "Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench", "neck-iso": "Isometric_Neck_Exercise_-_Front_And_Back",
 }
 
 # Benchmarks : format + paramètres ; reps None = schéma de la séance (21-15-9…)
