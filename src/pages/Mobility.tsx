@@ -502,7 +502,7 @@ function Editor({ p, onSave, onDelete }: { p: Protocol; onSave: (p: Protocol) =>
         </button>
       ))}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button className="btn" disabled={!steps.length || !title.trim()} onClick={() => onSave({ ...p, type: 'perso', title: title.trim(), sub: `${steps.length} mouvements`, steps: steps.map((id) => ({ id })) })}>Enregistrer</button>
+        <button className="btn" disabled={!steps.length || !title.trim()} onClick={() => onSave({ ...p, type: 'perso', title: title.trim(), sub: `${steps.length} mouvements`, steps: steps.map((id) => { const prio = p.steps.find((x) => x.id === id)?.prio; return prio ? { id, prio } : { id } }) })}>Enregistrer</button>
         {onDelete && <button className="btn ghost" onClick={() => { if (window.confirm('Supprimer ce protocole ?')) onDelete() }}>Supprimer</button>}
       </div>
     </>

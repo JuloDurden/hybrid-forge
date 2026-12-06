@@ -240,6 +240,15 @@ FICHES: dict[str, dict] = {
         why="Détente globale du dos et respiration lente en fin de séance.",
         how=["À genoux, fesses vers les talons, bras devant.", "Front posé, épaules relâchées.", "Respire dans le bas du dos."],
         avoid=["La garder si elle réveille la douleur dans la jambe : remplace-la par la torsion allongée."]),
+    # ---- Gainage McGill (dos neutre, sans flexion répétée)
+    "mcgill-curl-up": dict(fr="McGill curl-up", kind="stat", sides=True, garmin="CRUNCH/MCGILL_CURL_UP", zones=["Bas du dos"],
+        why="Gaine la sangle abdominale en gardant la courbure naturelle du bas du dos : du renfort sans flexion lombaire.",
+        how=["Allongé, une jambe pliée pied au sol, l'autre tendue. Mains à plat sous le creux des reins.", "Décolle à peine la tête et les épaules, d'un bloc, regard au plafond.", "Tiens 8 à 10 s, repose, recommence. Change de jambe pliée à mi-temps."],
+        avoid=["Enrouler le dos ou rentrer le menton : ce n'est pas un crunch.", "Écraser les mains avec le bas du dos."]),
+    "side-plank": dict(fr="Planche latérale", kind="stat", sides=True, garmin="PLANK/SIDE_PLANK", zones=["Bas du dos", "Hanches"],
+        why="Renforce le carré des lombes et les obliques, qui stabilisent le bassin, sans charger les disques.",
+        how=["Sur le côté, coude sous l'épaule. Version facile : genoux pliés au sol.", "Monte le bassin pour aligner tête, bassin et genoux (ou pieds).", "Tiens 10 s, repose 2 à 3 s, recommence jusqu'à la fin du temps."],
+        avoid=["Bassin qui tombe ou part en arrière.", "Épaule qui s'affaisse sur le coude."]),
 }
 
 # Protocoles : liste ordonnée (id, priorité 1 = toujours présent, 3 = seulement pour les longues durées)
