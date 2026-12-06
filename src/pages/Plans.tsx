@@ -62,6 +62,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
   const g = useMemo(() => gates(stView, data, PLANS[0]), [stView, data])
 
   const [painDay, setPainDay] = useState(today)
+  const [viewWeek, setViewWeek] = useState<number | null>(null)
   const setPain = (n: number) => persist({ ...st, pain: { ...st.pain, [painDay]: n } }, `douleur ${painDay}: ${n}`)
   const painLabel = painDay === today ? "aujourd'hui" : painDay === isoDay(addDays(new Date(), -1)) ? 'hier' : fmtDate(painDay, { weekday: 'long', day: 'numeric' })
   const painNav = (
@@ -165,8 +166,11 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
       )}
 
       {tab === 'plan' && plan && cal && (() => {
-        const w = cal.weeks[cal.cur]
-        const crit = criteria(w, stView)
+        const cw = cal.weeks[cal.cur]
+        const vi = Math.max(0, Math.min(cal.weeks.length - 1, viewWeek ?? cal.cur))
+        const w = cal.weeks[vi]
+        const ahead = vi > cal.cur
+        const crit = criteria(cw, stView)
         const done = cal.weeks.flatMap((x) => x.inst).filter((x) => x.status === 'ok' || x.status === 'warn').length
         const planned = cal.weeks.slice(0, cal.cur + 1).reduce((n, x) => n + x.inst.length, 0)
         return (
@@ -176,7 +180,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <span className="overline" style={{ color: COLOR[plan.color] }}>Plan actif · {st.active!.start > today ? `démarre le ${fmtDate(st.active!.start, { day: 'numeric', month: 'long' })}` : `démarré le ${fmtDate(st.active!.start, { day: 'numeric', month: 'long' })}`}{st.active!.paused ? ' · en pause' : ''}</span>
                   <h2 style={{ margin: 0, fontSize: 28 }}>{plan.name}</h2>
-                  <span className="muted small">Semaine {cal.cur + 1} sur {cal.weeks.length}{w.n !== cal.cur + 1 ? ` (contenu de la semaine ${w.n})` : ''} · {plan.phases?.find((p) => p.weeks.includes(w.n))?.name} · {done} séances faites sur {planned} prévues</span>
+                  <span className="muted small">Semaine {cal.cur + 1} sur {cal.weeks.length}{cw.n !== cal.cur + 1 ? ` (contenu de la semaine ${cw.n})` : ''} · {plan.phases?.find((p) => p.weeks.includes(cw.n))?.name} · {done} séances faites sur {planned} prévues</span>
                 </div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <button className="btn ghost" onClick={() => persist({ ...st, active: { ...st.active!, paused: !st.active!.paused } }, 'plan: pause')}>{st.active!.paused ? 'Reprendre' : 'Mettre en pause'}</button>
@@ -190,7 +194,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                   const color = x.i === cal.cur ? 'var(--run)' : past ? (criteria(x, stView).pass ? 'var(--mobility)' : 'var(--warn)') : 'var(--surface-3)'
                   const ph = plan.phases?.find((p) => p.weeks.includes(x.n))
                   return (
-                    <div key={x.i} className={x.i === cal.cur ? 'cur' : ''}>
+                    <div key={x.i} className={`${x.i === cal.cur ? 'cur' : ''} ${x.i === vi ? 'view' : ''} clickable`} onClick={() => setViewWeek(x.i)} title="Voir les séances de cette semaine">
                       <span className="small" style={{ color: ph ? COLOR[ph.color] : undefined }}>{ph?.name}</span>
                       <div className="plan-wbar"><i style={{ height: `${(d / x.inst.length) * 100}%`, background: color }} /></div>
                       <span className="small"><b>S{x.i + 1}</b>{x.n !== x.i + 1 ? ` (=S${x.n})` : ''} · {d}/{x.inst.length}</span>
@@ -203,13 +207,19 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
             <div className="mob-hero-row" style={{ alignItems: 'flex-start' }}>
               <section className="card" style={{ flex: '3 1 520px', gap: 10 }}>
                 <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}>
-                  <span className="overline">Semaine {cal.cur + 1} · {fmtDate(w.monday, { day: 'numeric', month: 'short' })} → {fmtDate(w.end, { day: 'numeric', month: 'short' })}</span>
+                  <div className="week-nav">
+                    <button aria-label="Semaine précédente" disabled={vi === 0} onClick={() => setViewWeek(vi - 1)}>‹</button>
+                    <span className="overline">{vi === cal.cur ? 'Cette semaine' : ahead ? (vi === cal.cur + 1 ? 'Semaine prochaine' : `Semaine ${vi + 1}`) : `Semaine ${vi + 1}`} · {fmtDate(w.monday, { day: 'numeric', month: 'short' })} → {fmtDate(w.end, { day: 'numeric', month: 'short' })}</span>
+                    <button aria-label="Semaine suivante" disabled={vi === cal.weeks.length - 1} onClick={() => setViewWeek(vi + 1)}>›</button>
+                    {vi !== cal.cur && <button className="link small" onClick={() => setViewWeek(cal.cur)}>Revenir à cette semaine</button>}
+                  </div>
                   <div className="send-mode">
                     <span className="muted small">⌚ Envoi sur la 965</span>
                     <div className="seg">{SEND_MODES.map((m) => <button key={m.id} title={m.hint} className={(st.sendMode ?? 'day') === m.id ? 'on' : ''} onClick={() => persist({ ...st, sendMode: m.id }, `plan: envoi ${m.id}`, `Envoi : ${m.label.toLowerCase()} (${m.hint}).`)}>{m.label}</button>)}</div>
                     <button className="btn ghost sm" disabled={busy} onClick={sendNow}>{busy ? '…' : 'Envoyer maintenant'}</button>
                   </div>
                 </div>
+                {ahead && <div className="notice small">🔮 Prévisionnel : ces séances arrivent si la semaine en cours est validée. Sinon, l'app proposera de la refaire et celles-ci seront décalées. {plan.phases?.find((p) => p.weeks.includes(w.n))?.name ? `Phase : ${plan.phases!.find((p) => p.weeks.includes(w.n))!.name}.` : ''}</div>}
                 {w.inst.map((x) => {
                   const [c, l] = ST_LABEL[x.status]
                   const title = x.ov?.mobility ? 'Mobilité sciatique 15\'' : x.t.title
@@ -227,12 +237,15 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                     </div>
                   )
                 })}
+                {vi === cal.cur && <>
                 <div className="pain-row">{painNav}<PainPicker value={stView.pain[painDay]} onPick={setPain} /></div>
                 <div className="plan-crit">
                   <span className="overline">Pour passer à la semaine {cal.cur + 2}</span>
                   {crit.items.map((x) => <div key={x.label} className="between small"><span style={{ color: 'var(--soft)' }}>{x.label} <em className="muted">({x.need})</em></span><b style={{ color: x.ok == null ? 'var(--muted)' : x.ok ? 'var(--good)' : 'var(--warn)' }}>{x.value}</b></div>)}
                   <span className="muted small">Si les critères ne sont pas tenus dimanche, l'app proposera de refaire la semaine plutôt que d'avancer.</span>
                 </div>
+                </>}
+                {vi === cal.cur && vi < cal.weeks.length - 1 && <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => setViewWeek(vi + 1)}>Voir la semaine prochaine ›</button>}
               </section>
               <aside style={{ flex: '2 1 360px', display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="between"><h2 style={{ margin: 0, fontSize: 20 }}>Ajustements proposés</h2>{props.length > 0 && <span className="pill" style={{ background: 'var(--warn)', color: '#000' }}>{props.length}</span>}</div>
