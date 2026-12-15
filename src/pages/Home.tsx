@@ -258,7 +258,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
   const mainImg = inst?.t.kind === 'pull' ? PULL_IMG : imgOf(main?.items.map((i) => i.libId).find((l) => imgOf(l))) ?? PULL_IMG
   const heroInner = (
     <>
-      <img src={mainImg} alt="" />
+      <img src={mainImg} alt="" style={{ objectPosition: wide ? '21% 0%' : '50% 30%' }} />
       <span aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(200deg, rgba(255,138,42,0.25), rgba(237,79,1,0.9) 65%)', mixBlendMode: 'multiply' }} />
       <span aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(15,15,17,0.88), transparent 42%)' }} />
     </>
