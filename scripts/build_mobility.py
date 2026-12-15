@@ -3,6 +3,8 @@ import json, re, sys, unicodedata
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from mobility_content import FICHES, PROTOCOLS
+from mobility_gowod import GOWOD_FICHES
+FICHES = {**FICHES, **{k: v for k, v in GOWOD_FICHES.items() if k not in FICHES}}
 
 R = Path(__file__).resolve().parent.parent
 site = json.loads((R / 'scripts/vendor/gowod-movements.json').read_text())
@@ -40,7 +42,7 @@ for i, f in FICHES.items():
     if f.get('lib') and not img: missing.append(('lib', i, f['lib']))
     if not vid and not img: missing.append(('visuel', i))
     s = site_by.get(f.get('video_of', i))
-    moves[i] = dict(id=i, name=f['fr'], en=(s['name'] if s else None), kind=f['kind'], sides=f['sides'], zones=f['zones'],
+    moves[i] = dict(id=i, name=f['fr'], en=(s['name'] if s else f.get('en')), kind=f['kind'], sides=f['sides'], zones=f['zones'],
                     garmin=g, garminName=garmin.get(g), yt=vid, url=(s['url'] if s else None),
                     eq=(s['equipment'] if s else None), img=img[:2], why=f['why'], how=f['how'], avoid=f['avoid'])
 

@@ -30,6 +30,13 @@ export function ItemMedia({ config, it, h, big, icon = 'dumb', color = 'var(--mu
       {v.img.slice(0, 2).map((s, k) => <img key={s} src={s} alt={k ? '' : `${it.name}, position de départ`} loading="lazy" />)}
     </div>
   )
+  const yt = v.video?.match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/)?.[1]
+  if (yt) return (
+    <div style={{ position: 'relative', height: h, borderRadius: big ? 16 : 12, overflow: 'hidden', background: '#000' }}>
+      <img src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`} alt={`${it.name}, vidéo`} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }} />
+      <span style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 48, height: 48, borderRadius: 24, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic n="play" s={20} c="#fff" /></span>
+    </div>
+  )
   return (
     <div style={{ height: big ? h : Math.min(h, 110), borderRadius: big ? 16 : 12, background: 'linear-gradient(160deg, var(--surface-2), var(--surface))', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--muted)' }}>
       <Ic n={icon} s={big ? 40 : 30} c={color} w={1.6} />
