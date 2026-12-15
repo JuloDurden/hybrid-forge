@@ -1,0 +1,162 @@
+{
+"air-squat": [
+"Pieds largeur d’épaules, bras devant.",
+"Descends hanches sous les genoux, dos droit.",
+"Remonte en poussant dans les talons."
+],
+"back-squat": [
+"Barre sur les trapèzes, gainé.",
+"Descends contrôlé, genoux dans l’axe des pieds.",
+"Remonte en gardant la poitrine haute."
+],
+"banded-pull-up": [
+"Élastique sous un genou ou un pied.",
+"Tire la poitrine vers la barre, coudes vers les côtes.",
+"Redescends en 2 secondes."
+],
+"barbell-row": [
+"Buste penché à 45°, dos plat.",
+"Tire la barre vers le nombril.",
+"Redescends sans arrondir le dos."
+],
+"bird-dog": [
+"À quatre pattes, dos neutre.",
+"Tends un bras et la jambe opposée, sans cambrer.",
+"Tiens 2 secondes, alterne."
+],
+"burpee": [
+"Mains au sol, saute en planche.",
+"Poitrine au sol puis remonte.",
+"Saute bras au-dessus de la tête."
+],
+"db-bench": [
+"Allongé sur le banc, haltères au-dessus de la poitrine.",
+"Descends coudes à 45° jusqu’au niveau de la poitrine.",
+"Pousse en rapprochant les haltères."
+],
+"db-press": [
+"Debout, gainé, haltères à hauteur d’épaules.",
+"Pousse au-dessus de la tête sans cambrer.",
+"Redescends en contrôle."
+],
+"db-pullover": [
+"Allongé, un haltère tenu à deux mains au-dessus de la poitrine.",
+"Descends derrière la tête bras presque tendus.",
+"Ramène au-dessus de la poitrine."
+],
+"db-rdl": [
+"Haltères devant les cuisses, genoux légèrement fléchis.",
+"Recule les hanches, dos plat, haltères le long des jambes.",
+"Remonte en serrant les fessiers."
+],
+"db-row": [
+"Une main et un genou sur le banc, dos plat.",
+"Tire l’haltère vers la hanche.",
+"Change de côté à chaque série."
+],
+"db-snatch": [
+"Haltère entre les pieds, dos plat.",
+"Extension explosive des hanches, l’haltère file au-dessus de la tête.",
+"Verrouille bras tendu, redescends."
+],
+"db-thruster": [
+"Haltères aux épaules, squat complet.",
+"Remonte et pousse au-dessus de la tête d’un seul élan.",
+"Ramène aux épaules en redescendant."
+],
+"dead-hang": [
+"Prise pronation, épaules actives.",
+"Respire calmement.",
+"Lâche avant de perdre la prise."
+],
+"farmer-carry": [
+"Une charge lourde dans chaque main.",
+"Marche droit, épaules basses, gainé.",
+"Pas courts et réguliers."
+],
+"front-squat": [
+"Barre sur l’avant des épaules, coudes hauts.",
+"Descends en gardant le buste vertical.",
+"Remonte coudes hauts."
+],
+"glute-bridge": [
+"Allongé, pieds au sol largeur de hanches.",
+"Serre les fessiers et monte le bassin.",
+"Redescends vertèbre par vertèbre."
+],
+"goblet-squat": [
+"Haltère ou kettlebell contre la poitrine.",
+"Descends entre les genoux, buste droit.",
+"Remonte en poussant dans les talons."
+],
+"kb-swing": [
+"Kettlebell entre les jambes, dos plat.",
+"Claque les hanches, la cloche monte à hauteur d’épaules.",
+"Laisse redescendre entre les cuisses."
+],
+"kb-windmill": [
+"Kettlebell bras tendu au-dessus de la tête.",
+"Pousse la hanche, descends la main libre le long de la jambe.",
+"Regard sur la cloche, remonte lentement."
+],
+"knee-raise": [
+"Suspendu à la barre, épaules actives.",
+"Monte les genoux vers la poitrine sans balancer.",
+"Redescends lentement."
+],
+"negative-pull-up": [
+"Monte menton au-dessus de la barre (saut ou box).",
+"Descends en 5 secondes.",
+"Contrôle jusqu’aux bras tendus."
+],
+"power-clean": [
+"Barre au sol, dos plat.",
+"Extension explosive, réception en quart de squat.",
+"Coudes vite devant, barre sur les épaules."
+],
+"push-press": [
+"Barre sur les épaules.",
+"Petite flexion des genoux, pousse avec les jambes.",
+"Finis bras tendus au-dessus de la tête."
+],
+"push-up": [
+"Mains sous les épaules, corps gainé.",
+"Poitrine près du sol, coudes à 45°.",
+"Pousse fort sans casser les hanches."
+],
+"rdl": [
+"Barre devant les cuisses, genoux souples.",
+"Recule les hanches, barre le long des jambes.",
+"Remonte en serrant les fessiers."
+],
+"reverse-lunge": [
+"Haltères le long du corps.",
+"Recule une jambe, genou arrière près du sol.",
+"Remonte en poussant sur le pied avant."
+],
+"ring-row": [
+"Sangles TRX tendues, corps gainé incliné.",
+"Tire la poitrine vers les poignées.",
+"Redescends lentement."
+],
+"rollout": [
+"À genoux, mains sur la barre (ou la roue).",
+"Roule vers l’avant sans cambrer.",
+"Reviens en contractant les abdos."
+],
+"scap-pull": [
+"Suspendu bras tendus.",
+"Abaisse et serre les omoplates sans plier les coudes.",
+"Relâche lentement."
+],
+"step-up": [
+"Un pied sur la box.",
+"Monte en poussant sur la jambe du haut.",
+"Redescends contrôlé, alterne."
+],
+"strict-press": [
+"Barre aux épaules, gainé.",
+"Pousse au-dessus de la tête, tête qui passe sous la barre.",
+"Redescends aux épaules."
+]
+}

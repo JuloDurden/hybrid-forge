@@ -1,37 +1,49 @@
 import type { ReactNode } from 'react'
 import { relativeTime } from '../lib/data'
+import { Ic, useTheme, type IconName } from './ui'
 
-const LINKS = [
-  { to: 'resume', label: 'Résumé' },
-  { to: 'plan', label: 'Plans' },
-  { to: 'seances', label: 'Séances' },
+// écrans principaux (onglets) et outils (rail de gauche) : deux menus distincts
+const TABS = [
+  { to: 'resume', label: "Aujourd'hui" },
+  { to: 'plan', label: 'Plan' },
+  { to: 'seances', label: 'Journal' },
   { to: 'bibliotheque', label: 'Bibliothèque' },
-  { to: 'wod', label: 'WOD' },
-  { to: 'mobilite', label: 'Mobilité' },
-  { to: 'stats', label: 'Statistiques' },
-  { to: 'reglages', label: 'Réglages' },
+]
+const TOOLS: { to: string; label: string; icon: IconName }[] = [
+  { to: 'wod', label: 'Créer un WOD', icon: 'dumb' },
+  { to: 'mobilite', label: 'Mobilité et bobos', icon: 'yoga' },
+  { to: 'stats', label: 'Statistiques', icon: 'chart' },
+  { to: 'jour', label: 'Séance du jour (iPad)', icon: 'watch' },
 ]
 
-export function Layout({ route, syncedAt, children }: { route: string; syncedAt?: string; children: ReactNode }) {
+export function Layout({ route, syncedAt, onSync, children }: { route: string; syncedAt?: string; onSync?: () => void; children: ReactNode }) {
+  const [mode, toggle] = useTheme()
   return (
-    <div className="shell">
-      <nav className="nav" aria-label="Navigation principale">
-        <div className="brand">
-          <span className="brand-mark">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 14h4l3-8 3 12 3-6h3" /></svg>
-          </span>
-          Hybrid Forge
-        </div>
-        {LINKS.map((l) => (
-          <a key={l.to} href={`#${l.to}`} className={route === l.to ? 'active' : ''}>{l.label}</a>
-        ))}
-        <div className="sync-box">
-          <span className="small muted" style={{ fontWeight: 600 }}>SYNCHRO</span>
-          <span>Garmin · {relativeTime(syncedAt)}</span>
-          <span>Apple Watch · via HealthFit</span>
-        </div>
-      </nav>
-      <main className="main">{children}</main>
+    <div className="hf-shell">
+      <aside className="hf-rail" aria-label="Outils">
+        <a className="hf-logo" href="#resume" aria-label="Hybrid Forge, accueil"><Ic n="logo" s={24} c="#fff" w={2.6} /></a>
+        <nav className="hf-tools" aria-label="Outils">
+          {TOOLS.map((t) => (
+            <a key={t.to} href={`#${t.to}`} className={route === t.to ? 'on' : ''} aria-label={t.label}><span className="hf-tip">{t.label}</span><Ic n={t.icon} s={21} /></a>
+          ))}
+        </nav>
+        <div style={{ flex: 1 }} />
+        <a href="#reglages" className={route === 'reglages' ? 'on' : ''} aria-label="Réglages"><span className="hf-tip">Réglages</span><Ic n="gear" s={21} /></a>
+      </aside>
+      <div className="hf-body">
+        <header className="hf-top">
+          <nav className="hf-tabs" aria-label="Navigation principale">
+            {TABS.map((t) => <a key={t.to} href={`#${t.to}`} className={route === t.to ? 'on' : ''} aria-current={route === t.to ? 'page' : undefined}>{t.label}</a>)}
+          </nav>
+          <div style={{ flex: 1 }} />
+          <button className="hf-sync" onClick={onSync} title="Lancer une synchro Garmin"><Ic n="sync" s={15} c="var(--lime)" />Synchro {relativeTime(syncedAt)}</button>
+          <button className="hf-toggle" onClick={toggle} aria-label={mode === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}>
+            <span className="k"><Ic n={mode === 'dark' ? 'moon' : 'sun'} s={14} c="#fff" /></span>
+          </button>
+          <span className="hf-avatar" aria-hidden="true">J</span>
+        </header>
+        {children}
+      </div>
     </div>
   )
 }

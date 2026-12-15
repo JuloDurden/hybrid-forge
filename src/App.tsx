@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Layout } from './components/Layout'
 import { loadAll, type AppData } from './lib/data'
-import { consumeConnectLink, GitHubError, loadConfig, readJson, type RepoConfig } from './lib/github'
+import { consumeConnectLink, GitHubError, loadConfig, readJson, triggerSync, type RepoConfig } from './lib/github'
 import { registerCustomMoves } from './lib/wod'
 
 consumeConnectLink()
 import { Library } from './pages/Library'
 import { Mobility } from './pages/Mobility'
 import { WodPage } from './pages/Wod'
-import { Plans } from './pages/Plans'
+import { PlanPage } from './pages/PlanPage'
 import { Sessions } from './pages/Sessions'
 import { Stats } from './pages/Stats'
 import { Settings } from './pages/Settings'
-import { Summary } from './pages/Summary'
+import { Home } from './pages/Home'
 import { Today } from './pages/Today'
 
 function useRoute() {
@@ -62,13 +62,13 @@ export default function App() {
   } else if (effectiveRoute === 'seances') {
     content = <Sessions config={config!} data={data} />
   } else if (effectiveRoute === 'plan') {
-    content = <Plans config={config!} data={data} />
+    content = <PlanPage config={config!} data={data} />
   } else if (effectiveRoute === 'wod') {
     content = <WodPage config={config!} data={data} />
   } else if (effectiveRoute === 'mobilite') {
     content = <Mobility config={config!} data={data} />
   } else if (effectiveRoute === 'resume') {
-    content = <Summary data={data} config={config!} />
+    content = <Home key="home" data={data} config={config!} />
   } else {
     content = (
       <>
@@ -81,5 +81,7 @@ export default function App() {
   // vue plein écran pour l'iPad, sans menu
   if (effectiveRoute === 'jour' && data && !error) return <Today config={config!} data={data} />
 
-  return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt}>{content}</Layout>
+  const onSync = () => { if (!config) return; triggerSync(config).then(() => window.setTimeout(() => refresh(config), 120000)).catch(() => {}) }
+  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan'
+  return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
 }

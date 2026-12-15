@@ -36,6 +36,37 @@ export interface HealthDay {
   readinessFeedback?: string | null
   acuteLoad?: number | null
   recoveryH?: number | null
+  deepS?: number | null
+  remS?: number | null
+  bbChange?: number | null
+  // journée (synchro de la journée)
+  steps?: number | null
+  stepsGoal?: number | null
+  distanceM?: number | null
+  floors?: number | null
+  activeKcal?: number | null
+  totalKcal?: number | null
+  stressAvg?: number | null
+  stressMax?: number | null
+  stressRestS?: number | null
+  stressLowS?: number | null
+  stressMedS?: number | null
+  stressHighS?: number | null
+  intensityMin?: number | null
+  intensityGoal?: number | null
+  bbNow?: number | null
+  bbHigh?: number | null
+  bbLow?: number | null
+  sedentaryS?: number | null
+}
+
+/** Courbes de la journée (data/health/intraday.json) */
+export interface Intraday {
+  date?: string
+  stress?: { t: string; v: number }[]
+  bb?: { t: string; v: number }[]
+  steps?: { h: number; n: number }[]
+  sleep?: { start: string | null; end: string | null; awakeS?: number | null; lightS?: number | null; levels: { s: string; e: string; l: 'deep' | 'light' | 'rem' | 'awake'; m: number }[] }
 }
 
 export interface Status {
@@ -90,18 +121,20 @@ export interface AppData {
   status: Status
   calendar: CalendarItem[]
   profile: Profile | null
+  intraday: Intraday
 }
 
 export async function loadAll(c: RepoConfig): Promise<AppData> {
-  const [activities, health, status, calendar, profile] = await Promise.all([
+  const [activities, health, status, calendar, profile, intraday] = await Promise.all([
     readJson<Activity[]>(c, 'data/activities/index.json', []),
     readJson<Record<string, HealthDay>>(c, 'data/health/daily.json', {}),
     readJson<Status>(c, 'data/status.json', {}),
     readJson<CalendarItem[]>(c, 'data/calendar.json', []),
     readJson<Profile | null>(c, 'data/profile.json', null),
+    readJson<Intraday>(c, 'data/health/intraday.json', {}),
   ])
   // les entraînements « Reps · … » (défi quotidien) sont suivis dans leur carte, pas comme séances planifiées
-  return { activities, health, status, calendar: calendar.filter((x) => !/^\s*reps ·|reps du jour/i.test(x.name ?? '')), profile }
+  return { activities, health, status, calendar: calendar.filter((x) => !/^\s*reps ·|reps du jour/i.test(x.name ?? '')), profile, intraday }
 }
 
 // ---------- Catégories ----------
