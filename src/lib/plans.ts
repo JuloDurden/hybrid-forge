@@ -292,7 +292,15 @@ export type RunStep = { t: 'warm' | 'run' | 'walk' | 'cool'; sec: number; hr?: [
 
 export function instanceJob(x: Instance) {
   const name = x.t.title
-  const description = `Hybrid Forge · ${x.t.detail ?? ''}${x.note ? ' · ' + x.note : ''}`.slice(0, 200)
+  // séries modifiées par un ajustement : le résumé est recalculé pour ne pas afficher l'ancienne prescription
+  const detail = x.ov?.moves && x.t.wod?.moves
+    ? x.t.wod.moves.map((m) => {
+      const old = (x.t.detail ?? '').split(', ').find((d) => d.startsWith(WMOVES[m.key]?.fr ?? m.key))
+      const kg = old?.match(/ @ .*$/)?.[0] ?? ''
+      return `${WMOVES[m.key]?.fr ?? m.key} ${m.sets ?? 3}×${m.reps ?? ''}${kg}`
+    }).join(', ')
+    : x.t.detail ?? ''
+  const description = `Hybrid Forge · ${detail}${x.note ? ' · ' + x.note : ''}`.slice(0, 200)
   if (x.ov?.mobility || x.t.kind === 'mobility') {
     const p = x.ov?.mobility ? 'cl-sciatique' : x.t.mob!.protocol
     const minutes = x.ov?.mobility ? 15 : x.t.mob!.minutes
@@ -345,10 +353,18 @@ export function calendars(st: PlanState, data: AppData) {
 }
 
 /** Publie le calendrier si différent de celui du repo (lu juste avant pour avoir le sha à jour). */
-export async function publishSchedule(c: RepoConfig, sched: ReturnType<typeof scheduleOf>) {
-  const cur = await readJsonWithSha<ReturnType<typeof scheduleOf> | null>(c, SCHEDULE_PATH, null)
-  const sig = (x: ReturnType<typeof scheduleOf> | null) => (x ? x.mode + x.jobs.map((j) => j.key + j.hash).join() : '')
-  if (sig(cur.data) === sig(sched)) return false
-  await writeJson(c, SCHEDULE_PATH, sched, cur.sha, `plan: calendrier (${sched.jobs.length} séances, envoi ${sched.mode})`)
-  return true
+export async function publishSchedule(c: RepoConfig, sched: ReturnType<typeof scheduleOf>, tries = 4): Promise<boolean> {
+  // réessaie : l'écriture de state.json juste avant peut faire échouer celle-ci (conflit de commit sur la branche)
+  for (let k = 0; ; k++) {
+    try {
+      const cur = await readJsonWithSha<ReturnType<typeof scheduleOf> | null>(c, SCHEDULE_PATH, null)
+      const sig = (x: ReturnType<typeof scheduleOf> | null) => (x ? x.mode + x.jobs.map((j) => j.key + j.hash).join() : '')
+      if (sig(cur.data) === sig(sched)) return false
+      await writeJson(c, SCHEDULE_PATH, sched, cur.sha, `plan: calendrier (${sched.jobs.length} séances, envoi ${sched.mode})`)
+      return true
+    } catch (e) {
+      if (k >= tries - 1) throw e
+      await new Promise((r) => setTimeout(r, 1500 * (k + 1)))
+    }
+  }
 }
