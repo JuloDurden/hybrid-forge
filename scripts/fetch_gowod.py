@@ -99,16 +99,22 @@ def movement(slug: str) -> dict:
 
 
 def youtube_channel() -> list[dict]:
-    try:
-        out = subprocess.run(
-            ["yt-dlp", "--flat-playlist", "-J", "https://www.youtube.com/@gowod_mobilityfirst/videos"],
-            capture_output=True, text=True, timeout=600, check=True,
-        ).stdout
-        data = json.loads(out)
-        return [{"id": e["id"], "title": e.get("title"), "duration": e.get("duration")} for e in data.get("entries", []) if e.get("id")]
-    except Exception as e:  # noqa: BLE001
-        print(f"chaîne YouTube inaccessible : {e}")
-        return []
+    """Vidéos et Shorts de la chaîne (titre, durée, identifiant)."""
+    seen: dict[str, dict] = {}
+    for tab in ("videos", "shorts"):
+        try:
+            out = subprocess.run(
+                ["yt-dlp", "--flat-playlist", "-J", f"https://www.youtube.com/@gowod_mobilityfirst/{tab}"],
+                capture_output=True, text=True, timeout=900, check=True,
+            ).stdout
+            data = json.loads(out)
+            for e in data.get("entries", []):
+                if e.get("id") and e["id"] not in seen:
+                    seen[e["id"]] = {"id": e["id"], "title": e.get("title"), "duration": e.get("duration") or (59 if tab == "shorts" else None), "short": tab == "shorts"}
+            print(f"onglet {tab} : {len(data.get('entries', []))}")
+        except Exception as e:  # noqa: BLE001
+            print(f"onglet {tab} inaccessible : {e}")
+    return list(seen.values())
 
 
 def main() -> None:
