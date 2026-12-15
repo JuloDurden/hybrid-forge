@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, categorize, isoDay, parseDay, type AppData } from '../lib/data'
 import { triggerSync, type RepoConfig } from '../lib/github'
-import { loadFeel, type Feel } from '../lib/sessions'
+import { loadFeel, loadSets, type Feel } from '../lib/sessions'
 import { PlanSessionDetail } from '../components/PlanSession'
 import {
   calendars, COLOR, criteria, EMPTY, gates, KIND_COLOR, loadState, MAIN_PLANS, nextMonday, PLANS, proposals, rehabView, REHAB_PLANS, saveState,
@@ -59,7 +59,14 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
     return { ...st, pain }
   }, [st, feel, data])
   const { plan, rplan, cal, rcal } = useMemo(() => calendars(stView, data), [stView, data])
-  const props = useMemo(() => (plan && cal && !st.active?.paused ? proposals(plan, stView, cal, data) : []), [plan, cal, st, data])
+  // séries réelles des séances faites (pour voir si les séries prescrites sont bouclées)
+  const [setsOf, setSetsOf] = useState<Record<string, Awaited<ReturnType<typeof loadSets>>>>({})
+  useEffect(() => {
+    const ids = (cal?.weeks ?? []).flatMap((w) => w.inst).filter((x) => x.activity && x.t.wod?.format === 'sets').map((x) => String(x.activity!.id)).filter((id) => !(id in setsOf))
+    if (!ids.length) return
+    Promise.all(ids.map((id) => loadSets(config, id).then((r) => [id, r] as const).catch(() => [id, []] as const))).then((r) => setSetsOf((o) => ({ ...o, ...Object.fromEntries(r) })))
+  }, [cal, config]) // eslint-disable-line react-hooks/exhaustive-deps
+  const props = useMemo(() => (plan && cal && !st.active?.paused ? proposals(plan, stView, cal, data, setsOf) : []), [plan, cal, st, data, setsOf])
   const g = useMemo(() => gates(stView, data, PLANS[0]), [stView, data])
 
   const [painDay, setPainDay] = useState(today)
@@ -277,6 +284,14 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                     <span className="overline">{vi === cal.cur ? 'Cette semaine' : ahead ? (vi === cal.cur + 1 ? 'Semaine prochaine' : `Semaine ${vi + 1}`) : `Semaine ${vi + 1}`} · {fmtDate(w.monday, { day: 'numeric', month: 'short' })} → {fmtDate(w.end, { day: 'numeric', month: 'short' })}</span>
                     <button aria-label="Semaine suivante" disabled={vi === cal.weeks.length - 1} onClick={() => setViewWeek(vi + 1)}>›</button>
                     {vi !== cal.cur && <button className="link small" onClick={() => setViewWeek(cal.cur)}>Revenir à cette semaine</button>}
+                    {ahead && vi < cal.weeks.length - 1 && (
+                      <button className="link small" title="Ex. avancer la semaine allégée pour les vacances" onClick={() => {
+                        const sw = st.active!.swaps ?? []
+                        const on = sw.includes(vi)
+                        persist({ ...st, active: { ...st.active!, swaps: on ? sw.filter((x) => x !== vi) : [...sw, vi] } }, `plan: semaines ${vi + 1} et ${vi + 2} échangées`,
+                          on ? 'Ordre des semaines rétabli.' : `Semaines ${vi + 1} et ${vi + 2} échangées. La montre suivra.`)
+                      }}>⇄ {(st.active!.swaps ?? []).includes(vi) ? 'Annuler l\'échange' : 'Échanger avec la suivante'}</button>
+                    )}
                   </div>
                   <div className="send-mode">
                     <span className="muted small">⌚ Envoi sur la 965</span>

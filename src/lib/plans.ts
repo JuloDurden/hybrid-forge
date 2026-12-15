@@ -1,7 +1,7 @@
 import raw from '../data/plans.json'
 import { addDays, categorize, isoDay, parseDay, type Activity, type AppData } from './data'
 import { readJsonWithSha, writeJson, type RepoConfig } from './github'
-import { garminWorkouts, mobilitySteps, type GStep, type Wod } from './wod'
+import { garminWorkouts, mobilitySteps, WMOVES, type GStep, type Wod } from './wod'
 
 // ---------- Modèles ----------
 
@@ -33,8 +33,11 @@ export const SEND_MODES: { id: SendMode; label: string; hint: string }[] = [
   { id: 'week', label: 'Chaque semaine', hint: 'le dimanche, toute la semaine suivante' },
 ]
 
-export interface Override { date?: string; min?: number; note?: string; mobility?: boolean }
-export interface ActivePlan { planId: string; start: string; paused?: boolean; repeats: number[] }
+export interface Override {
+  date?: string; min?: number; note?: string; mobility?: boolean
+  moves?: Record<string, { sets?: number; reps?: number }> // séries ou reps ajustées (progression tenue)
+}
+export interface ActivePlan { planId: string; start: string; paused?: boolean; repeats: number[]; swaps?: number[] } // swaps : i échange la semaine i et i+1
 export interface PlanState {
   active: ActivePlan | null
   // rééducation en parallèle : son propre calendrier, sa douleur, ses déplacements
@@ -61,9 +64,11 @@ export const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7))
 export function nextMonday(d = new Date()) { const m = mondayOf(d); return isoDay(d.getDay() === 1 ? m : addDays(m, 7)) }
 
 /** Suite des semaines du modèle, avec les semaines refaites insérées. */
-export function weekSequence(p: PlanT, repeats: number[]) {
+export function weekSequence(p: PlanT, repeats: number[], swaps: number[] = []) {
   const seq = (p.weeks ?? []).map((w) => w.n)
   for (const idx of [...repeats].sort((a, b) => a - b)) if (idx < seq.length) seq.splice(idx + 1, 0, seq[idx])
+  // semaines échangées (ex. semaine allégée avancée pour les fêtes)
+  for (const i of swaps) if (i + 1 < seq.length) [seq[i], seq[i + 1]] = [seq[i + 1], seq[i]]
   return seq
 }
 
@@ -100,7 +105,7 @@ const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
  */
 export function buildCalendar(p: PlanT, st: PlanState, data: AppData, opt?: { subs?: Record<string, string[]>; others?: Set<string>; rehab?: boolean }) {
   const a = st.active!
-  const seq = weekSequence(p, a.repeats)
+  const seq = weekSequence(p, a.repeats, a.swaps)
   const start = parseDay(a.start)
   const today = isoDay(new Date())
   const used = new Set<string>()
@@ -115,7 +120,8 @@ export function buildCalendar(p: PlanT, st: PlanState, data: AppData, opt?: { su
     const inst: Instance[] = week.sessions.map((t0, k) => {
       const id = `${i}-${n}-${k}`
       const ov = st.overrides[id]
-      const { t, adapted } = adaptSession(t0, opt?.subs)
+      const { t: t1, adapted } = adaptSession(t0, opt?.subs)
+      const t = ov?.moves && t1.wod ? { ...t1, wod: { ...t1.wod, moves: (t1.wod.moves ?? []).map((m) => (ov.moves![m.key] ? { ...m, ...ov.moves![m.key] } : m)) } } : t1
       const baseDate = isoDay(addDays(monday, t.d))
       const date = ov?.date ?? baseDate
       const cats = ov?.mobility ? CAT.mobility : CAT[t.kind]
@@ -177,7 +183,9 @@ export interface Adjust {
 
 const fmtDay = (d: string) => parseDay(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' })
 
-export function proposals(_p: PlanT, st: PlanState, cal: Calendar, data: AppData): Adjust[] {
+type SetLite = { type?: string; category?: string | null; exercise?: string | null; reps?: number | null }
+
+export function proposals(_p: PlanT, st: PlanState, cal: Calendar, data: AppData, setsOf: Record<string, SetLite[]> = {}): Adjust[] {
   const out: Adjust[] = []
   const w = cal.weeks[cal.cur]
   if (!w || cal.finished) return out
@@ -231,7 +239,35 @@ export function proposals(_p: PlanT, st: PlanState, cal: Calendar, data: AppData
         change: `« ${next.t.title} » raccourcie à ${min}' au lieu de ${next.min}'.`, apply: (s) => ({ ...s, overrides: { ...s.overrides, [next.id]: { ...s.overrides[next.id], min } } }) })
     }
   }
-  // 5. semaine précédente ratée -> la refaire plutôt qu'avancer
+  // 5. séries non bouclées deux séances de suite -> on tient la charge au lieu de progresser
+  const all = cal.weeks.flatMap((x) => x.inst)
+  const done = all.filter((x) => (x.status === 'ok' || x.status === 'warn') && x.activity && setsOf[String(x.activity.id)] && x.t.wod?.format === 'sets')
+  const mv = (x: Instance) => x.t.wod?.moves ?? []
+  const keys = new Set(done.flatMap((x) => mv(x).map((m) => m.key)))
+  for (const key of keys) {
+    const def = WMOVES[key]
+    if (!def?.garmin || def.unit !== 'reps') continue
+    const [c, e] = def.garmin.split('/')
+    const res = done.filter((x) => mv(x).some((m) => m.key === key)).map((x) => {
+      const m = mv(x).find((y) => y.key === key)!
+      const got = setsOf[String(x.activity!.id)].filter((r) => r.type === 'ACTIVE' && r.category === c && r.exercise === e).map((r) => r.reps ?? 0)
+      return { x, sets: m.sets ?? 3, reps: m.reps ?? 0, got, miss: got.length > 0 && (got.length < (m.sets ?? 3) || got.some((r) => r < (m.reps ?? 0))) }
+    }).filter((r) => r.got.length)
+    const [a, b] = res.slice(-2)
+    if (!a || !b || !a.miss || !b.miss) continue
+    const next = all.find((x) => x.date >= today && (x.status === 'planned' || x.status === 'today') && mv(x).some((m) => m.key === key))
+    if (!next) continue
+    const id = `hold-${key}-${next.id}`
+    if (st.decisions[id]) continue
+    const nm = mv(next).find((m) => m.key === key)!
+    const hold = { sets: b.sets, reps: b.reps }
+    const same = (nm.sets ?? 3) === hold.sets && nm.reps === hold.reps
+    out.push({ id, kind: 'target', title: `${def.fr} : dernière série pas bouclée`, why: `${fmtDay(a.x.date)} : ${a.got.join('-')} pour ${a.sets}×${a.reps}. ${fmtDay(b.x.date)} : ${b.got.join('-')} pour ${b.sets}×${b.reps}. Tu progresses, mais la fin coince.`,
+      change: `« ${next.t.title} » (${fmtDay(next.date)}) : ${same ? 'garder' : `${hold.sets}×${hold.reps} au lieu de ${nm.sets ?? 3}×${nm.reps}`}${same ? ` ${hold.sets}×${hold.reps}` : ''}. Si la dernière série coince : 15 s de pause, puis finis les reps (ou passe à l'élastique plus fort). On avance quand les ${hold.sets} séries sont complètes.`,
+      apply: (s) => ({ ...s, overrides: { ...s.overrides, [next.id]: { ...s.overrides[next.id], moves: { ...(s.overrides[next.id]?.moves ?? {}), [key]: hold }, note: `${def.fr} : progression tenue, pause de 15 s si la dernière série coince` } } }) })
+  }
+
+  // 6. semaine précédente ratée -> la refaire plutôt qu'avancer
   const prev = cal.weeks[cal.cur - 1]
   if (prev) {
     const c = criteria(prev, st)
