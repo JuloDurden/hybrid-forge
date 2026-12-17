@@ -410,3 +410,56 @@ GOWOD_FICHES: dict[str, dict] = {
         ["Appuyer trop fort."]),
 }
 del GOWOD_FICHES["iFrog"]
+
+
+# ---------- Protocoles enrichis avec les nouvelles fiches ----------
+# (fiche, priorité, position) : priorité 1 = toujours, 3-4 = versions longues ; « start » = en tête (massages avant les étirements)
+PROTO_ADD: dict[str, list[tuple[str, int, str]]] = {
+    "act-course": [("ankle-lunges", 2, "end"), ("hamstrings-activation", 2, "end"), ("alternating-calf-activation", 3, "end"), ("standing-hip-rotations", 3, "end"), ("alternating-lunge-twist", 4, "end"), ("forward-lunge", 4, "end")],
+    "act-bas": [("air-squat", 2, "end"), ("active-hinge", 2, "end"), ("banded-hip-opener", 3, "end"), ("walking-good-morning", 3, "end"), ("kb-ankle-mobilization", 4, "end"), ("pistol-activation", 4, "end")],
+    "act-haut": [("blackburn", 2, "end"), ("active-prayer-lat-stretch", 3, "end"), ("t-extensions", 3, "end"), ("shoulder-flexion-with-band", 4, "end"), ("banded-lat-stretch", 4, "end")],
+    "act-wod": [("air-squat", 2, "end"), ("active-hinge", 3, "end"), ("alternating-samson-stretch", 3, "end"), ("air-squat-front-rack", 4, "end"), ("front-rack-fixer", 4, "end"), ("overhead-squat-with-band", 4, "end")],
+    "rec-course": [("calf-smash", 3, "start"), ("hamstring-roll", 3, "start"), ("wall-assisted-calf-stretch", 3, "end"), ("kneeling-hamstring-stretch", 3, "end"), ("adductor-roll", 4, "start"), ("the-sagittarius", 4, "end")],
+    "rec-muscu": [("prayer-lat-stretch", 2, "end"), ("pec-smash", 3, "start"), ("tricep-smash", 4, "start"), ("lower-pec-stretch", 3, "end"), ("delto-smash", 4, "start"), ("half-lotus-on-wall", 4, "end")],
+    "rec-wod": [("upper-back-roll", 3, "start"), ("sup-trap-smash", 3, "start"), ("banded-lat-stretch", 3, "end"), ("reverse-forearm-smash", 4, "start"), ("the-sagittarius", 4, "end")],
+    "rec-soir": [("upper-back-roll", 3, "start"), ("self-hug-stretch", 3, "end"), ("half-lotus-on-wall", 4, "end")],
+    "cl-reveil": [("standing-side-bend", 2, "end"), ("standing-hip-rotations", 2, "end"), ("downward-facing-dog-to-cobra", 3, "end"), ("three-legged-downward-facing-dog", 4, "end")],
+    "cl-bureau": [("sup-trap-smash", 2, "start"), ("self-hug-stretch", 2, "end"), ("medium-pec-stretch", 3, "end"), ("t-extensions", 3, "end"), ("standing-side-bend", 3, "end"), ("active-hinge", 4, "end")],
+    "cl-hanches": [("0-to-90", 2, "end"), ("the-sagittarius", 2, "end"), ("the-hip-axle", 3, "end"), ("full-t-hip-opener", 3, "end"), ("banded-pigeon", 4, "end"), ("adductor-roll", 4, "start"), ("active-frog", 4, "end")],
+    "cl-epaules": [("blackburn", 1, "end"), ("prayer-lat-stretch", 2, "end"), ("pnf-shoulder-external-rotation", 3, "end"), ("pnf-shoulder-internal-rotation", 3, "end"), ("shoulder-distraction", 3, "end"), ("banded-overhead-fixer", 4, "end"), ("rotators-smash", 4, "start")],
+    "cl-dos": [("global-lower-back-roll", 2, "start"), ("crossed-side-to-side", 3, "end"), ("the-ball", 4, "end")],
+    "bobo-torticolis": [("sup-trap-smash", 3, "start")],
+    "bobo-nuque": [("sup-trap-smash", 2, "start"), ("self-hug-stretch", 3, "end"), ("blackburn", 3, "end"), ("t-extensions", 4, "end")],
+    "bobo-dos": [("crossed-side-to-side", 3, "end"), ("global-lower-back-roll", 4, "start")],
+    "bobo-crampe": [("wall-assisted-calf-stretch", 2, "end"), ("calf-smash", 3, "start"), ("hamstring-roll", 4, "start")],
+    "bobo-achille": [("wall-assisted-dynamic-calf-stretch", 2, "end"), ("alternating-calf-activation", 3, "end"), ("calf-smash", 3, "start")],
+    "bobo-hanches": [("0-to-90", 2, "end"), ("the-hip-axle", 3, "end"), ("banded-hip-opener", 4, "end")],
+    "bobo-poignets": [("reverse-forearm-smash", 3, "start"), ("wall-forearm-roll", 3, "start"), ("hyperice-extensor-forearm", 4, "start")],
+    "bobo-courbatures": [("upper-back-roll", 2, "start"), ("calf-smash", 3, "start"), ("hamstring-roll", 3, "start"), ("adductor-roll", 4, "start"), ("pec-smash", 4, "start")],
+}
+
+NEW_PROTOCOLS = [
+    dict(id="cl-rouleau", type="classique", title="Rouleau et balle", sub="Massage complet après une grosse semaine", img="calf", steps=[
+        ("upper-back-roll", 1), ("calf-smash", 1), ("hamstring-roll", 1), ("glute-roll", 2), ("quad-roll", 2), ("adductor-roll", 2),
+        ("pec-smash", 3), ("sup-trap-smash", 3), ("lat-roll", 3), ("reverse-forearm-smash", 4), ("tricep-smash", 4)]),
+    dict(id="cl-overhead", type="classique", title="Bras au-dessus de la tête", sub="Avant développé, arraché, tractions", img="lat", steps=[
+        ("band-pass", 1), ("blackburn", 1), ("banded-overhead-fixer", 1), ("prayer-lat-stretch", 2), ("shoulder-flexion-with-band", 2),
+        ("back-roll-in-overhead-position", 2), ("overhead-squat-with-band", 3), ("press-in-snatch", 3), ("wall-squat-with-pipe", 4)]),
+    dict(id="cl-squat", type="classique", title="Squat profond", sub="Chevilles, hanches, buste droit", img="hip", steps=[
+        ("kb-ankle-mobilization", 1), ("bottom-squat", 1), ("0-to-90", 1), ("air-squat", 2), ("bottom-squat-full-rotation", 2),
+        ("banded-hip-opener", 2), ("front-rack-fixer", 3), ("air-squat-front-rack", 3), ("pistol-activation", 4)]),
+]
+
+
+def enrich(protocols: list[dict]) -> list[dict]:
+    out = []
+    for p in protocols:
+        steps = list(p["steps"])
+        have = {s for s, _ in steps}
+        for mid, pr, pos in PROTO_ADD.get(p["id"], []):
+            if mid in have:
+                continue
+            (steps.insert(0, (mid, pr)) if pos == "start" else steps.append((mid, pr)))
+            have.add(mid)
+        out.append(dict(p, steps=steps))
+    return out + [p for p in NEW_PROTOCOLS if p["id"] not in {x["id"] for x in protocols}]

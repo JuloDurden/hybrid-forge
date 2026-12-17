@@ -3,7 +3,8 @@ import json, re, sys, unicodedata
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from mobility_content import FICHES, PROTOCOLS
-from mobility_gowod import GOWOD_FICHES
+from mobility_gowod import GOWOD_FICHES, enrich
+PROTOCOLS = enrich(PROTOCOLS)
 FICHES = {**FICHES, **{k: v for k, v in GOWOD_FICHES.items() if k not in FICHES}}
 
 R = Path(__file__).resolve().parent.parent
