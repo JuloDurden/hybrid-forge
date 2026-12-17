@@ -21,7 +21,11 @@ export interface Movement {
   how: string[]
   img: string[]
   g: GarminRef[]
-  src: 'fedb' | 'garmin' | 'custom' | 'crossfit'
+  src: 'fedb' | 'garmin' | 'custom' | 'crossfit' | 'movekit'
+  /** MoveKit (CC BY 4.0) : identifiant et autres noms */
+  mk?: string
+  alias?: string[]
+  howEn?: string[]
   video?: string
   /** vidéo YouTube officielle CrossFit.com (identifiant) et page source */
   yt?: string
@@ -127,7 +131,7 @@ export function buildReverse(lib: Movement[], o: Overrides): Map<string, Movemen
     const g = effectiveGarmin(m, o)
     const k = garminKey(g.c, g.e)
     // une fiche free-exercise-db n'est proposée d'office que si la correspondance est quasi certaine
-    if (m.src === 'fedb' && !g.locked && !g.x) continue
+    if ((m.src === 'fedb' || m.src === 'movekit') && !g.locked && !g.x) continue
     if (m.src === 'custom' && !g.locked) continue
     const sc = m.src === 'garmin' ? 1000 : g.locked ? 2000 : g.s
     if (sc > (best.get(k) ?? -1)) {

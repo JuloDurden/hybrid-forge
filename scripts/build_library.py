@@ -384,6 +384,54 @@ if CF_PATH.exists():
         cf_added += 1
 print(f"CrossFit : {cf_linked} vidéos rattachées à des mouvements existants, {cf_added} mouvements ajoutés")
 
+# ---------------------------------------------------------------- MoveKit (CC BY 4.0) : noms et descriptions en français
+# Exercise data by MoveKit (https://movekit.com), licensed under CC BY 4.0. Les aperçus vidéo filigranés ne sont pas utilisés.
+MK = ROOT / "scripts/vendor/movekit"
+mk_enriched = mk_added = 0
+if (MK / "exercises.json").exists():
+    mk_ex = json.loads((MK / "exercises.json").read_text())["exercises"]
+    mk_fr = json.loads((MK / "fr.json").read_text())["exercises"]
+    mk_cw = json.loads((MK / "crosswalk-free-exercise-db.json").read_text())["byMovekitSlug"]
+    MK_MUSCLES = {"Core": "Abdominaux", "Shoulders": "Épaules", "Glutes": "Fessiers", "Quadriceps": "Quadriceps", "Hamstrings": "Ischios",
+                  "Triceps": "Triceps", "Trapezius": "Trapèzes", "Back": "Milieu du dos", "Biceps": "Biceps", "Calves": "Mollets", "Chest": "Pectoraux",
+                  "Forearms": "Avant-bras", "Lower Back": "Lombaires", "Adductors": "Adducteurs", "Tibialis": "Tibias", "Neck": "Cou"}
+    MK_EQ = {"Dumbbell": "dumbbell", "Barbell": "barbell", "Kettlebell": "kettlebell", "Band": "band", "Suspension Straps": "suspension",
+             "Cable Machine": "cable", "Machine": "machine", "Medicine Ball": "medball", "Stability Ball": "swissball", "Landmine": "landmine",
+             "Foam Roller": "foamroll", "Box": "box", "Weight Plate": "other", "Battle Ropes": "rope", "Sled": "other", "Bicycle": "other"}
+    MK_CAT = {"Mobility": "mobilite", "Stretch": "mobilite", "Cardio": "cardio", "Plyometric": "plyo", "Core": "gainage", "Carry": "wod"}
+    sentences = lambda t: [x.strip() + "." for x in (t or "").replace("!", ".").split(".") if x.strip()]
+    by_id = {e["id"]: e for e in library}
+    for x in mk_ex:
+        f = mk_fr.get(x["slug"]) or {}
+        fr_name = (f.get("name") or x["name"]).strip()
+        how = sentences(f.get("description"))
+        links = [c for c in mk_cw.get(x["slug"], []) if c["confidence"] in ("exact", "alias") and c["legacyId"] in by_id]
+        if links:
+            for c in links:
+                e = by_id[c["legacyId"]]
+                e["name"] = fr_name[0].upper() + fr_name[1:]
+                if how:
+                    e["howEn"] = e["how"]
+                    e["how"] = how
+                e["mk"] = x["slug"]
+                e["alias"] = (f.get("aliases") or [])[:4]
+            mk_enriched += 1
+            continue
+        eqs = [MK_EQ[q] for q in x["equipment"] if q in MK_EQ]
+        eq = eqs[0] if eqs else "body"
+        cat = next((MK_CAT[p] for p in x["movementPattern"] if p in MK_CAT), "muscu")
+        pm = [MK_MUSCLES.get(m, m) for m in x["primaryMuscles"]]
+        top = match(x["name"], eq, [m.lower() for m in x["primaryMuscles"]], cat == "mobilite")
+        library.append({
+            "id": f"movekit:{x['slug']}", "name": fr_name[0].upper() + fr_name[1:], "en": x["name"], "cat": cat, "eq": eq,
+            "mine": eq in MY_EQUIP and "Machine" not in x["equipment"] and "Cable Machine" not in x["equipment"],
+            "pm": pm, "sm": [MK_MUSCLES.get(m, m) for m in x["secondaryMuscles"]], "lvl": x.get("difficulty"),
+            "how": how, "img": [], "g": [garmin_ref(sc, g, x["name"]) for sc, g in top[:3]], "src": "movekit",
+            "mk": x["slug"], "alias": (f.get("aliases") or [])[:4],
+        })
+        mk_added += 1
+print(f"MoveKit : {mk_enriched} mouvements enrichis (nom et consignes en français), {mk_added} ajoutés")
+
 library.sort(key=lambda e: e["name"].lower())
 garmin_fr = {f"{g['category']}/{g['exercise']}": translate(g["name"]) or g["name"] for g in GARMIN}
 (ROOT / "src/data/garmin-fr.json").write_text(json.dumps(garmin_fr, ensure_ascii=False, separators=(",", ":")))
@@ -393,6 +441,7 @@ out.write_text(json.dumps(library, ensure_ascii=False, separators=(",", ":")))
 fr = sum(1 for e in library if e["name"] != e["en"])
 fedb = [e for e in library if e["src"] == "fedb"]
 bands = Counter("exact" if e["g"][0]["s"] >= 80 else "approché" if e["g"][0]["s"] >= 55 else "générique" for e in fedb)
-print(f"{len(library)} mouvements ({len(fedb)} free-exercise-db + {len(library) - len(fedb)} Garmin), {fr} noms traduits")
+src_n = Counter(e["src"] for e in library)
+print(f"{len(library)} mouvements {dict(src_n)}, {fr} noms traduits")
 print("correspondances free-exercise-db :", dict(bands))
 print(f"taille : {out.stat().st_size // 1024} Ko")

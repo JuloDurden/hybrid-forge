@@ -81,7 +81,7 @@ export function Library({ config }: { config: RepoConfig }) {
         const worked = withSecondary ? [...m.pm, ...m.sm] : m.pm
         if (!worked.some((x) => zoneDef.muscles.includes(x))) return false
       }
-      if (fq && !fold(`${m.name} ${m.en} ${mob?.name ?? ''}`).includes(fq)) return false
+      if (fq && !fold(`${m.name} ${m.en} ${(m.alias ?? []).join(' ')} ${mob?.name ?? ''}`).includes(fq)) return false
       return true
     })
     // d'abord ce que tu fais déjà, puis ce qui a une image
@@ -242,6 +242,7 @@ export function Library({ config }: { config: RepoConfig }) {
           </aside>
         </div>
       )}
+      <p className="muted small" style={{ marginTop: 8 }}>Noms et consignes en français en partie issus des données d'exercices de <a href="https://movekit.com" rel="noopener" target="_blank">MoveKit</a>, sous licence <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener nofollow" target="_blank">CC BY 4.0</a>. Images : free-exercise-db (domaine public).</p>
     </>
   )
 }
