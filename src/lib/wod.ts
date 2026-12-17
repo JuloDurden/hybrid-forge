@@ -196,25 +196,46 @@ function exStep(r: ResolvedMove, timedSec?: number, extra = ''): ExStep {
   return base // fin au bouton Lap (distance, calories)
 }
 
+/** Secondes avant la fin de chaque minute où la montre bipe pour annoncer le mouvement suivant. */
+export const MINUTE_WARN_S = 15
+
+/**
+ * Minutes en rotation (AMRAP et EMOM) : chaque minute devient une étape de travail chronométrée
+ * suivie d'une étape de 15 s « Prépare : … ». La montre bipe au passage d'une étape à l'autre.
+ */
+function minuteSteps(make: ((sec: number) => ExStep)[], names: string[], mins: number, every: number): GStep[] {
+  const k = Math.max(1, make.length)
+  const warn = every >= 40 ? MINUTE_WARN_S : 0
+  const one = (i: number): GStep[] => {
+    const ex = make[i % k](every - warn)
+    if (!warn) return [ex]
+    const last = i === mins - 1
+    // dernière minute : on finit sur le mouvement (un repos final serait retiré de la séance)
+    if (last) return [ex, { ...ex, sec: warn, note: `${ex.note} · dernières ${warn} s` }]
+    return [ex, { t: 'rest', sec: warn, note: `Prépare : ${names[(i + 1) % k]}` }]
+  }
+  const full = Math.floor(mins / k)
+  const out: GStep[] = []
+  const cycleEnd = full * k === mins && full > 0 ? full - 1 : full
+  if (cycleEnd > 0) out.push({ t: 'rep', n: cycleEnd, steps: Array.from({ length: k }, (_, i) => one(i)).flat() })
+  for (let i = cycleEnd * k; i < mins; i++) out.push(...one(i))
+  return out
+}
+
 export function wodSteps(w: Wod, level: Level): GStep[] {
   const rm = roundMoves(w, level)
   switch (w.format) {
-    case 'amrap': {
-      const e = estimate(w, level)
-      return [{ t: 'rep', n: e.rounds + 3, steps: rm.map((r) => exStep(r)) }]
-    }
+    case 'amrap':
+      // une minute par mouvement, en rotation : bip à 45 s puis 15 s pour se préparer au suivant
+      return minuteSteps(rm.map((r) => (sec: number) => exStep(r, sec, 'AMRAP')), rm.map((r) => r.def.fr), w.minutes ?? 12, 60)
     case 'emom': {
       const every = w.every ?? 60
       const mins = w.minutes ?? 12
       if (w.emom === 'all') {
         const label = rm.map((r) => `${fmtAmount(r)} ${r.def.fr}${r.load ? ' ' + fmtKg(r.load) : ''}`).join(' + ')
-        return [{ t: 'rep', n: mins, steps: [{ ...exStep(rm[0], every), note: label }] }]
+        return minuteSteps([(sec: number) => ({ ...exStep(rm[0], sec), note: label })], ['minute suivante'], mins, every)
       }
-      const k = Math.max(1, rm.length)
-      const full = Math.floor(mins / k)
-      const out: GStep[] = [{ t: 'rep', n: full, steps: rm.map((r) => exStep(r, every)) }]
-      for (let i = 0; i < mins - full * k; i++) out.push(exStep(rm[i], every))
-      return out
+      return minuteSteps(rm.map((r) => (sec: number) => exStep(r, sec)), rm.map((r) => r.def.fr), mins, every)
     }
     case 'tabata': {
       const out: GStep[] = []
