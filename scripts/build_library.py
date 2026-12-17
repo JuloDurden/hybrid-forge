@@ -414,7 +414,7 @@ if (MK / "exercises.json").exists():
                     e["howEn"] = e["how"]
                     e["how"] = how
                 e["mk"] = x["slug"]
-                e["mkVid"], e["mkImg"] = x.get("preview"), x.get("poster")
+                e["mkVid"], e["mkImg"] = x.get("preview"), (x.get("poster") or "").replace("poster-thumb.webp", "poster.webp") or None
                 e["alias"] = (f.get("aliases") or [])[:4]
             mk_enriched += 1
             continue
@@ -428,7 +428,7 @@ if (MK / "exercises.json").exists():
             "mine": eq in MY_EQUIP and "Machine" not in x["equipment"] and "Cable Machine" not in x["equipment"],
             "pm": pm, "sm": [MK_MUSCLES.get(m, m) for m in x["secondaryMuscles"]], "lvl": x.get("difficulty"),
             "how": how, "img": [], "g": [garmin_ref(sc, g, x["name"]) for sc, g in top[:3]], "src": "movekit",
-            "mk": x["slug"], "alias": (f.get("aliases") or [])[:4], "mkVid": x.get("preview"), "mkImg": x.get("poster"),
+            "mk": x["slug"], "alias": (f.get("aliases") or [])[:4], "mkVid": x.get("preview"), "mkImg": (x.get("poster") or "").replace("poster-thumb.webp", "poster.webp") or None,
         })
         mk_added += 1
     # les fiches Garmin reprennent la vidéo 3D d'un mouvement MoveKit qui leur correspond de façon quasi certaine
