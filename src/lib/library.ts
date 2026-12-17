@@ -26,6 +26,9 @@ export interface Movement {
   mk?: string
   alias?: string[]
   howEn?: string[]
+  /** MoveKit : vidéo 3D (mp4) et image 3D (webp) */
+  mkVid?: string
+  mkImg?: string
   video?: string
   /** vidéo YouTube officielle CrossFit.com (identifiant) et page source */
   yt?: string

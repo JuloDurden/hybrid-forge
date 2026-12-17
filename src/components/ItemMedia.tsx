@@ -16,8 +16,8 @@ export function useItemVisual(config: RepoConfig, it: SItem) {
   const garmin = it.mob ? (mob?.yt || own ? null : mob?.garmin) : it.garmin
   const r = useLibMove(config, libId, garmin)
   const m = r?.mv
-  const video = (it.mob && mob?.yt ? `https://youtu.be/${mob.yt}` : null) ?? r?.video ?? m?.video ?? (m?.yt ? `https://youtu.be/${m.yt}` : null) ?? (it.yt ? `https://youtu.be/${it.yt}` : null) ?? (mob?.yt ? `https://youtu.be/${mob.yt}` : null)
-  const img = own ?? (m?.img?.length ? m.img : null)
+  const video = (it.mob && mob?.yt ? `https://youtu.be/${mob.yt}` : null) ?? r?.video ?? m?.video ?? (m?.yt ? `https://youtu.be/${m.yt}` : null) ?? m?.mkVid ?? (it.yt ? `https://youtu.be/${it.yt}` : null) ?? (mob?.yt ? `https://youtu.be/${mob.yt}` : null)
+  const img = own ?? (m?.img?.length ? m.img : m?.mkImg ? [m.mkImg] : null)
   const how = it.how?.length ? it.how : mob?.how?.length ? mob.how : m?.how ?? []
   return { loading: !r && !own && !(it.mob && mob?.yt), video, img, how }
 }

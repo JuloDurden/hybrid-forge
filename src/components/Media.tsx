@@ -38,7 +38,7 @@ export function DemoVideo({ url }: { url: string }) {
   if (/\.(mp4|webm|mov)(\?|$)/i.test(url)) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <video className="video-file" src={url} controls loop muted playsInline preload="metadata" />
+        <video className="video-file" src={url} controls loop muted autoPlay playsInline preload="metadata" />
         <a className="small" href={url} target="_blank" rel="noreferrer">Ouvrir la vidéo</a>
       </div>
     )

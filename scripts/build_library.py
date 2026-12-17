@@ -385,7 +385,7 @@ if CF_PATH.exists():
 print(f"CrossFit : {cf_linked} vidéos rattachées à des mouvements existants, {cf_added} mouvements ajoutés")
 
 # ---------------------------------------------------------------- MoveKit (CC BY 4.0) : noms et descriptions en français
-# Exercise data by MoveKit (https://movekit.com), licensed under CC BY 4.0. Les aperçus vidéo filigranés ne sont pas utilisés.
+# Exercise data by MoveKit (https://movekit.com), licensed under CC BY 4.0. Vidéos et images 3D : liens vers previews.movekit.com (usage perso).
 MK = ROOT / "scripts/vendor/movekit"
 mk_enriched = mk_added = 0
 if (MK / "exercises.json").exists():
@@ -414,6 +414,7 @@ if (MK / "exercises.json").exists():
                     e["howEn"] = e["how"]
                     e["how"] = how
                 e["mk"] = x["slug"]
+                e["mkVid"], e["mkImg"] = x.get("preview"), x.get("poster")
                 e["alias"] = (f.get("aliases") or [])[:4]
             mk_enriched += 1
             continue
@@ -427,9 +428,21 @@ if (MK / "exercises.json").exists():
             "mine": eq in MY_EQUIP and "Machine" not in x["equipment"] and "Cable Machine" not in x["equipment"],
             "pm": pm, "sm": [MK_MUSCLES.get(m, m) for m in x["secondaryMuscles"]], "lvl": x.get("difficulty"),
             "how": how, "img": [], "g": [garmin_ref(sc, g, x["name"]) for sc, g in top[:3]], "src": "movekit",
-            "mk": x["slug"], "alias": (f.get("aliases") or [])[:4],
+            "mk": x["slug"], "alias": (f.get("aliases") or [])[:4], "mkVid": x.get("preview"), "mkImg": x.get("poster"),
         })
         mk_added += 1
+    # les fiches Garmin reprennent la vidéo 3D d'un mouvement MoveKit qui leur correspond de façon quasi certaine
+    g_by_key = {(e["g"][0]["c"], e["g"][0]["e"]): e for e in library if e["src"] == "garmin"}
+    mk_garmin = 0
+    for e in sorted((e for e in library if e.get("mkVid")), key=lambda e: -e["g"][0]["s"]):
+        g = e["g"][0]
+        t = g_by_key.get((g["c"], g["e"]))
+        if t and not t.get("mkVid") and (g.get("x") or g["s"] >= 90):
+            t["mkVid"], t["mkImg"] = e["mkVid"], e["mkImg"]
+            if not t["how"] and e["how"]:
+                t["how"] = e["how"]
+            mk_garmin += 1
+    print(f"MoveKit : {mk_garmin} fiches Garmin reçoivent une vidéo 3D")
 print(f"MoveKit : {mk_enriched} mouvements enrichis (nom et consignes en français), {mk_added} ajoutés")
 
 library.sort(key=lambda e: e["name"].lower())

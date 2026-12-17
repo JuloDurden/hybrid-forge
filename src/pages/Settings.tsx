@@ -76,6 +76,15 @@ export function Settings({ onSaved }: { onSaved: () => void }) {
           </ol>
           <p className="small muted" style={{ margin: 0 }}>Le jeton reste uniquement dans ce navigateur. L'app est publique mais ne contient aucune donnée : sans jeton, elle ne voit rien.</p>
         </section>
+        <section className="card">
+          <span className="overline">Sources de la bibliothèque</span>
+          <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, lineHeight: 1.45 }}>
+            <li>Exercise data by <a href="https://movekit.com" target="_blank" rel="noopener">MoveKit</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener nofollow">CC BY 4.0</a>. Vidéos et images 3D : aperçus MoveKit.</li>
+            <li>Images et consignes : <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (domaine public).</li>
+            <li>Vidéos de mobilité : chaîne YouTube <a href="https://www.youtube.com/@gowod_mobilityfirst" target="_blank" rel="noopener">GoWOD</a>. Vidéos de mouvements : <a href="https://www.crossfit.com/movements" target="_blank" rel="noopener">CrossFit.com</a>.</li>
+            <li>Catalogue d'exercices Garmin Connect.</li>
+          </ul>
+        </section>
       </div>
     </>
   )

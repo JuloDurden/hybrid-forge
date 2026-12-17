@@ -85,7 +85,7 @@ export function Library({ config }: { config: RepoConfig }) {
       return true
     })
     // d'abord ce que tu fais déjà, puis ce qui a une image
-    const rank = (m: Movement) => (histByMove.has(m.id) ? 0 : m.yt ? 1 : m.img.length ? 2 : 3)
+    const rank = (m: Movement) => (histByMove.has(m.id) ? 0 : m.yt || m.mkVid ? 1 : m.img.length ? 2 : 3)
     return list.sort((a, b) => rank(a) - rank(b) || (histByMove.get(b.id)?.sessions.length ?? 0) - (histByMove.get(a.id)?.sessions.length ?? 0) || displayName(a, lang).localeCompare(displayName(b, lang)))
   }, [d, q, cat, eq, onlyMine, withSecondary, zoneDef, histByMove, lang])
 
@@ -242,7 +242,6 @@ export function Library({ config }: { config: RepoConfig }) {
           </aside>
         </div>
       )}
-      <p className="muted small" style={{ marginTop: 8 }}>Noms et consignes en français en partie issus des données d'exercices de <a href="https://movekit.com" rel="noopener" target="_blank">MoveKit</a>, sous licence <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener nofollow" target="_blank">CC BY 4.0</a>. Images : free-exercise-db (domaine public).</p>
     </>
   )
 }
@@ -260,10 +259,12 @@ function Tile({ m, lang, onClick, meta, sub, badge, badgeWarn, name }: {
           </>
         ) : m?.yt ? (
           <img src={`https://i.ytimg.com/vi/${m.yt}/mqdefault.jpg`} alt="" loading="lazy" />
+        ) : m?.mkImg ? (
+          <img src={m.mkImg} alt="" loading="lazy" />
         ) : (
           <MuscleThumb primary={m?.pm ?? []} secondary={m?.sm ?? []} />
         )}
-        {m?.yt && <span className="tile-play" aria-label="Vidéo">▶</span>}
+        {(m?.yt || m?.mkVid) && <span className="tile-play" aria-label="Vidéo">▶</span>}
         {badge && <span className="tile-badge" style={badgeWarn ? { background: 'var(--warn)', color: '#000' } : undefined}>{badge}</span>}
       </div>
       <div className="tile-text">
@@ -336,7 +337,7 @@ function Picker({ items, onPick, initial = '' }: { items: { id: string; label: s
 function MovementDetail({ m, d, reverse, update }: { m: Movement; d: LibData; reverse: Map<string, Movement>; update: (f: (o: Overrides) => Overrides, msg: string) => void }) {
   const [lang] = useMovementLang()
   const [videoInput, setVideoInput] = useState('')
-  const video = d.overrides.video[m.id] ?? m.video ?? (m.yt ? `https://www.youtube.com/watch?v=${m.yt}` : undefined)
+  const video = d.overrides.video[m.id] ?? m.video ?? (m.yt ? `https://www.youtube.com/watch?v=${m.yt}` : undefined) ?? m.mkVid
   const keys = [...reverse.entries()].filter(([, v]) => v.id === m.id).map(([k]) => k).filter((k) => d.history[k])
   return (
     <>
