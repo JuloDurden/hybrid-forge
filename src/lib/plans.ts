@@ -1,7 +1,7 @@
 import raw from '../data/plans.json'
 import { addDays, categorize, isoDay, parseDay, type Activity, type AppData } from './data'
 import { readJsonWithSha, writeJson, type RepoConfig } from './github'
-import { garminWorkouts, mobilitySteps, WMOVES, type GStep, type Wod } from './wod'
+import { estimate, garminWorkouts, mobilitySteps, WMOVES, type GStep, type Wod } from './wod'
 
 // ---------- Modèles ----------
 
@@ -36,6 +36,16 @@ export const SEND_MODES: { id: SendMode; label: string; hint: string }[] = [
 export interface Override {
   date?: string; min?: number; note?: string; mobility?: boolean
   moves?: Record<string, { sets?: number; reps?: number }> // séries ou reps ajustées (progression tenue)
+  wod?: { minutes?: number; rounds?: number } // partie principale allégée (durée d'AMRAP/EMOM, nombre de tours)
+}
+
+/** Durée réelle d'une séance : échauffement + partie principale + retour au calme + pauses entre les parties (≈ 3 min). */
+export function sessionMinutes(t: SessionT): number {
+  const w = t.wod
+  if (!w) return t.min
+  const est = estimate({ id: 'x', name: t.title, format: 'fortime', ...w } as Wod, 'rx')
+  const parts = [w.warmup?.minutes, est ? est.wodS / 60 : null, w.cooldown?.minutes].filter((x): x is number => !!x)
+  return Math.round(parts.reduce((a, b) => a + b, 0) + 3 * Math.max(0, parts.length - 1))
 }
 export interface ActivePlan { planId: string; start: string; paused?: boolean; repeats: number[]; swaps?: number[] } // swaps : i échange la semaine i et i+1
 export interface PlanState {
@@ -121,7 +131,8 @@ export function buildCalendar(p: PlanT, st: PlanState, data: AppData, opt?: { su
       const id = `${i}-${n}-${k}`
       const ov = st.overrides[id]
       const { t: t1, adapted } = adaptSession(t0, opt?.subs)
-      const t = ov?.moves && t1.wod ? { ...t1, wod: { ...t1.wod, moves: (t1.wod.moves ?? []).map((m) => (ov.moves![m.key] ? { ...m, ...ov.moves![m.key] } : m)) } } : t1
+      const t2 = ov?.moves && t1.wod ? { ...t1, wod: { ...t1.wod, moves: (t1.wod.moves ?? []).map((m) => (ov.moves![m.key] ? { ...m, ...ov.moves![m.key] } : m)) } } : t1
+      const t = ov?.wod && t2.wod ? { ...t2, wod: { ...t2.wod, ...ov.wod } } : t2
       const baseDate = isoDay(addDays(monday, t.d))
       const date = ov?.date ?? baseDate
       const cats = ov?.mobility ? CAT.mobility : CAT[t.kind]
@@ -233,10 +244,25 @@ export function proposals(_p: PlanT, st: PlanState, cal: Calendar, data: AppData
   if (days.every((h) => h?.hrv && h.hrvBaseLow && h.hrv < h.hrvBaseLow)) {
     const next = w.inst.find((i) => (i.status === 'today' || i.status === 'planned') && i.t.kind !== 'mobility')
     const id = `hrv-${today}`
-    if (next && !st.decisions[id]) {
-      const min = Math.round(next.min * 0.8 / 5) * 5
-      out.push({ id, kind: 'form', title: 'HRV sous ta normale depuis 3 jours', why: `Variabilité cardiaque ${days[0]!.hrv} ms pour une normale de ${days[0]!.hrvBaseLow} à ${days[0]!.hrvBaseHigh} ms.`,
-        change: `« ${next.t.title} » raccourcie à ${min}' au lieu de ${next.min}'.`, apply: (s) => ({ ...s, overrides: { ...s.overrides, [next.id]: { ...s.overrides[next.id], min } } }) })
+    if (next && !st.decisions[id] && next.t.wod) {
+      // on allège la partie principale ; échauffement, retour au calme et pauses ne bougent pas
+      const w = next.t.wod
+      const ov: Override = {}
+      let what = ''
+      if ((w.format === 'amrap' || w.format === 'emom') && w.minutes) {
+        const m = Math.max(6, Math.round(w.minutes * 0.8)); ov.wod = { minutes: m }; what = `${w.format === 'amrap' ? 'AMRAP' : 'EMOM'} de ${m}' au lieu de ${w.minutes}'`
+      } else if (w.rounds && w.rounds > 2) {
+        ov.wod = { rounds: w.rounds - 1 }; what = `${w.rounds - 1} tours au lieu de ${w.rounds}`
+      } else if (w.format === 'sets') {
+        ov.moves = Object.fromEntries((w.moves ?? []).filter((m) => (m.sets ?? 3) > 2).map((m) => [m.key, { sets: (m.sets ?? 3) - 1 }])); what = 'une série de moins par mouvement'
+      }
+      if (what) {
+        const light = { ...next.t, wod: { ...w, ...ov.wod, moves: (w.moves ?? []).map((m) => (ov.moves?.[m.key] ? { ...m, ...ov.moves[m.key] } : m)) } }
+        const min = sessionMinutes(light)
+        out.push({ id, kind: 'form', title: 'HRV sous ta normale depuis 3 jours', why: `Variabilité cardiaque ${days[0]!.hrv} ms pour une normale de ${days[0]!.hrvBaseLow} à ${days[0]!.hrvBaseHigh} ms.`,
+          change: `« ${next.t.title} » allégée : ${what}. Échauffement et retour au calme inchangés, ≈ ${min}' au total au lieu de ≈ ${sessionMinutes(next.t)}'.`,
+          apply: (s) => ({ ...s, overrides: { ...s.overrides, [next.id]: { ...s.overrides[next.id], ...ov, min } } }) })
+      }
     }
   }
   // 5. séries non bouclées deux séances de suite -> on tient la charge au lieu de progresser
