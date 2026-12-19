@@ -23,8 +23,8 @@ const dec = (n: number, d = 1) => n.toFixed(d).replace('.', ',').replace(/,0$/, 
 /** Les courbes des séances sont synchronisées depuis cette date (garmin_sync.py, DETAILS_SINCE). */
 export const DETAILS_SINCE = '2026-09-01'
 
-type Period = '7' | '4' | '3' | '1'
-const PERIODS: [Period, string, number][] = [['7', '7 jours', 7], ['4', '4 semaines', 28], ['3', '3 mois', 91], ['1', '1 an', 365]]
+type Period = '7' | '4' | '3' | '6' | '1'
+const PERIODS: [Period, string, number][] = [['7', '7 jours', 7], ['4', '4 semaines', 28], ['3', '3 mois', 91], ['6', '6 mois', 182], ['1', '1 an', 365]]
 type Filter = 'tout' | 'Muscu' | 'WOD' | 'Course' | 'Mobilité' | 'Marche · Willow'
 
 export const actOf = (s: Session) => CAT_ACT[s.category] ?? 'Muscu'
@@ -68,7 +68,7 @@ function Overview({ config, data, all, plan }: { config: RepoConfig; data: AppDa
     const out: B[] = []
     if (period === '7') for (let k = 6; k >= 0; k--) { const d = isoDay(addDays(today, -k)); out.push({ label: JOURS[parseDay(d).getDay()], cur: k === 0, m: {} }) }
     else if (period === '1') for (let k = 11; k >= 0; k--) { const d = new Date(today.getFullYear(), today.getMonth() - k, 1); out.push({ label: MOIS[d.getMonth()], cur: k === 0, m: {} }) }
-    else { const n = period === '4' ? 4 : 13; const mon = mondayOf(today); for (let k = n - 1; k >= 0; k--) { const d = addDays(mon, -7 * k); out.push({ label: `${d.getDate()}/${d.getMonth() + 1}`, cur: k === 0, m: {} }) } }
+    else { const n = period === '4' ? 4 : period === '6' ? 26 : 13; const mon = mondayOf(today); for (let k = n - 1; k >= 0; k--) { const d = addDays(mon, -7 * k); out.push({ label: `${d.getDate()}/${d.getMonth() + 1}`, cur: k === 0, m: {} }) } }
     for (const s of inP) {
       const d = parseDay(s.start)
       let i: number
@@ -258,8 +258,8 @@ function VolumeSvg({ buckets, W, H }: { buckets: Bucket[]; W: number; H: number 
               y -= h
               return <rect key={k} className="hf-grow" x={x} y={y} width={bw} height={Math.max(h - 2, 1)} rx={4} fill={c} style={{ animationDelay: `${200 + i * 35}ms` }}><title>{`${k} : ${fmtMin(v)}`}</title></rect>
             })}
-            {tot > 0 && <text x={x + bw / 2} y={y - 6} textAnchor="middle" fontSize="11" fill="var(--muted)">{tot >= 60 ? `${dec(tot / 60)} h` : `${Math.round(tot)}'`}</text>}
-            <text x={x + bw / 2} y={H - 3} textAnchor="middle" fontSize="11" fontWeight={b.cur ? 600 : 400} fill={b.cur ? 'var(--text)' : 'var(--muted)'}>{b.label}</text>
+            {tot > 0 && buckets.length <= 13 && <text x={x + bw / 2} y={y - 6} textAnchor="middle" fontSize="11" fill="var(--muted)">{tot >= 60 ? `${dec(tot / 60)} h` : `${Math.round(tot)}'`}</text>}
+            {(b.cur || (i % Math.ceil(buckets.length / 13) === 0 && buckets.length - 1 - i >= Math.ceil(buckets.length / 13) / 2)) && <text x={x + bw / 2} y={H - 3} textAnchor="middle" fontSize="11" fontWeight={b.cur ? 600 : 400} fill={b.cur ? 'var(--text)' : 'var(--muted)'}>{b.label}</text>}
           </g>
         )
       })}

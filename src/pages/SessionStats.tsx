@@ -66,30 +66,52 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   }
 
   const allBlocks: Block[] = s.activities.flatMap((x) => blocks(sets[String(x.id)] ?? []).map((b) => ({ ...b, act: x })))
-  const isMain = (b: Block) => !b.key.startsWith('WARM_UP/') && b.sets.some((x) => (x.reps ?? 0) > 0)
-  // séries parasites de la montre (0 rep, 1 à 4 s) retirées des mouvements de la partie principale
-  const mainB = allBlocks.filter(isMain).map((b) => ({ ...b, sets: b.sets.filter((x) => (x.reps ?? 0) > 0 || (x.durationS ?? 0) >= 5) }))
-  const restB = allBlocks.filter((b) => !isMain(b))
   const nameOf = (key: string) => lib?.rev.get(key)?.name ?? lib?.fr[key] ?? (key === 'INCONNU' ? 'Exercice non identifié' : key.split('/')[1] === key.split('/')[0] ? CAT_FR[key.split('/')[0]] ?? key.split('/')[0].toLowerCase().replace(/_/g, ' ') : key.split('/')[1].toLowerCase().replace(/_/g, ' '))
   const inPlan = plan.find((x) => s.activities.some((y) => y.id === x.activity?.id))
   const isTrack = !!det?.track?.length
   const sum = (f: (x: Activity) => number | null | undefined) => s.activities.reduce((t, x) => t + (f(x) ?? 0), 0)
   const dist = sum((x) => x.distanceM)
-  const totReps = mainB.reduce((t, b) => t + b.sets.reduce((u, x) => u + (x.reps ?? 0), 0), 0)
   const vol = allBlocks.reduce((t, b) => t + volume(b.sets), 0)
 
-  // repères des parties : de la première à la dernière série de la partie principale (heure des séries)
+  // repères des parties, d'après l'heure des séries de la montre :
+  // début = première série « travail » après la pause qui suit l'échauffement (trou de 75 s ou plus dans la première moitié),
+  // fin = dernière série « travail » avant le premier mouvement d'échauffement / étirement qui suit (retour au calme).
   const parts = useMemo(() => {
     const ss = (sets[String(a.id)] ?? []).filter((x) => x.type === 'ACTIVE' && x.start)
-    if (!ss.length) return null
-    const t0 = Date.parse(ss[0].start + 'Z')
-    const main = ss.filter((x) => x.category && x.category !== 'WARM_UP' && (x.reps ?? 0) > 0)
-    if (!main.length) return null
-    const m0 = (Date.parse(main[0].start + 'Z') - t0) / 1000
-    const lm = main[main.length - 1]
-    const m1 = (Date.parse(lm.start + 'Z') - t0) / 1000 + (lm.durationS ?? 0)
-    return { m0, m1 }
+    if (ss.length < 3) return null
+    const at = (x: SetRow) => Date.parse(x.start + 'Z')
+    const t0 = at(ss[0])
+    const span = at(ss[ss.length - 1]) - t0
+    const work = (x: SetRow) => !!x.category && x.category !== 'WARM_UP' && x.category !== 'UNKNOWN' && ((x.reps ?? 0) > 0 || (x.durationS ?? 0) >= 10)
+    let i0 = -1
+    for (let i = 1; i < ss.length; i++) {
+      const gap = at(ss[i]) - (at(ss[i - 1]) + (ss[i - 1].durationS ?? 0) * 1000)
+      if (at(ss[i]) - t0 > span * 0.5) break
+      if (gap >= 75000) { i0 = ss.findIndex((x, k) => k >= i && work(x)); break }
+    }
+    if (i0 < 0) i0 = ss.findIndex(work)
+    if (i0 < 0) return null
+    const cool = ss.findIndex((x, k) => k > i0 && x.category === 'WARM_UP')
+    const lastIdx = (cool < 0 ? ss.length : cool) - 1
+    let i1 = -1
+    for (let k = lastIdx; k >= i0; k--) if (work(ss[k])) { i1 = k; break }
+    if (i1 < 0) return null
+    return { m0: (at(ss[i0]) - t0) / 1000, m1: (at(ss[i1]) - t0) / 1000 + (ss[i1].durationS ?? 0), t0 }
   }, [sets, a.id])
+  // partie principale : séries de la fenêtre ci-dessus (sinon : mouvements non « échauffement » avec des reps)
+  const inMain = (x: SetRow) => { if (!parts) return false; const o = (Date.parse(x.start + 'Z') - parts.t0) / 1000; return o >= parts.m0 - 1 && o <= parts.m1 + 1 }
+  const isMain = (b: Block) => (parts && String(b.act.id) === String(a.id) ? b.sets.some(inMain) : !b.key.startsWith('WARM_UP/') && b.sets.some((x) => (x.reps ?? 0) > 0))
+  const mainB = s.activities.flatMap((x) => {
+    const rows = sets[String(x.id)] ?? []
+    const keep = parts && String(x.id) === String(a.id) ? rows.filter((r) => r.type !== 'ACTIVE' || inMain(r)) : rows
+    return blocks(keep).map((b) => ({ ...b, act: x }))
+  }).filter(isMain).map((b) => ({ ...b, sets: b.sets.filter((x) => (x.reps ?? 0) > 0 || (x.durationS ?? 0) >= 5) })) // séries parasites de la montre (0 rep, 1 à 4 s) retirées
+  const restB = s.activities.flatMap((x) => {
+    const rows = sets[String(x.id)] ?? []
+    const keep = parts && String(x.id) === String(a.id) ? rows.filter((r) => r.type !== 'ACTIVE' || !inMain(r)) : rows
+    return blocks(keep).map((b) => ({ ...b, act: x }))
+  }).filter((b) => (parts && String(b.act.id) === String(a.id)) || !isMain(b))
+  const totReps = mainB.reduce((t, b) => t + b.sets.reduce((u, x) => u + (x.reps ?? 0), 0), 0)
   const ser = det?.series ?? {}
   const t = (ser.t ?? []) as number[]
   const hr = (ser.hr ?? []) as (number | null)[]
@@ -161,12 +183,12 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   return (
     <div className="ss-page">
       <div className="hf-head" style={{ alignItems: 'center' }}>
+        <a className="ss-back" href="#seances" aria-label="Retour au journal" title="Retour au journal"><Ic n="left" s={22} w={2.4} /></a>
         <h1 className="hf-rise">{sessTitle(s)}</h1>
         <span className="sub"><b style={{ color: col }}>{k.split(' ·')[0]}</b> · {d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · {s.start.slice(11, 16)}{a.location ? ` · ${a.location}` : ''} · {src}{inPlan ? ` · plan : ${inPlan.t.title}` : ''}</span>
         <div style={{ flex: 1 }} />
         <button className="hf-btn" onClick={() => setModal('feel')}><Ic n="edit" s={15} />{feel.rpe ? `Ressenti ${feel.rpe}/10` : 'Ressenti'}</button>
         {allBlocks.length > 0 && <button className="hf-btn" onClick={() => setModal('redo')}><Ic n="watch" s={15} />Refaire</button>}
-        <a className="hf-btn" href="#seances"><Ic n="left" s={15} />Journal</a>
       </div>
       {msg && <div className="hf-fade small" style={{ padding: '10px 14px', borderRadius: 14, background: 'rgba(201,242,107,0.14)', marginBottom: 12 }}>{msg}</div>}
 
@@ -222,7 +244,7 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
             </NotchCard>
           </div>
           <div className="ss-row">
-            <NotchCard notch="br" knob={{ label: 'Muscles travaillés', color: col, onClick: () => setModal('musc') }} inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
+            <NotchCard notch="br" knob={{ label: 'Muscles travaillés', color: col, onClick: () => setModal('musc') }} inner={{ padding: '20px 22px 56px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
               <Title icon="list" color={col} extra={prevSame ? <span className="small muted" style={{ marginRight: 4 }}>face au {parseDay(prevSame.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span> : undefined}>Séries{mainB.length ? ` · ${mainB.length} mouvements` : ''}</Title>
               {allBlocks.length === 0 ? <span className="small muted">{s.activities.some((x) => x.source === 'healthfit') ? 'Séance Apple Watch : pas de séries enregistrées.' : Object.keys(sets).length ? 'Pas de séries enregistrées pour cette séance.' : 'Chargement des séries…'}</span> : <>
                 <div className="ss-srow head"><span>Mouvement</span><span>Séries</span><span>Total</span><span>Évolution</span></div>

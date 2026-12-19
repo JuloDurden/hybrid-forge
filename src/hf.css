@@ -283,3 +283,5 @@ svg .hf-grow, svg .hf-growx { transform-box: fill-box; }
 }
 
 .osm-dark { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
+.ss-back { width: 52px; height: 52px; border-radius: 26px; background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; text-decoration: none; flex-shrink: 0; align-self: center; transition: transform .2s, background-color .2s; }
+.ss-back:hover { transform: translateX(-2px); background: var(--surface-2); }

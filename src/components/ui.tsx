@@ -200,5 +200,5 @@ export function useTheme() {
   return [mode, () => setMode((m) => (m === 'dark' ? 'light' : 'dark'))] as const
 }
 
-export const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)} min`)
+export const fmtMin = (m: number) => { const r = Math.round(m); return r >= 60 ? `${Math.floor(r / 60)} h ${String(r % 60).padStart(2, '0')}` : `${r} min` }
 export const fmtNum = (n: number | null | undefined) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR'))
