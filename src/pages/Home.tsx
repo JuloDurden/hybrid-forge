@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addDays, categorize, isoDay, mondayOf, parseDay, type Activity, type AppData, type Category } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, streak, targetOn, type RepsFile } from '../lib/reps'
-import { doneFor, fmtDone, sessionParts } from '../lib/sessionModel'
+import { doneFor, fmtDone, sessionImage, sessionParts } from '../lib/sessionModel'
 import { usePlan, type PlanCtx } from '../lib/usePlan'
 import type { Instance, Kind } from '../lib/plans'
 import { WMOVES } from '../lib/wod'
@@ -21,7 +21,6 @@ const READY: Record<string, string> = { POOR: 'Faible', LOW: 'Basse', MODERATE: 
 const FEED: Record<string, string> = { BOOSTED_BY_NAPPING: 'aidée par la sieste', GOOD_SLEEP: 'bon sommeil', POOR_SLEEP: 'sommeil court', HIGH_STRESS: 'stress élevé', LOW_HRV: 'HRV basse' }
 const hm = (s?: number | null) => (s ? `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}` : '–')
 const PULL_IMG = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Pullups/1.jpg'
-const imgOf = (lib?: string | null) => (lib && !lib.includes(':') ? `https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/${lib}/1.jpg` : null)
 
 type ModalKey = 'act' | 'sleep' | 'forme' | 'pas' | 'stress' | 'recup' | 'quick' | 'energie' | null
 
@@ -277,7 +276,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
     ),
   }
 
-  const mainImg = inst?.t.kind === 'pull' ? PULL_IMG : imgOf(main?.items.map((i) => i.libId).find((l) => imgOf(l))) ?? PULL_IMG
+  const mainImg = inst ? sessionImage(inst.t, parts) : PULL_IMG
   const heroInner = (
     <>
       <img src={mainImg} alt="" style={{ objectPosition: wide ? '21% 0%' : '50% 30%' }} />

@@ -83,3 +83,14 @@ export function fmtDone(key: string, d: { reps: number[]; kg: number[] } | null,
   const reps = key === 'reverse-lunge' || key === 'lunge' ? d.reps.map((r) => Math.round(r / 2)).join(' · ') + ' / côté' : d.reps.join(' · ')
   return reps + load
 }
+
+const FEDB = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises'
+const PULL_IMG = `${FEDB}/Pullups/1.jpg`
+const fedbImg = (lib?: string | null) => (lib && !lib.includes(':') ? `${FEDB}/${lib}/1.jpg` : null)
+
+/** Image mise en avant d'une séance (accueil, carte détail du plan) : première photo de la partie principale. */
+export function sessionImage(t: { kind: string }, parts: { key: string; items: { libId?: string | null }[] }[]): string {
+  if (t.kind === 'pull') return PULL_IMG
+  const main = parts.find((p) => p.key === 'main') ?? parts.find((p) => p.key !== 'warm' && p.key !== 'cool')
+  return fedbImg(main?.items.map((i) => i.libId).find((l) => fedbImg(l))) ?? PULL_IMG
+}
