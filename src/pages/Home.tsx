@@ -103,6 +103,28 @@ function Bars({ vals, h, color, max, gap = 3 }: { vals: { v: number; c?: string 
   )
 }
 
+/** Stress sur la journée entière : 48 créneaux de 30 min, vides pour les heures à venir, pour que l'axe des heures tombe juste. */
+function daySlots(pts: { t: string; v: number }[]): { v: number; c?: string }[] {
+  const out: { v: number; c?: string }[] = Array.from({ length: 48 }, () => ({ v: 0, c: 'transparent' }))
+  for (const x of pts) {
+    const [h, m] = x.t.split(':').map(Number)
+    const i = h * 2 + (m >= 30 ? 1 : 0)
+    if (i >= 0 && i < 48) out[i] = { v: x.v, c: scol(x.v) }
+  }
+  return out
+}
+
+function HourAxis({ step = 6 }: { step?: number }) {
+  const hours = Array.from({ length: 24 / step + 1 }, (_, k) => k * step)
+  return (
+    <div aria-hidden="true" className="small muted" style={{ position: 'relative', height: 16, fontSize: 11 }}>
+      {hours.map((h) => (
+        <span key={h} style={{ position: 'absolute', whiteSpace: 'nowrap', left: `${(h / 24) * 100}%`, transform: h === 0 ? 'none' : h === 24 ? 'translateX(-100%)' : 'translateX(-50%)' }}>{h} h</span>
+      ))}
+    </div>
+  )
+}
+
 /** Dernière fois qu'un mouvement a été fait dans le plan (séries Garmin des séances faites). */
 export function useLastTime(ctx: PlanCtx, before: string) {
   return (key: string) => {
@@ -156,7 +178,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
   const heroPath = useMemo(() => wide ? shapePath([[344 * sx + 14 * (sx - 1), 0], [718 * sx, 0], [718 * sx, 912 * sy], [0, 912 * sy], [0, 610 * sy], [344 * sx + 14 * (sx - 1), 610 * sy]]) : '', [wide, sx, sy])
 
   const hrvLow = hd.hrv != null && hd.hrvBaseLow != null && hd.hrv < hd.hrvBaseLow
-  const stressPts = (intra.stress ?? []).map((x) => ({ v: x.v, c: scol(x.v) }))
+  const stressPts = daySlots(intra.stress ?? [])
   const nowH = new Date().getHours()
   const stepsPts = (intra.steps ?? []).filter((x) => x.h <= nowH).map((x) => ({ v: x.n }))
   const weekInt = week.days.reduce((s, d) => s + (data.health[d]?.intensityMin ?? 0), 0)
@@ -217,7 +239,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
       <NotchCard notch="tr" knob={{ label: 'Détail du stress', color: ACC.stress, onClick: () => setModal('stress') }} inner={{ padding: 20, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
         <Title icon="wave" color={ACC.stress}>Stress</Title>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 38, fontWeight: 600, lineHeight: 1 }}>{hd.stressAvg ?? '–'}</span><span className="small muted">moyen du jour</span></div>
-        <Bars vals={stressPts} h={Math.max(50, 90 * (sy || 1))} max={80} gap={2} />
+        <div><Bars vals={stressPts} h={Math.max(44, 80 * (sy || 1))} max={80} gap={1} /><HourAxis /></div>
         <Legend items={[['Repos', '#60A5FA'], ['Faible', '#FDBA74'], ['Moyen', '#FB923C'], ['Élevé', '#EA580C']]} />
       </NotchCard>
     ),
@@ -280,7 +302,9 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
         </div>
       )}
       {inst.note && !prop && <div style={{ display: 'flex', gap: 8, fontSize: 13, padding: '10px 12px', borderRadius: 14, background: 'rgba(255,255,255,0.1)' }}><Ic n="spark" s={15} c="#FF8A2A" />{inst.note}</div>}
-      <a className="hf-go" href="#jour"><Ic n="play" s={18} c="#fff" />Commencer la séance</a>
+      {inst.activity && (inst.status === 'ok' || inst.status === 'warn')
+        ? <a className="hf-go done" href={`#seances/${inst.activity.id}`}><Ic n="chart" s={18} c="#fff" />Voir les stats de la séance</a>
+        : <a className="hf-go" href="#jour"><Ic n="play" s={18} c="#fff" />Commencer la séance</a>}
     </>
   )
 
@@ -374,7 +398,7 @@ function HomeModals({ config, modal, close, data, today, week, qToday, target, q
         <MCard><span className="hf-lab">Aujourd'hui</span><MRow a="Distance" b={hd.distanceM != null ? `${(hd.distanceM / 1000).toFixed(1).replace('.', ',')} km` : '–'} /><MRow a="Étages montés" b={hd.floors ?? '–'} /><MRow a="Marche avec Willow" b={walksToday ? fmtMin(walksToday) : '–'} c="#5EEAD4" /><MRow a="Temps assis" b={hd.sedentaryS ? hm(hd.sedentaryS) : '–'} c="var(--muted)" /></MCard>
       </Modal>
       <Modal open={modal === 'stress'} onClose={close} title="Stress" icon="wave" color={ACC.stress}>
-        <MCard><div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 44, fontWeight: 600, lineHeight: 1 }}>{hd.stressAvg ?? '–'}</span><span className="muted">moyenne du jour</span></div><Bars vals={(intra.stress ?? []).map((x) => ({ v: x.v, c: scol(x.v) }))} h={140} max={90} gap={2} /><div className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}><span>0 h</span><span>maintenant</span></div></MCard>
+        <MCard><div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 44, fontWeight: 600, lineHeight: 1 }}>{hd.stressAvg ?? '–'}</span><span className="muted">moyenne du jour</span></div><div><Bars vals={daySlots(intra.stress ?? [])} h={140} max={90} gap={1} /><HourAxis step={3} /></div></MCard>
         <MCard><span className="hf-lab">Répartition</span>{([['Repos', hd.stressRestS, '#60A5FA'], ['Faible', hd.stressLowS, '#FDBA74'], ['Moyen', hd.stressMedS, '#FB923C'], ['Élevé', hd.stressHighS, '#EA580C']] as [string, number | null | undefined, string][]).map(([a, s, c]) => <MRow key={a} a={<><Dot c={c} />{a}</>} b={s != null ? hm(s) : '–'} />)}</MCard>
         {peak && <MCard><span className="hf-lab">Pic</span><MRow a="Plus haut" b={hd.stressMax ?? peak.v} c="#FB923C" n={`vers ${peak.t}`} /></MCard>}
       </Modal>

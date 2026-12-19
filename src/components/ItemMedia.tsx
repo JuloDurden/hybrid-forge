@@ -27,7 +27,7 @@ export function ItemMedia({ config, it, h, big, icon = 'dumb', color = 'var(--mu
   if (v.video && videoFirst) return <div style={{ borderRadius: big ? 16 : 12, overflow: 'hidden' }}><DemoVideo url={v.video} /></div>
   if (v.img?.length) return (
     <div className={`sj-media${big ? ' big' : ''}`} style={{ gridTemplateColumns: `repeat(${Math.min(2, v.img.length)}, minmax(0, 1fr))`, height: h }}>
-      {v.img.slice(0, 2).map((s, k) => <img key={s} src={s} alt={k ? '' : `${it.name}, position de départ`} loading="lazy" />)}
+      {v.img.slice(0, 2).map((s, k) => <img key={s} src={s} alt={k ? '' : `${it.name}, position de départ`} loading="lazy" style={s.includes('movekit.com') ? { objectFit: 'contain', background: '#E8E8E8' } : undefined} />)}
     </div>
   )
   const yt = v.video?.match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/)?.[1]

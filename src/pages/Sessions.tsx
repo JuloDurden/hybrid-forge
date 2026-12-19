@@ -22,12 +22,12 @@ const sessName = (s: Session, rules: Profile['activityRules'] | undefined) =>
 
 interface Lib { rev: Map<string, Movement>; fr: Record<string, string>; hist: Record<string, ExerciseHistory> }
 
-export function Sessions({ config, data }: { config: RepoConfig; data: AppData }) {
+export function Sessions({ config, data, initial }: { config: RepoConfig; data: AppData; initial?: string }) {
   const rules = data.profile?.activityRules
   const [filter, setFilter] = useState<Filter>('all')
   const [showWalks, setShowWalks] = useState(false)
   const [month, setMonth] = useState(() => data.activities.find((a) => categorize(a, rules) !== 'walk')?.start.slice(0, 7) ?? isoDay(new Date()).slice(0, 7))
-  const [sel, setSel] = useState<string | null>(null)
+  const [sel, setSel] = useState<string | null>(initial ?? null)
   const [lib, setLib] = useState<Lib | null>(null)
   const [feel, setFeel] = useState<Record<string, Feel>>({})
   const feelSha = useRef<string | null>(null)
@@ -61,8 +61,8 @@ export function Sessions({ config, data }: { config: RepoConfig; data: AppData }
     try { feelSha.current = await saveFeel(config, next, feelSha.current, `ressenti ${id}`) } catch { /* nouvel essai au prochain changement */ }
   }
 
-  const selected = sel ? all.find((s) => sid(s) === sel) : null
-  if (selected) return <Detail s={selected} config={config} data={data} lib={lib} feel={feel[sid(selected)] ?? {}} onFeel={(f) => saveOneFeel(sid(selected), f)} plan={plan} onBack={() => setSel(null)} />
+  const selected = sel ? all.find((s) => sid(s) === sel) ?? all.find((s) => s.activities.some((a) => String(a.id) === sel)) : null
+  if (selected) return <Detail s={selected} config={config} data={data} lib={lib} feel={feel[sid(selected)] ?? {}} onFeel={(f) => saveOneFeel(sid(selected), f)} plan={plan} onBack={() => { setSel(null); if (initial) window.location.hash = '#seances' }} />
 
   // ---- colonne de droite : mois
   const train = inMonth.filter((s) => s.category !== 'walk')

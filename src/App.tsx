@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Layout } from './components/Layout'
+import { Layout, type SyncState } from './components/Layout'
 import { loadAll, type AppData } from './lib/data'
-import { consumeConnectLink, GitHubError, loadConfig, readJson, triggerSync, type RepoConfig } from './lib/github'
+import { consumeConnectLink, GitHubError, loadConfig, readJson, runSync, type RepoConfig } from './lib/github'
 import { registerCustomMoves } from './lib/wod'
 
 consumeConnectLink()
@@ -30,6 +30,7 @@ export default function App() {
   const route = useRoute()
   const [config, setConfig] = useState<RepoConfig | null>(() => loadConfig())
   const [data, setData] = useState<AppData | null>(null)
+  const [sync, setSync] = useState<SyncState>({ state: 'idle' })
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async (c: RepoConfig) => {
@@ -46,7 +47,8 @@ export default function App() {
     if (config) refresh(config)
   }, [config, refresh])
 
-  const effectiveRoute = !config ? 'reglages' : route
+  const [base, param] = route.split('/')
+  const effectiveRoute = !config ? 'reglages' : base
 
   let content
   if (effectiveRoute === 'reglages') {
@@ -60,9 +62,9 @@ export default function App() {
   } else if (effectiveRoute === 'stats') {
     content = <Stats config={config!} data={data} />
   } else if (effectiveRoute === 'seances') {
-    content = <Sessions config={config!} data={data} />
+    content = <Sessions key={param ?? ''} config={config!} data={data} initial={param} />
   } else if (effectiveRoute === 'plan') {
-    content = <PlanPage config={config!} data={data} />
+    content = <PlanPage key={param ?? ''} config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'wod') {
     content = <WodPage config={config!} data={data} />
   } else if (effectiveRoute === 'mobilite') {
@@ -81,7 +83,14 @@ export default function App() {
   // vue plein écran pour l'iPad, sans menu
   if (effectiveRoute === 'jour' && data && !error) return <Today config={config!} data={data} />
 
-  const onSync = () => { if (!config) return; triggerSync(config).then(() => window.setTimeout(() => refresh(config), 120000)).catch(() => {}) }
+  const onSync = () => {
+    if (!config || sync.state === 'run') return
+    setSync({ state: 'run' })
+    runSync(config).then((res) => {
+      if (res === 'ok') { refresh(config); setSync({ state: 'ok' }); window.setTimeout(() => setSync({ state: 'idle' }), 6000) }
+      else setSync({ state: 'err', msg: res })
+    }).catch(() => setSync({ state: 'err', msg: 'Pas de réponse de GitHub (connexion ?).' }))
+  }
   const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan'
-  return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
+  return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync} sync={sync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
 }

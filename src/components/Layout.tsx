@@ -16,7 +16,9 @@ const TOOLS: { to: string; label: string; icon: IconName }[] = [
   { to: 'jour', label: 'Séance du jour (iPad)', icon: 'watch' },
 ]
 
-export function Layout({ route, syncedAt, onSync, children }: { route: string; syncedAt?: string; onSync?: () => void; children: ReactNode }) {
+export type SyncState = { state: 'idle' | 'run' | 'ok' | 'err'; msg?: string }
+
+export function Layout({ route, syncedAt, onSync, sync = { state: 'idle' }, children }: { route: string; syncedAt?: string; onSync?: () => void; sync?: SyncState; children: ReactNode }) {
   const [mode, toggle] = useTheme()
   return (
     <div className="hf-shell">
@@ -36,7 +38,11 @@ export function Layout({ route, syncedAt, onSync, children }: { route: string; s
             {TABS.map((t) => <a key={t.to} href={`#${t.to}`} className={route === t.to ? 'on' : ''} aria-current={route === t.to ? 'page' : undefined}>{t.label}</a>)}
           </nav>
           <div style={{ flex: 1 }} />
-          <button className="hf-sync" onClick={onSync} title="Lancer une synchro Garmin"><Ic n="sync" s={15} c="var(--lime)" />Synchro {relativeTime(syncedAt)}</button>
+          <button className={`hf-sync ${sync.state}`} onClick={onSync} disabled={sync.state === 'run'} aria-live="polite"
+            title={sync.state === 'err' ? sync.msg : sync.state === 'run' ? 'Synchro en cours (1 à 3 min)' : 'Lancer une synchro Garmin'}>
+            <Ic n="sync" s={15} c={sync.state === 'err' ? 'var(--bad, #ff5a5a)' : 'var(--lime)'} />
+            {sync.state === 'run' ? 'Synchro en cours…' : sync.state === 'ok' ? 'Synchro terminée' : sync.state === 'err' ? 'Synchro impossible' : `Synchro ${relativeTime(syncedAt)}`}
+          </button>
           <button className="hf-toggle" onClick={toggle} aria-label={mode === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}>
             <span className="k"><Ic n={mode === 'dark' ? 'moon' : 'sun'} s={14} c="#fff" /></span>
           </button>

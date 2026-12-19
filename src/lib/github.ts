@@ -91,6 +91,26 @@ export async function readJson<T>(c: RepoConfig, path: string, fallback: T): Pro
 }
 
 /** Déclenche le workflow de synchro (nécessite la permission Actions : write sur le jeton). */
+/** Lance la synchro et attend la fin du run GitHub Actions. Renvoie 'ok', ou un message d'erreur lisible. */
+export async function runSync(c: RepoConfig, onStart?: () => void): Promise<'ok' | string> {
+  const t0 = Date.now() - 15000
+  const r = await fetch(`${API}/repos/${c.owner}/${c.repo}/actions/workflows/sync.yml/dispatches`, {
+    method: 'POST', headers: { ...headers(c), 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
+  })
+  if (r.status === 403 || r.status === 404) return 'Le jeton n\'a pas le droit de lancer la synchro (permission Actions : Read and write).'
+  if (r.status !== 204) return `GitHub a refusé la demande (erreur ${r.status}).`
+  onStart?.()
+  for (let i = 0; i < 48; i++) { // 8 minutes au plus
+    await new Promise((ok) => setTimeout(ok, 10000))
+    const q = await fetch(`${API}/repos/${c.owner}/${c.repo}/actions/workflows/sync.yml/runs?per_page=3&event=workflow_dispatch`, { headers: headers(c), cache: 'no-store' })
+    if (!q.ok) continue
+    const run = ((await q.json()).workflow_runs as { status: string; conclusion: string | null; created_at: string }[])
+      .find((x) => Date.parse(x.created_at) >= t0)
+    if (run?.status === 'completed') return run.conclusion === 'success' ? 'ok' : 'La synchro a échoué côté GitHub (voir l\'onglet Actions du dépôt de données).'
+  }
+  return 'La synchro prend plus de 8 minutes : les données arriveront au prochain rafraîchissement.'
+}
+
 export async function triggerSync(c: RepoConfig): Promise<boolean> {
   const r = await fetch(`${API}/repos/${c.owner}/${c.repo}/actions/workflows/sync.yml/dispatches`, {
     method: 'POST',
