@@ -9,7 +9,7 @@ import { Library } from './pages/Library'
 import { Mobility } from './pages/Mobility'
 import { WodPage } from './pages/Wod'
 import { PlanPage } from './pages/PlanPage'
-import { Sessions } from './pages/Sessions'
+import { Journal } from './pages/Journal'
 import { Stats } from './pages/Stats'
 import { Settings } from './pages/Settings'
 import { Home } from './pages/Home'
@@ -62,7 +62,7 @@ export default function App() {
   } else if (effectiveRoute === 'stats') {
     content = <Stats config={config!} data={data} />
   } else if (effectiveRoute === 'seances') {
-    content = <Sessions key={param ?? ''} config={config!} data={data} initial={param} />
+    content = <Journal key={param ?? ''} config={config!} data={data} initial={param} />
   } else if (effectiveRoute === 'plan') {
     content = <PlanPage key={param ?? ''} config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'wod') {
@@ -91,6 +91,6 @@ export default function App() {
       else setSync({ state: 'err', msg: res })
     }).catch(() => setSync({ state: 'err', msg: 'Pas de réponse de GitHub (connexion ?).' }))
   }
-  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan'
+  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances'
   return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync} sync={sync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
 }

@@ -2,6 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 
 // ---------- Icônes (traits) ----------
 export const ICONS = {
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
+  battery: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M7 10v4M11 10v4"/>',
+  gauge: '<path d="M4 15a8 8 0 0 1 16 0"/><path d="M12 15l4-5"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+
   arrow: '<path d="M7 17L17 7M9 7h8v8"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',

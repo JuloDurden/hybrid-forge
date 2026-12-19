@@ -13,7 +13,7 @@ export function blocks(sets: SetRow[]): ExerciseBlock[] {
   const out: ExerciseBlock[] = []
   for (const s of sets) {
     if (s.type !== 'ACTIVE') continue
-    const key = s.category && s.exercise ? `${s.category}/${s.exercise}` : 'INCONNU'
+    const key = s.category && s.exercise ? `${s.category}/${s.exercise}` : s.category ? `${s.category}/${s.category}` : 'INCONNU'
     const last = out[out.length - 1]
     if (last && last.key === key) last.sets.push(s)
     else {
@@ -116,4 +116,16 @@ export function hrDrift(laps: Lap[]): { value: number } | { reason: string } | n
   if (!half[0].t || !half[1].t) return null
   const ef = half.map((x) => (x.d / x.t) / (x.hb / x.t))
   return { value: Math.round(((ef[0] - ef[1]) / ef[0]) * 1000) / 10 }
+}
+
+/** Séries temporelles (~400 points) et tracé GPS d'une séance (data/activities/details/<id>.json). */
+export interface Details {
+  series: Partial<Record<'t' | 'hr' | 'spd' | 'cad' | 'ele' | 'resp' | 'pow' | 'sta' | 'staA' | 'bb' | 'dist' | 'gct' | 'vo', (number | null)[]>>
+  track: [number, number][]
+}
+const detailsCache = new Map<string, Promise<Details | null>>()
+export function loadDetails(c: RepoConfig, id: Activity['id']): Promise<Details | null> {
+  const k = String(id)
+  if (!detailsCache.has(k)) detailsCache.set(k, readJson<Details | null>(c, `data/activities/details/${k}.json`, null).catch(() => null))
+  return detailsCache.get(k)!
 }

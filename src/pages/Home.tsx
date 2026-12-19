@@ -12,7 +12,7 @@ import { Dot, fmtMin, fmtNum, Gauge, Ic, Legend, MCard, Modal, MRow, NotchCard, 
 // ---------- Couleurs ----------
 export const ACT: [string, string][] = [['Muscu', '#ED4F01'], ['WOD', '#F472B6'], ['Course', '#60A5FA'], ['Mobilité', '#A78BFA'], ['Marche · Willow', '#5EEAD4']]
 export const ACT_COL = Object.fromEntries(ACT) as Record<string, string>
-const CAT_ACT: Partial<Record<Category, string>> = { strength: 'Muscu', wod: 'WOD', run: 'Course', mobility: 'Mobilité', warmup: 'Mobilité', walk: 'Marche · Willow' }
+export const CAT_ACT: Partial<Record<Category, string>> = { strength: 'Muscu', wod: 'WOD', run: 'Course', mobility: 'Mobilité', warmup: 'Mobilité', walk: 'Marche · Willow' }
 export const KIND_ACT: Record<Kind, string> = { strength: 'Muscu', pull: 'Muscu', wod: 'WOD', run: 'Course', long: 'Course', mobility: 'Mobilité', rehab: 'Mobilité' }
 const ACC = { sleep: '#93C5FD', forme: '#FF8B2B', pas: '#5EEAD4', stress: '#FBBF24', recup: '#C8F26A', energie: '#FB7185', seance: '#FF8B2B', act: '#F5F5F4' }
 const STAGE = { awake: ['Éveil', '#F87171'], rem: ['Paradoxal', '#A78BFA'], light: ['Léger', '#60A5FA'], deep: ['Profond', '#4F46E5'] } as const

@@ -20,6 +20,13 @@ export interface Activity {
   hrZonesS: (number | null)[]
   vo2max?: number | null
   source: 'garmin' | 'healthfit'
+  // résumé enrichi (synchro du 19/12) : absent = non enregistré par la montre
+  bbChange?: number; waterMl?: number; respAvg?: number; respMax?: number; modMin?: number; vigMin?: number
+  avgSpeed?: number; maxSpeed?: number; elevationGainM?: number | null; elevLossM?: number; minElevM?: number; maxElevM?: number
+  avgCadence?: number | null; maxCadence?: number; strideCm?: number; vertOscCm?: number; gctMs?: number; vertRatio?: number
+  avgPower?: number; maxPower?: number; normPower?: number; staminaStart?: number; staminaEnd?: number; staminaMin?: number
+  tempMin?: number; tempMax?: number; steps?: number; sets?: number; reps?: number; teMsg?: string; anTeMsg?: string
+  location?: string; lat?: number; lon?: number
 }
 
 export interface HealthDay {
@@ -69,7 +76,14 @@ export interface Intraday {
   sleep?: { start: string | null; end: string | null; awakeS?: number | null; lightS?: number | null; levels: { s: string; e: string; l: 'deep' | 'light' | 'rem' | 'awake'; m: number }[] }
 }
 
+export interface LoadBalance {
+  monthlyLoadAerobicLow: number; monthlyLoadAerobicLowTargetMin: number; monthlyLoadAerobicLowTargetMax: number
+  monthlyLoadAerobicHigh: number; monthlyLoadAerobicHighTargetMin: number; monthlyLoadAerobicHighTargetMax: number
+  monthlyLoadAnaerobic: number; monthlyLoadAnaerobicTargetMin: number; monthlyLoadAnaerobicTargetMax: number
+}
+
 export interface Status {
+  loadBalance?: LoadBalance
   vo2max?: number | null
   vo2maxDate?: string | null
   loadBalancePhrase?: string | null
