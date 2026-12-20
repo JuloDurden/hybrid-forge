@@ -259,8 +259,8 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
       )}
 
       <Modal open={modal === 'feel'} onClose={() => setModal(null)} title="Ressenti" icon="edit" color="#FF8B2B">
-        <MCard><span className="hf-lab">Difficulté (RPE)</span><div className="pain-pick">{Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <button key={n} className={feel.rpe === n ? 'on' : ''} onClick={() => saveF({ ...feel, rpe: n })}>{n}</button>)}</div></MCard>
-        <MCard><span className="hf-lab">Douleur sciatique pendant ou après</span><div className="pain-pick">{Array.from({ length: 11 }, (_, i) => i).map((n) => <button key={n} className={feel.pain === n ? 'on' : ''} onClick={() => saveF({ ...feel, pain: n })}>{n}</button>)}</div></MCard>
+        <MCard><span className="hf-lab">Difficulté (RPE)</span><div className="pain-pick">{Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <button key={n} aria-pressed={feel.rpe === n} style={feel.rpe === n ? { background: n <= 4 ? '#C8F26A' : n <= 7 ? '#FDBA74' : '#F87171', color: '#0F0F11' } : undefined} onClick={() => saveF({ ...feel, rpe: n })}>{n}</button>)}</div></MCard>
+        <MCard><span className="hf-lab">Douleur sciatique pendant ou après</span><div className="pain-pick">{Array.from({ length: 11 }, (_, i) => i).map((n) => <button key={n} aria-pressed={feel.pain === n} style={feel.pain === n ? { background: n <= 2 ? '#C8F26A' : n <= 4 ? '#FDBA74' : '#F87171', color: '#0F0F11' } : undefined} onClick={() => saveF({ ...feel, pain: n })}>{n}</button>)}</div></MCard>
         <MCard><span className="hf-lab">Note</span><textarea className="textarea" rows={3} placeholder="Ex. garder 20 kg la prochaine fois" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== (feel.note ?? '') && saveF({ ...feel, note })} /></MCard>
       </Modal>
       <Modal open={modal === 'redo'} onClose={() => setModal(null)} title="Refaire cette séance" icon="watch" color="#FF8B2B">
