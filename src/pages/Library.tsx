@@ -21,6 +21,7 @@ const PAGE = 48
 const fmtDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
 const kg = (v: number | null | undefined) => (v ? `${String(v).replace('.', ',')} kg` : 'PDC')
 
+const bw = (b: [number | null, number, number | null]) => (b[0] ? `${kg(b[1])} × ${b[0]}` : `${kg(b[1])} · ${Math.round(b[2] ?? 0)} s`)
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Libellé Garmin d'un exercice (traduit si possible). */
@@ -185,7 +186,7 @@ export function Library({ config }: { config: RepoConfig }) {
                 <button key={k} className="bib-mn" style={{ animationDelay: `${150 + i * 40}ms` }} onClick={() => setSel(m ? { kind: 'movement', id: m.id } : { kind: 'history', key: k })}>
                   <span className="im"><Thumb m={m} /></span>
                   <span className="tx"><b>{m ? displayName(m, lang) : prettyGarmin(k, d, lang === 'fr')}</b><span>{h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''}</span>
-                    {(h.bestWeight || h.bestReps) && <span className="best"><Ic n="star" s={12} c="#FBBF24" />{h.bestWeight ? `${kg(h.bestWeight[1])} × ${h.bestWeight[0]}` : `${h.bestReps} reps`}</span>}</span>
+                    {(h.bestWeight || h.bestReps) && <span className="best"><Ic n="star" s={12} c="#FBBF24" />{h.bestWeight ? bw(h.bestWeight) : `${h.bestReps} reps`}</span>}</span>
                   {!ok && <span className="warn">À vérifier</span>}
                 </button>
               ))}
@@ -247,7 +248,7 @@ export function Library({ config }: { config: RepoConfig }) {
                 <button key={k} className="bib-mn" style={{ animationDelay: `${Math.min(i, 24) * 22}ms` }} onClick={() => setSel({ kind: 'history', key: k })}>
                   <span className="im"><Thumb m={m} /></span>
                   <span className="tx"><b>{m ? displayName(m, lang) : prettyGarmin(k, d, lang === 'fr')}</b><span>{h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''} · {fmtDate(h.lastDate)}</span>
-                    {(h.bestWeight || h.bestReps) && <span className="best"><Ic n="star" s={12} c="#FBBF24" />{h.bestWeight ? `${kg(h.bestWeight[1])} × ${h.bestWeight[0]}` : `${h.bestReps} reps`}</span>}</span>
+                    {(h.bestWeight || h.bestReps) && <span className="best"><Ic n="star" s={12} c="#FBBF24" />{h.bestWeight ? bw(h.bestWeight) : `${h.bestReps} reps`}</span>}</span>
                   {!ok && <span className="warn">À vérifier</span>}
                 </button>
               ))}
@@ -412,7 +413,7 @@ function HistoryTable({ h, title }: { h: ExerciseHistory; title: string }) {
     <div className="bib-hist">
       <span className="hf-lab">{title} · {h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''}</span>
       <div className="bib-hst">
-        <span><small>Meilleure série</small><b>{h.bestWeight ? `${kg(h.bestWeight[1])} × ${h.bestWeight[0]}` : h.bestReps ? `${h.bestReps} reps` : '–'}</b></span>
+        <span><small>Meilleure série</small><b>{h.bestWeight ? bw(h.bestWeight) : h.bestReps ? `${h.bestReps} reps` : '–'}</b></span>
         <span><small>Dernière fois</small><b>{fmtDate(h.lastDate)}</b></span>
       </div>
       {h.sessions.slice(0, 6).map((s) => {

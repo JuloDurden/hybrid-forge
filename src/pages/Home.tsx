@@ -19,7 +19,7 @@ const STAGE = { awake: ['Éveil', '#F87171'], rem: ['Paradoxal', '#A78BFA'], lig
 const scol = (v: number) => (v <= 25 ? '#60A5FA' : v <= 50 ? '#FDBA74' : v <= 75 ? '#FB923C' : '#EA580C')
 const READY: Record<string, string> = { POOR: 'Faible', LOW: 'Basse', MODERATE: 'Modérée', HIGH: 'Bonne', PRIME: 'Excellente' }
 const FEED: Record<string, string> = { BOOSTED_BY_NAPPING: 'aidée par la sieste', GOOD_SLEEP: 'bon sommeil', POOR_SLEEP: 'sommeil court', HIGH_STRESS: 'stress élevé', LOW_HRV: 'HRV basse' }
-const hm = (s?: number | null) => (s ? `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}` : '–')
+const hm = (s?: number | null) => { if (!s) return '–'; const m = Math.round(s / 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` }
 const PULL_IMG = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Pullups/1.jpg'
 
 type ModalKey = 'act' | 'sleep' | 'forme' | 'pas' | 'stress' | 'recup' | 'quick' | 'energie' | null

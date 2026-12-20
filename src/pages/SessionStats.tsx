@@ -7,7 +7,7 @@ import { addDays, categorize, isoDay, parseDay, type Activity, type AppData, typ
 import { writeJson, type RepoConfig } from '../lib/github'
 import { buildReverse, loadLibraryData, type ExerciseHistory, type Movement, type Overrides } from '../lib/library'
 import type { Instance } from '../lib/plans'
-import { blocks, fmtKg, loadDetails, loadFeel, loadLaps, loadSets, redoSteps, saveFeel, topSet, trend, volume, type Details, type ExerciseBlock, type Feel, type Lap, type SetRow, type Trend } from '../lib/sessions'
+import { blocks, fmtKg, loadCorrections, loadDetails, loadFeel, loadLaps, loadSets, redoSteps, saveFixes, type SetFix, saveFeel, topSet, trend, volume, type Details, type ExerciseBlock, type Feel, type Lap, type SetRow, type Trend } from '../lib/sessions'
 import { loadMine, roundMoves, saveMine, WMOVES, type Wod } from '../lib/wod'
 import { ACT_COL } from './Home'
 import { actOf, DETAILS_SINCE, mainAct, sessTitle, te, ZC, ZoneBar } from './Journal'
@@ -37,6 +37,7 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   const hrMax = data.profile?.athlete.hrMax ?? 186
   const [det, setDet] = useState<Details | null | undefined>(undefined)
   const [sets, setSets] = useState<Record<string, SetRow[]>>({})
+  const [fixB, setFixB] = useState<Block | null>(null)
   const [laps, setLaps] = useState<Lap[] | null>(null)
   const [lib, setLib] = useState<Lib | null>(null)
   const [feelAll, setFeelAll] = useState<Record<string, Feel>>({})
@@ -71,9 +72,9 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   const isTrack = !!det?.track?.length
   // charges prévues par le plan (exercice Garmin -> kg), pour les séries où la montre n'a pas relevé de charge
   const planKg = useMemo(() => {
-    const m = new Map<string, number>()
+    const m = new Map<string, { kg: number | null; m: number | null }>()
     const w = inPlan?.t.wod
-    if (w?.moves) for (const r of roundMoves({ id: 'p', name: '', format: 'sets', ...w } as Wod, 'rx')) if (r.load && r.def.garmin) m.set(r.def.garmin, r.load)
+    if (w?.moves) for (const r of roundMoves({ id: 'p', name: '', format: 'sets', ...w } as Wod, 'rx')) if (r.def.garmin) m.set(r.def.garmin, { kg: r.load ?? null, m: r.def.unit === 'm' ? r.amount : null })
     return m
   }, [inPlan])
   const sum = (f: (x: Activity) => number | null | undefined) => s.activities.reduce((t, x) => t + (f(x) ?? 0), 0)
@@ -255,9 +256,9 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
               <Title icon="list" color={col} extra={prevSame ? <span className="small muted" style={{ marginRight: 4 }}>face au {parseDay(prevSame.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span> : undefined}>Séries{mainB.length ? ` · ${mainB.length} mouvements` : ''}</Title>
               {allBlocks.length === 0 ? <span className="small muted">{s.activities.some((x) => x.source === 'healthfit') ? 'Séance Apple Watch : pas de séries enregistrées.' : Object.keys(sets).length ? 'Pas de séries enregistrées pour cette séance.' : 'Chargement des séries…'}</span> : <>
                 <div className="ss-srow head"><span>Mouvement</span><span>Séries</span><span>Total</span><span>Évolution</span></div>
-                {mainB.map((b, i) => <SetRowView key={i} b={b} name={nameOf(b.key)} lib={lib} date={s.start.slice(0, 10)} planKg={planKg.get(b.key)} />)}
+                {mainB.map((b, i) => <SetRowView key={i} b={b} name={nameOf(b.key)} lib={lib} date={s.start.slice(0, 10)} planKg={planKg.get(b.key)?.kg ?? undefined} onFix={() => setFixB(b)} />)}
                 {restB.length > 0 && <button className="ss-fold" onClick={() => setOpenRest(!openRest)} aria-expanded={openRest}><Ic n="chev" s={15} />{openRest ? 'Replier' : 'Déplier'} l'échauffement et le retour au calme · {restB.length} mouvements</button>}
-                {openRest && restB.map((b, i) => <SetRowView key={'r' + i} b={b} name={nameOf(b.key)} lib={lib} date={s.start.slice(0, 10)} planKg={planKg.get(b.key)} />)}
+                {openRest && restB.map((b, i) => <SetRowView key={'r' + i} b={b} name={nameOf(b.key)} lib={lib} date={s.start.slice(0, 10)} planKg={planKg.get(b.key)?.kg ?? undefined} onFix={() => setFixB(b)} />)}
               </>}
             </NotchCard>
             {impact}
@@ -287,6 +288,21 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
       <Modal open={modal === 'curves'} onClose={() => setModal(null)} title="Dans le temps" icon="wave" color="#F87171" wide>
         <MCard><Curves ser={ser} hrMax={hrMax} tall /></MCard>
       </Modal>
+      {fixB && (
+        <Modal open onClose={() => setFixB(null)} title={`Corriger · ${nameOf(fixB.key)}`} icon="edit" color={col}>
+          <FixSets b={fixB} plan={planKg.get(fixB.key)} onCancel={() => setFixB(null)} onSave={async (fx) => {
+            const id = fixB.act.id
+            const cur = (await loadCorrections(config)).data[String(id)] ?? {}
+            const next = { ...cur }
+            for (const x of fixB.sets) delete next[x.start]
+            Object.assign(next, fx)
+            await saveFixes(config, id, next)
+            const r = await loadSets(config, id)
+            setSets((m) => ({ ...m, [String(id)]: r }))
+            setFixB(null)
+          }} />
+        </Modal>
+      )}
       <Modal open={modal === 'laps'} onClose={() => setModal(null)} title="Tours" icon="list" color="#5EEAD4">
         <MCard><Splits laps={laps?.length ? laps : kmSplits(ser)} /></MCard>
       </Modal>
@@ -297,20 +313,79 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   )
 }
 
-function SetRowView({ b, name, lib, date, planKg }: { b: Block; name: string; lib: Lib | null; date: string; planKg?: number }) {
+function SetRowView({ b, name, lib, date, planKg, onFix }: { b: Block; name: string; lib: Lib | null; date: string; planKg?: number; onFix: () => void }) {
   const tr = lib && b.key !== 'INCONNU' ? trend(b.key, b.sets, date, lib.hist) : null
   const reps = b.sets.reduce((t, x) => t + (x.reps ?? 0), 0)
   const v = volume(b.sets)
-  const top = topSet(b.sets)
   const timed = b.sets.every((x) => !x.reps)
   const secs = Math.round(b.sets.reduce((t, x) => t + (x.durationS ?? 0), 0))
+  const dist = b.sets.reduce((t, x) => t + (x.distanceM ?? 0), 0)
+  const kgs = b.sets.map((x) => x.weightKg ?? 0).filter((x) => x > 0)
+  const maxKg = kgs.length ? Math.max(...kgs) : 0
+  const fixed = b.sets.some((x) => x.fixed)
+  const sub = maxKg ? `${fmtKg(maxKg)} kg${timed ? ' · en temps' : ''}` : timed ? (planKg ? `en temps · ${fmtKg(planKg)} kg prévus` : 'en temps') : planKg ? `${fmtKg(planKg)} kg prévus · charge non relevée` : `${b.sets.length} séries · charge non relevée`
+  const chip = (x: SetRow) => {
+    const amt = x.reps ? String(x.reps) : x.distanceM ? `${x.distanceM} m` : `${Math.round(x.durationS ?? 0)} s`
+    return x.weightKg ? `${amt}×${fmtKg(x.weightKg)}` : amt
+  }
   return (
-    <div className="ss-srow">
-      <span className="nm"><b>{name}</b><small>{top.w ? `${fmtKg(top.w)} kg` : timed ? (planKg ? `en temps · ${fmtKg(planKg)} kg prévus` : 'en temps') : planKg ? `${fmtKg(planKg)} kg prévus · charge non relevée` : `${b.sets.length} séries · charge non relevée`}</small></span>
-      <span className="chips">{b.sets.map((x, i) => <i key={i}>{x.reps ? (x.weightKg ? `${x.reps}×${fmtKg(x.weightKg)}` : x.reps) : `${Math.round(x.durationS ?? 0)} s`}</i>)}</span>
-      <b className="tot">{timed ? `${Math.floor(secs / 60)}′${String(secs % 60).padStart(2, '0')}` : reps || ''}{v ? <small> · {fmtNum(v)} kg</small> : null}</b>
-      <span className="ev" style={{ color: tr ? TREND_C[tr.kind] : 'var(--muted)' }} title={tr?.detail}>{tr?.label ?? ''}</span>
-    </div>
+    <button className="ss-srow fixable" onClick={onFix} title="Corriger les séries (charge, reps, distance)">
+      <span className="nm"><b>{name}</b><small>{sub}{fixed ? ' · corrigé' : ''}</small></span>
+      <span className="chips">{b.sets.map((x, i) => <i key={i} className={x.fixed ? 'fx' : ''}>{chip(x)}</i>)}</span>
+      <b className="tot">{timed ? (dist ? `${fmtNum(dist)} m` : `${Math.floor(secs / 60)}′${String(secs % 60).padStart(2, '0')}`) : reps || ''}{v ? <small> · {fmtNum(v)} kg</small> : null}</b>
+      <span className="ev" style={{ color: tr ? TREND_C[tr.kind] : 'var(--muted)' }} title={tr?.detail}>{tr?.label ?? ''}<Ic n="edit" s={13} c="var(--muted)" /></span>
+    </button>
+  )
+}
+
+/** Saisie des charges, reps et distances que la montre n'a pas relevées. */
+function FixSets({ b, plan, onSave, onCancel }: { b: Block; plan?: { kg: number | null; m: number | null }; onSave: (fx: Record<string, SetFix>) => Promise<void>; onCancel: () => void }) {
+  const timed = b.sets.every((x) => !x.reps)
+  const showM = timed || !!plan?.m || b.sets.some((x) => x.distanceM)
+  const [rows, setRows] = useState(() => b.sets.map((x) => ({ start: x.start, dur: x.durationS, reps: x.reps != null ? String(x.reps) : '', kg: x.weightKg ? String(x.weightKg).replace('.', ',') : '', m: x.distanceM ? String(x.distanceM) : '' })))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const num = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null }
+  const set = (i: number, k: 'reps' | 'kg' | 'm', v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
+  const fillPlan = () => setRows(rows.map((r) => ({ ...r, kg: r.kg || (plan?.kg ? String(plan.kg).replace('.', ',') : ''), m: r.m || (plan?.m ? String(plan.m) : '') })))
+  const fillDown = (k: 'kg' | 'm') => { const v = rows[0][k]; setRows(rows.map((r) => ({ ...r, [k]: v }))) }
+  async function save() {
+    const fx: Record<string, SetFix> = {}
+    rows.forEach((r, i) => {
+      const o = b.sets[i]
+      const reps = num(r.reps), kg = num(r.kg), m = num(r.m)
+      const changed = (!timed && (reps ?? null) !== (o.reps || null)) || (kg ?? null) !== (o.weightKg || null) || (showM && (m ?? null) !== (o.distanceM || null))
+      if (changed || o.fixed) fx[o.start] = { ...(timed ? {} : { reps }), kg, ...(showM ? { m } : {}) }
+    })
+    setBusy(true); setErr(null)
+    try { await onSave(fx) } catch (e) { setErr((e as Error).message); setBusy(false) }
+  }
+  return (
+    <>
+      <span className="small muted">La montre ne relève pas toujours la charge, surtout pour les séries arrêtées au bouton Lap. Corrige ici : la séance, le plan et ta bibliothèque en tiennent compte.</span>
+      <div className="ss-fix">
+        <div className="ss-fixr head"><span>Série</span>{!timed && <span>Reps</span>}<span>Charge (kg)</span>{showM && <span>Distance (m)</span>}</div>
+        {rows.map((r, i) => (
+          <div key={r.start} className="ss-fixr" style={{ animationDelay: `${i * 40}ms` }}>
+            <span><b>{i + 1}</b><small>{r.dur ? `${Math.round(r.dur)} s` : ''}</small></span>
+            {!timed && <input inputMode="numeric" aria-label={`Reps série ${i + 1}`} value={r.reps} onChange={(e) => set(i, 'reps', e.target.value)} />}
+            <input inputMode="decimal" aria-label={`Charge série ${i + 1}`} placeholder={plan?.kg ? String(plan.kg).replace('.', ',') : '–'} value={r.kg} onChange={(e) => set(i, 'kg', e.target.value)} />
+            {showM && <input inputMode="numeric" aria-label={`Distance série ${i + 1}`} placeholder={plan?.m ? String(plan.m) : '–'} value={r.m} onChange={(e) => set(i, 'm', e.target.value)} />}
+          </div>
+        ))}
+      </div>
+      <span className="small muted">Charge par haltère ou kettlebell, comme sur la montre.</span>
+      <div className="bib-act">
+        {(plan?.kg || plan?.m) && <button className="hf-btn" onClick={fillPlan}>Reprendre le prévu{plan.kg ? ` · ${fmtKg(plan.kg)} kg` : ''}{plan.m ? ` · ${plan.m} m` : ''}</button>}
+        {rows.length > 1 && rows[0].kg && <button className="hf-btn" onClick={() => fillDown('kg')}>Même charge partout</button>}
+        {rows.length > 1 && showM && rows[0].m && <button className="hf-btn" onClick={() => fillDown('m')}>Même distance partout</button>}
+      </div>
+      {err && <div className="notice err">{err}</div>}
+      <div className="bib-act">
+        <button className="hf-btn or" disabled={busy} onClick={save}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+        <button className="hf-btn" onClick={onCancel}>Annuler</button>
+      </div>
+    </>
   )
 }
 

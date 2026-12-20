@@ -3,10 +3,40 @@ import type { Activity } from './data'
 import type { ExerciseHistory } from './library'
 import type { GStep } from './wod'
 
-export interface SetRow { category: string | null; exercise: string | null; reps: number | null; weightKg: number | null; durationS: number | null; type: 'ACTIVE' | 'REST' | string; start: string }
+export interface SetRow {
+  category: string | null; exercise: string | null; reps: number | null; weightKg: number | null; durationS: number | null; type: 'ACTIVE' | 'REST' | string; start: string
+  distanceM?: number | null; fixed?: boolean // corrections saisies dans l'app
+}
 export interface ExerciseBlock { key: string; sets: SetRow[] }
 
-export const loadSets = (c: RepoConfig, id: Activity['id']) => readJson<SetRow[]>(c, `data/activities/sets/${id}.json`, [])
+// ---------- Corrections de séries (charge, reps, distance que la montre n'a pas relevées) ----------
+
+export interface SetFix { reps?: number | null; kg?: number | null; m?: number | null }
+export type Corrections = Record<string, Record<string, SetFix>> // id d'activité -> début de série -> correction
+export const CORR_PATH = 'data/sessions/corrections.json'
+let corr: Promise<{ data: Corrections; sha: string | null }> | null = null
+export const loadCorrections = (c: RepoConfig) => (corr ??= readJsonWithSha<Corrections>(c, CORR_PATH, {}).catch(() => ({ data: {} as Corrections, sha: null as string | null })))
+export function applyFixes(rows: SetRow[], fx?: Record<string, SetFix>): SetRow[] {
+  if (!fx) return rows
+  return rows.map((r) => {
+    const f = fx[r.start]
+    if (!f) return r
+    return { ...r, fixed: true, ...(f.reps !== undefined ? { reps: f.reps } : {}), ...(f.kg !== undefined ? { weightKg: f.kg } : {}), ...(f.m !== undefined ? { distanceM: f.m } : {}) }
+  })
+}
+/** Enregistre les corrections d'une activité (remplace celles d'avant pour cette activité). */
+export async function saveFixes(c: RepoConfig, id: Activity['id'], fx: Record<string, SetFix>) {
+  const cur = await loadCorrections(c)
+  const data = { ...cur.data, [String(id)]: fx }
+  if (!Object.keys(fx).length) delete data[String(id)]
+  const sha = await writeJson(c, CORR_PATH, data, cur.sha, `séries corrigées ${id}`)
+  corr = Promise.resolve({ data, sha })
+}
+
+export const loadSets = async (c: RepoConfig, id: Activity['id']) => {
+  const [rows, cx] = await Promise.all([readJson<SetRow[]>(c, `data/activities/sets/${id}.json`, []), loadCorrections(c)])
+  return applyFixes(rows, cx.data[String(id)])
+}
 
 /** Regroupe les séries actives par exercice, dans l'ordre de la séance. */
 export function blocks(sets: SetRow[]): ExerciseBlock[] {

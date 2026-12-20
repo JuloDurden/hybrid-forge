@@ -65,27 +65,27 @@ export function sessionParts(t: SessionT, mobilityOverride?: boolean): SPart[] {
 
 /** Séries réellement faites pour un mouvement du plan, retrouvées dans les séries Garmin d'une séance.
  *  reps : séries en répétitions ; sec : séries en temps (portés, gainage…), que la montre relève sans reps ni charge. */
-export function doneFor(key: string, sets: SetRow[]): { reps: number[]; kg: number[]; sec: number[] } | null {
+export function doneFor(key: string, sets: SetRow[]): { reps: number[]; kg: number[]; sec: number[]; m: number[] } | null {
   const g = (WMOVES[key]?.garmin ?? '').split('/').pop()
   if (!g) return null
-  const reps: number[] = [], kg: number[] = [], sec: number[] = []
+  const reps: number[] = [], kg: number[] = [], sec: number[] = [], m: number[] = []
   for (const s of sets) {
     if (s.type !== 'ACTIVE' || s.category === 'WARM_UP' || (s.exercise ?? s.category) !== g) continue
     if (s.reps) { reps.push(s.reps); kg.push(s.weightKg ?? 0) }
-    else if ((s.durationS ?? 0) >= 5) { sec.push(Math.round(s.durationS!)); if (s.weightKg) kg.push(s.weightKg) }
+    else if ((s.durationS ?? 0) >= 5 || s.distanceM) { sec.push(Math.round(s.durationS ?? 0)); if (s.distanceM) m.push(s.distanceM); if (s.weightKg) kg.push(s.weightKg) }
   }
-  return reps.length || sec.length ? { reps, kg, sec } : null
+  return reps.length || sec.length ? { reps, kg, sec, m } : null
 }
 /** Nombre de séries faites (en reps ou en temps). */
 export const doneCount = (d: { reps: number[]; sec: number[] }) => d.reps.length || d.sec.length
 const fmtS = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}′${String(s % 60).padStart(2, '0')}` : `${s} s`)
 /** planLoad : charge prévue (« 22,5 »), affichée quand la montre n'a pas relevé de charge. */
-export function fmtDone(key: string, d: { reps: number[]; kg: number[]; sec: number[] } | null, format?: string, planLoad?: string | null) {
+export function fmtDone(key: string, d: { reps: number[]; kg: number[]; sec: number[]; m?: number[] } | null, format?: string, planLoad?: string | null) {
   if (!d) return null
   const kg = d.kg.filter((x) => x > 0)
   const f = (v: number) => String(v).replace('.', ',')
   const load = kg.length ? (Math.min(...kg) === Math.max(...kg) ? ` @ ${f(kg[0])} kg` : ` @ ${f(Math.min(...kg))}-${f(Math.max(...kg))} kg`) : planLoad ? ` @ ${planLoad.replace(/ ?kg$/, '')} kg prévus` : ''
-  if (!d.reps.length) return d.sec.map(fmtS).join(' · ') + load
+  if (!d.reps.length) return (d.m?.length === d.sec.length ? d.m.join(' · ') + ' m' : d.sec.map(fmtS).join(' · ')) + load
   if (format && format !== 'sets') return `${d.reps.reduce((a, b) => a + b, 0)} au total`
   const reps = key === 'reverse-lunge' || key === 'lunge' ? d.reps.map((r) => Math.round(r / 2)).join(' · ') + ' / côté' : d.reps.join(' · ')
   return reps + load

@@ -45,7 +45,7 @@ export interface ExerciseHistory {
   sessions: { date: string; activityId: number; activity: string; sets: [number | null, number | null, number | null][] }[]
   totalSets: number
   lastDate: string
-  bestWeight: [number, number, number | null] | null
+  bestWeight: [number | null, number, number | null] | null
   bestReps: number | null
 }
 
