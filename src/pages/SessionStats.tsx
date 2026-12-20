@@ -8,7 +8,7 @@ import { writeJson, type RepoConfig } from '../lib/github'
 import { buildReverse, loadLibraryData, type ExerciseHistory, type Movement, type Overrides } from '../lib/library'
 import type { Instance } from '../lib/plans'
 import { blocks, fmtKg, loadDetails, loadFeel, loadLaps, loadSets, redoSteps, saveFeel, topSet, trend, volume, type Details, type ExerciseBlock, type Feel, type Lap, type SetRow, type Trend } from '../lib/sessions'
-import { loadMine, saveMine, WMOVES, type Wod } from '../lib/wod'
+import { loadMine, roundMoves, saveMine, WMOVES, type Wod } from '../lib/wod'
 import { ACT_COL } from './Home'
 import { actOf, DETAILS_SINCE, mainAct, sessTitle, te, ZC, ZoneBar } from './Journal'
 
@@ -69,6 +69,13 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   const nameOf = (key: string) => lib?.rev.get(key)?.name ?? lib?.fr[key] ?? (key === 'INCONNU' ? 'Exercice non identifié' : key.split('/')[1] === key.split('/')[0] ? CAT_FR[key.split('/')[0]] ?? key.split('/')[0].toLowerCase().replace(/_/g, ' ') : key.split('/')[1].toLowerCase().replace(/_/g, ' '))
   const inPlan = plan.find((x) => s.activities.some((y) => y.id === x.activity?.id))
   const isTrack = !!det?.track?.length
+  // charges prévues par le plan (exercice Garmin -> kg), pour les séries où la montre n'a pas relevé de charge
+  const planKg = useMemo(() => {
+    const m = new Map<string, number>()
+    const w = inPlan?.t.wod
+    if (w?.moves) for (const r of roundMoves({ id: 'p', name: '', format: 'sets', ...w } as Wod, 'rx')) if (r.load && r.def.garmin) m.set(r.def.garmin, r.load)
+    return m
+  }, [inPlan])
   const sum = (f: (x: Activity) => number | null | undefined) => s.activities.reduce((t, x) => t + (f(x) ?? 0), 0)
   const dist = sum((x) => x.distanceM)
   const vol = allBlocks.reduce((t, b) => t + volume(b.sets), 0)
@@ -248,9 +255,9 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
               <Title icon="list" color={col} extra={prevSame ? <span className="small muted" style={{ marginRight: 4 }}>face au {parseDay(prevSame.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span> : undefined}>Séries{mainB.length ? ` · ${mainB.length} mouvements` : ''}</Title>
               {allBlocks.length === 0 ? <span className="small muted">{s.activities.some((x) => x.source === 'healthfit') ? 'Séance Apple Watch : pas de séries enregistrées.' : Object.keys(sets).length ? 'Pas de séries enregistrées pour cette séance.' : 'Chargement des séries…'}</span> : <>
                 <div className="ss-srow head"><span>Mouvement</span><span>Séries</span><span>Total</span><span>Évolution</span></div>
-                {mainB.map((b, i) => <SetRowView key={i} b={b} name={nameOf(b.key)} lib={lib} date={s.start.slice(0, 10)} />)}
+                {mainB.map((b, i) => <SetRowView key={i} b={b} name={nameOf(b.key)} lib={lib} date={s.start.slice(0, 10)} planKg={planKg.get(b.key)} />)}
                 {restB.length > 0 && <button className="ss-fold" onClick={() => setOpenRest(!openRest)} aria-expanded={openRest}><Ic n="chev" s={15} />{openRest ? 'Replier' : 'Déplier'} l'échauffement et le retour au calme · {restB.length} mouvements</button>}
-                {openRest && restB.map((b, i) => <SetRowView key={'r' + i} b={b} name={nameOf(b.key)} lib={lib} date={s.start.slice(0, 10)} />)}
+                {openRest && restB.map((b, i) => <SetRowView key={'r' + i} b={b} name={nameOf(b.key)} lib={lib} date={s.start.slice(0, 10)} planKg={planKg.get(b.key)} />)}
               </>}
             </NotchCard>
             {impact}
@@ -290,16 +297,18 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   )
 }
 
-function SetRowView({ b, name, lib, date }: { b: Block; name: string; lib: Lib | null; date: string }) {
+function SetRowView({ b, name, lib, date, planKg }: { b: Block; name: string; lib: Lib | null; date: string; planKg?: number }) {
   const tr = lib && b.key !== 'INCONNU' ? trend(b.key, b.sets, date, lib.hist) : null
   const reps = b.sets.reduce((t, x) => t + (x.reps ?? 0), 0)
   const v = volume(b.sets)
   const top = topSet(b.sets)
+  const timed = b.sets.every((x) => !x.reps)
+  const secs = Math.round(b.sets.reduce((t, x) => t + (x.durationS ?? 0), 0))
   return (
     <div className="ss-srow">
-      <span className="nm"><b>{name}</b><small>{top.w ? `${fmtKg(top.w)} kg` : b.sets.every((x) => !x.reps) ? 'en temps' : `${b.sets.length} séries · charge non relevée`}</small></span>
+      <span className="nm"><b>{name}</b><small>{top.w ? `${fmtKg(top.w)} kg` : timed ? (planKg ? `en temps · ${fmtKg(planKg)} kg prévus` : 'en temps') : planKg ? `${fmtKg(planKg)} kg prévus · charge non relevée` : `${b.sets.length} séries · charge non relevée`}</small></span>
       <span className="chips">{b.sets.map((x, i) => <i key={i}>{x.reps ? (x.weightKg ? `${x.reps}×${fmtKg(x.weightKg)}` : x.reps) : `${Math.round(x.durationS ?? 0)} s`}</i>)}</span>
-      <b className="tot">{reps || ''}{v ? <small> · {fmtNum(v)} kg</small> : null}</b>
+      <b className="tot">{timed ? `${Math.floor(secs / 60)}′${String(secs % 60).padStart(2, '0')}` : reps || ''}{v ? <small> · {fmtNum(v)} kg</small> : null}</b>
       <span className="ev" style={{ color: tr ? TREND_C[tr.kind] : 'var(--muted)' }} title={tr?.detail}>{tr?.label ?? ''}</span>
     </div>
   )

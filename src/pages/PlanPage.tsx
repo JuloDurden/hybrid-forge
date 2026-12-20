@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { addDays, categorize, isoDay, parseDay, type AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, targetOn, type RepsFile } from '../lib/reps'
-import { doneFor, fmtDone, sessionImage, sessionParts, type SItem } from '../lib/sessionModel'
+import { doneCount, doneFor, fmtDone, sessionImage, sessionParts, type SItem } from '../lib/sessionModel'
 import { usePlan, type PlanCtx } from '../lib/usePlan'
 import type { Instance } from '../lib/plans'
 import { WMOVES } from '../lib/wod'
@@ -297,8 +297,8 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
   const others = days.filter((d) => d >= ctx.today && d !== x.date && d !== shift(1) && !(x.date !== ctx.today && d === shift(-1)))
   const rows = (main?.items ?? []).map((it) => {
     const d = a && sets && it.key ? doneFor(it.key, sets) : null
-    const ok = d ? d.reps.length >= (it.sets ?? 1) && (x.t.wod?.format !== 'sets' || Math.min(...d.reps) >= Number(it.amount ?? 0) * (it.key === 'reverse-lunge' ? 2 : 1)) : null
-    return { it, txt: a ? (it.key ? fmtDone(it.key, d, x.t.wod?.format) ?? (sets ? 'non relevé' : '…') : 'fait') : null, ok }
+    const ok = d ? doneCount(d) >= (it.sets ?? 1) && (x.t.wod?.format !== 'sets' || !d.reps.length || Math.min(...d.reps) >= Number(it.amount ?? 0) * (it.key === 'reverse-lunge' ? 2 : 1)) : null
+    return { it, txt: a ? (it.key ? fmtDone(it.key, d, x.t.wod?.format, it.load) ?? (sets ? 'non relevé' : '…') : 'fait') : null, ok }
   })
   const bad = rows.filter((r) => r.ok === false)
   const img = sessionImage(x.t, parts)
