@@ -5,7 +5,7 @@ import { consumeConnectLink, GitHubError, loadConfig, readJson, runSync, type Re
 import { registerCustomMoves } from './lib/wod'
 
 consumeConnectLink()
-import { Library } from './pages/Library'
+import { Bibliotheque } from './pages/Biblio'
 import { Mobility } from './pages/Mobility'
 import { WodPage } from './pages/Wod'
 import { PlanPage } from './pages/PlanPage'
@@ -58,7 +58,7 @@ export default function App() {
   } else if (!data) {
     content = <div className="muted">Chargement des données…</div>
   } else if (effectiveRoute === 'bibliotheque') {
-    content = <Library config={config!} />
+    content = <Bibliotheque config={config!} sub={param} />
   } else if (effectiveRoute === 'stats') {
     content = <Stats config={config!} data={data} />
   } else if (effectiveRoute === 'seances') {
@@ -91,6 +91,6 @@ export default function App() {
       else setSync({ state: 'err', msg: res })
     }).catch(() => setSync({ state: 'err', msg: 'Pas de réponse de GitHub (connexion ?).' }))
   }
-  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances'
+  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque'
   return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync} sync={sync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
 }

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BodyMap, MuscleThumb, ZONES, ZoneSelector } from '../components/BodyMap'
+import { BodyMap, MuscleThumb, ZONES } from '../components/BodyMap'
+import { BodyPick, ZoneChips } from '../components/BodyPick'
+import { Ic, Modal, NotchCard, Title } from '../components/ui'
 import { AnimatedFrames, DemoVideo } from '../components/Media'
 import { MobMoveInfo, mobOfLib } from '../components/MoveInfo'
 import type { RepoConfig } from '../lib/github'
@@ -32,9 +34,10 @@ function prettyGarmin(key: string, d: { garmin: GarminExercise[]; garminFr: Reco
 export function Library({ config }: { config: RepoConfig }) {
   const [d, setD] = useState<LibData | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [tab, setTab] = useState<'explore' | 'mine'>('explore')
   const [q, setQ] = useState('')
-  const [zone, setZone] = useState<string | null>(null)
+  const [zones, setZones] = useState<string[]>([])
+  const [sort, setSort] = useState<'rel' | 'az' | '3d'>('rel')
+  const [allMine, setAllMine] = useState(false)
   const [cat, setCat] = useState<Movement['cat'] | 'all'>('all')
   const [eq, setEq] = useState<string>('all')
   const [onlyMine, setOnlyMine] = useState(true)
@@ -68,26 +71,33 @@ export function Library({ config }: { config: RepoConfig }) {
     return out
   }, [d, reverse])
 
-  const zoneDef = ZONES.find((z) => z.label === zone)
-  const filtered = useMemo(() => {
+  // mouvements filtrés hors zone (pour compter par zone), puis par zone
+  const base = useMemo(() => {
     if (!d) return []
     const fq = fold(q.trim())
-    const list = d.lib.filter((m) => {
+    return d.lib.filter((m) => {
       if (cat !== 'all' && m.cat !== cat) return false
       const mob = mobOfLib(m)
       if (onlyMine && !m.mine && !mob) return false
       if (eq !== 'all' && m.eq !== eq) return false
-      if (zoneDef) {
-        const worked = withSecondary ? [...m.pm, ...m.sm] : m.pm
-        if (!worked.some((x) => zoneDef.muscles.includes(x))) return false
-      }
       if (fq && !fold(`${m.name} ${m.en} ${(m.alias ?? []).join(' ')} ${mob?.name ?? ''}`).includes(fq)) return false
       return true
     })
+  }, [d, q, cat, eq, onlyMine])
+  const worked = (m: Movement) => (withSecondary ? [...m.pm, ...m.sm] : m.pm)
+  const zoneCounts = useMemo(() => {
+    const out: Record<string, number> = {}
+    for (const z of ZONES) out[z.label] = base.filter((m) => worked(m).some((x) => z.muscles.includes(x))).length
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, withSecondary])
+  const filtered = useMemo(() => {
+    const zm = ZONES.filter((z) => zones.includes(z.label)).flatMap((z) => z.muscles)
+    const list = zm.length ? base.filter((m) => (withSecondary ? [...m.pm, ...m.sm] : m.pm).some((x) => zm.includes(x))) : [...base]
     // d'abord ce que tu fais déjà, puis ce qui a une image
     const rank = (m: Movement) => (histByMove.has(m.id) ? 0 : m.yt || m.mkVid ? 1 : m.img.length ? 2 : 3)
     return list.sort((a, b) => rank(a) - rank(b) || (histByMove.get(b.id)?.sessions.length ?? 0) - (histByMove.get(a.id)?.sessions.length ?? 0) || displayName(a, lang).localeCompare(displayName(b, lang)))
-  }, [d, q, cat, eq, onlyMine, withSecondary, zoneDef, histByMove, lang])
+  }, [base, zones, withSecondary, histByMove, lang])
 
   const historyKeys = useMemo(() => {
     if (!d) return []
@@ -127,115 +137,117 @@ export function Library({ config }: { config: RepoConfig }) {
   if (err) return <div className="notice err">{err}</div>
   if (!d) return <div className="muted">Chargement de la bibliothèque…</div>
 
-  const title = q.trim() ? `« ${q.trim()} »` : zone ?? (cat !== 'all' ? CAT_META[cat].label : 'Tous les mouvements')
+  const title = q.trim() ? `« ${q.trim()} »` : zones.length ? zones.join(' + ') : cat !== 'all' ? CAT_META[cat].label : 'Tous les mouvements'
+  const mineTop = historyKeys
+    .map(([k, h]) => ({ k, h, m: reverse.get(k), ok: !!(d.overrides.confirmed[k] || d.overrides.alias[k]) }))
+    .sort((a, b) => b.h.sessions.length - a.h.sessions.length)
+  const toggleZone = (z: string) => { setZones(zones.includes(z) ? zones.filter((x) => x !== z) : [...zones, z]); setLimit(PAGE) }
+  const shown = sort === 'az' ? [...filtered].sort((a, b) => displayName(a, lang).localeCompare(displayName(b, lang))) : sort === '3d' ? filtered.filter((m) => m.mkVid) : filtered
 
   return (
     <>
-      <header className="lib-head">
-        <div className="between" style={{ alignItems: 'flex-end' }}>
-          <div className="lib-tabs">
-            <h1>Bibliothèque</h1>
-            <button className={tab === 'explore' ? 'on' : ''} onClick={() => setTab('explore')}>Explorer</button>
-            <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>
-              Mes mouvements{toReview.length ? <span className="badge">{toReview.length}</span> : null}
-            </button>
+      {saving && <div className="notice bib-toast">{saving}</div>}
+      <div className="bib-body">
+        <NotchCard notch="br" className="static" knob={{ label: 'Nouveau mouvement', color: 'var(--lime)', icon: 'plus', onClick: () => setSel({ kind: 'new' }) }} inner={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto' }}>
+          <label className="bib-search">
+            <Ic n="search" s={18} c="var(--muted)" />
+            <span className="sr">Rechercher</span>
+            <input type="search" placeholder="Rechercher, en français ou en anglais" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE) }} />
+          </label>
+          <div className="bib-tg">
+            <button className={onlyMine ? 'on' : ''} aria-pressed={onlyMine} onClick={() => setOnlyMine(!onlyMine)}>{onlyMine && <Ic n="check" s={14} c="#14110F" w={3} />}Mon matériel</button>
+            <button className={lang === 'fr' ? 'cur' : 'ghost'} aria-pressed={lang === 'fr'} onClick={() => setLang('fr')}>FR</button>
+            <button className={lang === 'en' ? 'cur' : 'ghost'} aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
           </div>
-          <div className="lang" role="group" aria-label="Langue des noms">
-            <button aria-pressed={lang === 'fr'} className={lang === 'fr' ? 'on' : ''} onClick={() => setLang('fr')}>FR</button>
-            <span className="muted">/</span>
-            <button aria-pressed={lang === 'en'} className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
+          <div className="bib-grp">
+            <span className="hf-lab">Zone travaillée · touche un muscle</span>
+            <BodyPick selected={zones} onToggle={toggleZone} counts={zoneCounts} />
+            <ZoneChips selected={zones} counts={zoneCounts} onRemove={toggleZone} hint="Touche-en d'autres pour combiner" />
+            {zones.length > 0 && <button className={`fc${withSecondary ? ' on' : ''}`} style={{ alignSelf: 'flex-start' }} aria-pressed={withSecondary} onClick={() => setWithSecondary(!withSecondary)}>Inclure les muscles secondaires</button>}
           </div>
-        </div>
-        {tab === 'explore' && (
-          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-            <label className="searchbar">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-              <span className="sr">Rechercher</span>
-              <input type="search" placeholder="Rechercher un mouvement, en français ou en anglais" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE) }} />
-            </label>
-            <button className="plus" aria-label="Nouveau mouvement" title="Nouveau mouvement" onClick={() => setSel({ kind: 'new' })}>+</button>
+          <div className="bib-grp">
+            <span className="hf-lab">Type</span>
+            <div className="chips">{CATS.filter((c) => c !== 'all').map((c) => { const k = c as Movement['cat']; return <button key={c} className={`fc${cat === c ? ' on' : ''}`} aria-pressed={cat === c} onClick={() => { setCat(cat === c ? 'all' : c); setLimit(PAGE) }}><i style={{ background: CAT_META[k].color }} />{CAT_META[k].label}</button> })}</div>
           </div>
-        )}
-      </header>
-      {saving && <div className="notice">{saving}</div>}
+          <div className="bib-grp">
+            <span className="hf-lab">Matériel</span>
+            <div className="chips">{EQUIPS.map((x) => <button key={x} className={`fc${eq === x ? ' on' : ''}`} aria-pressed={eq === x} onClick={() => { setEq(eq === x ? 'all' : x); setLimit(PAGE) }}>{EQUIP_FR[x]}</button>)}</div>
+          </div>
+          <div className="bib-note"><b>{filtered.length} mouvement{filtered.length > 1 ? 's' : ''}</b>{zones.length ? ` pour ${zones.join(', ').toLowerCase()}` : ''}{onlyMine ? ' avec ton matériel' : ''}. Touche un mouvement pour sa fiche, sa vidéo et ton historique.</div>
+        </NotchCard>
 
-      {tab === 'explore' ? (
-        <div className="lib-body">
-          <aside className="zone-panel" aria-label="Filtres">
-            <span className="overline">Touche une zone</span>
-            <ZoneSelector selected={zone} onSelect={(z) => { setZone(z); setLimit(PAGE) }} />
-            {zone && (
-              <div className="zone-pill">
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  <span style={{ fontSize: 16, fontWeight: 700 }}>{zone}</span>
-                  <span className="small" style={{ color: '#bae6fd' }}>{filtered.length} mouvements</span>
-                </div>
-                <button aria-label="Effacer la zone" onClick={() => setZone(null)}>×</button>
+        <div className="bib-right">
+          <NotchCard notch="tr" className="static bib-minecard" knob={{ label: `Tous tes mouvements${toReview.length ? ` (${toReview.length} à vérifier)` : ''}`, color: '#FBBF24', onClick: () => setAllMine(true) }} inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Title icon="star" color="#FBBF24" extra={<span className="small muted" style={{ marginRight: 50 }}>enregistrés par la 965 · {historyKeys.length} au total · les plus faits</span>}>Tes mouvements</Title>
+            <div className="bib-mine">
+              {mineTop.slice(0, 6).map(({ k, h, m, ok }, i) => (
+                <button key={k} className="bib-mn" style={{ animationDelay: `${150 + i * 40}ms` }} onClick={() => setSel(m ? { kind: 'movement', id: m.id } : { kind: 'history', key: k })}>
+                  <span className="im"><Thumb m={m} /></span>
+                  <span className="tx"><b>{m ? displayName(m, lang) : prettyGarmin(k, d, lang === 'fr')}</b><span>{h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''}</span>
+                    {(h.bestWeight || h.bestReps) && <span className="best"><Ic n="star" s={12} c="#FBBF24" />{h.bestWeight ? `${kg(h.bestWeight[1])} × ${h.bestWeight[0]}` : `${h.bestReps} reps`}</span>}</span>
+                  {!ok && <span className="warn">À vérifier</span>}
+                </button>
+              ))}
+              {!mineTop.length && <span className="small muted">Pas encore d'exercice enregistré par la montre.</span>}
+            </div>
+          </NotchCard>
+
+          <NotchCard className="static" inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0 }}>
+            <div className="bib-gh">
+              <Title icon="dumb" color="var(--or)">{title}</Title>
+              <span className="small muted">{shown.length} mouvement{shown.length > 1 ? 's' : ''}{onlyMine ? ' · avec ton matériel' : ''} · les plus faits d'abord</span>
+              <span style={{ flex: 1 }} />
+              <div className="chips">
+                {([['rel', 'Pertinence'], ['az', 'A à Z'], ['3d', 'Avec vidéo 3D']] as const).map(([k, l]) => <button key={k} className={`fc${sort === k ? ' on' : ''}`} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}
               </div>
-            )}
-            <div className="fpills">
-              <button className={`fpill ${onlyMine ? 'on' : ''}`} aria-pressed={onlyMine} onClick={() => setOnlyMine(!onlyMine)}>{onlyMine ? '✓ ' : ''}Mon matériel</button>
-              <label className="sr" htmlFor="f-cat">Type</label>
-              <select id="f-cat" className={`fpill ${cat !== 'all' ? 'on' : ''}`} value={cat} onChange={(e) => { setCat(e.target.value as Movement['cat'] | 'all'); setLimit(PAGE) }}>
-                <option value="all">Tous types</option>
-                {CATS.filter((c) => c !== 'all').map((c) => <option key={c} value={c}>{CAT_META[c as Movement['cat']].label}</option>)}
-              </select>
-              <label className="sr" htmlFor="f-eq">Matériel</label>
-              <select id="f-eq" className={`fpill ${eq !== 'all' ? 'on' : ''}`} value={eq} onChange={(e) => { setEq(e.target.value); setLimit(PAGE) }}>
-                <option value="all">Tout matériel</option>
-                {EQUIPS.map((x) => <option key={x} value={x}>{EQUIP_FR[x]}</option>)}
-              </select>
-              {zone && <button className={`fpill ${withSecondary ? 'on' : ''}`} aria-pressed={withSecondary} onClick={() => setWithSecondary(!withSecondary)}>{withSecondary ? '✓ ' : ''}Muscles secondaires</button>}
             </div>
-          </aside>
-
-          <section className="results" aria-label="Mouvements">
-            <div className="between" style={{ alignItems: 'baseline' }}>
-              <span style={{ fontSize: 20, fontWeight: 800 }}>{title}</span>
-              <span className="small muted">{filtered.length} · les plus faits d'abord</span>
+            <div className="bib-scroll">
+              {shown.length === 0 && <div className="empty">Aucun mouvement avec ces filtres.</div>}
+              <div className="bib-grid">
+                {shown.slice(0, limit).map((m, i) => {
+                  const g = effectiveGarmin(m, d.overrides)
+                  const band = matchBand(g.s, g.locked)
+                  const h = histByMove.get(m.id)
+                  return (
+                    <button key={m.id} className="bib-tl" style={{ animationDelay: `${Math.min(i, 18) * 25}ms` }} onClick={() => setSel({ kind: 'movement', id: m.id })}>
+                      <span className="im">
+                        <Thumb m={m} />
+                        <span className="ct" style={{ background: CAT_META[m.cat].color }}>{CAT_META[m.cat].label}</span>
+                        {(m.mkVid || m.yt) && <span className="pv"><Ic n="play" s={12} c="#fff" />{m.mkVid ? '3D' : 'Vidéo'}</span>}
+                        {h && <span className="hs">{h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''}</span>}
+                      </span>
+                      <span className="tx"><b>{displayName(m, lang)}</b><span>{mobOfLib(m) ? 'Mobilité · ' : ''}{EQUIP_FR[m.eq] ?? m.eq} · <span style={{ color: band.color }}>Garmin {band.label.toLowerCase()}</span></span></span>
+                    </button>
+                  )
+                })}
+              </div>
+              {shown.length > limit && <button className="hf-btn" style={{ alignSelf: 'center' }} onClick={() => setLimit(limit + PAGE)}>Afficher plus ({shown.length - limit})</button>}
             </div>
-            {filtered.length === 0 && <div className="empty">Aucun mouvement avec ces filtres.</div>}
-            <div className="tiles">
-              {filtered.slice(0, limit).map((m) => {
-                const g = effectiveGarmin(m, d.overrides)
-                const band = matchBand(g.s, g.locked)
-                const h = histByMove.get(m.id)
-                return (
-                  <Tile key={m.id} m={m} lang={lang} onClick={() => setSel({ kind: 'movement', id: m.id })}
-                    badge={h ? `${h.sessions.length} séance${h.sessions.length > 1 ? 's' : ''}` : undefined}
-                    meta={<>{mobOfLib(m) ? '🧘 Mobilité · ' : ''}{EQUIP_FR[m.eq] ?? m.eq} · <span style={{ color: band.color }}>Garmin {band.label.toLowerCase()}</span></>}
-                    sub={h?.bestWeight ? `Ton max : ${kg(h.bestWeight[1])} × ${h.bestWeight[0]}` : undefined} />
-                )
-              })}
-            </div>
-            {filtered.length > limit && <button className="btn ghost" onClick={() => setLimit(limit + PAGE)}>Afficher plus ({filtered.length - limit})</button>}
-          </section>
+          </NotchCard>
         </div>
-      ) : (
-        <section className="results" aria-label="Mes mouvements">
-          <span className="small muted">Les exercices enregistrés par ta Garmin. Valide chaque libellé ou indique le mouvement réellement fait.</span>
-          <div className="tiles">
-            {historyKeys.map(([k, h]) => {
-              const m = reverse.get(k)
-              const ok = d.overrides.confirmed[k] || d.overrides.alias[k]
-              return (
-                <Tile key={k} m={m} lang={lang} onClick={() => setSel({ kind: 'history', key: k })}
-                  name={m ? undefined : prettyGarmin(k, d, lang === 'fr')}
-                  badge={ok ? undefined : 'À vérifier'} badgeWarn={!ok}
-                  meta={<>{h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''} · {fmtDate(h.lastDate)}</>}
-                  sub={h.bestWeight ? `Max : ${kg(h.bestWeight[1])} × ${h.bestWeight[0]}` : h.bestReps ? `Max : ${h.bestReps} reps` : undefined} />
-              )
-            })}
-          </div>
-        </section>
-      )}
+      </div>
 
-      {sel && (
+      <Modal open={allMine} onClose={() => setAllMine(false)} title="Tous tes mouvements" icon="star" color="#FBBF24">
+        <span className="small muted">Les exercices enregistrés par ta Garmin. Valide chaque libellé ou indique le mouvement réellement fait.</span>
+        {mineTop.map(({ k, h, m, ok }) => (
+          <button key={k} className="bib-row" onClick={() => { setAllMine(false); setSel({ kind: 'history', key: k }) }}>
+            <span className="im"><Thumb m={m} /></span>
+            <span className="tx"><b>{m ? displayName(m, lang) : prettyGarmin(k, d, lang === 'fr')}</b><span>{h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''} · {fmtDate(h.lastDate)}</span></span>
+            {!ok && <span className="warn">À vérifier</span>}
+          </button>
+        ))}
+      </Modal>
+
+      {sel?.kind === 'movement' && byId.get(sel.id) && (
+        <Modal open wide onClose={() => setSel(null)} title={displayName(byId.get(sel.id)!, lang)}>
+          <MovementDetail m={byId.get(sel.id)!} d={d} reverse={reverse} update={update} onClose={() => setSel(null)} />
+        </Modal>
+      )}
+      {sel && sel.kind !== 'movement' && (
         <div className="drawer-bg" onClick={() => setSel(null)}>
           <aside className="drawer" role="dialog" aria-modal="true" aria-label="Détail" onClick={(e) => e.stopPropagation()}>
             <button className="drawer-close" aria-label="Fermer" onClick={() => setSel(null)}>×</button>
             {sel.kind === 'new' && <NewMovement d={d} onSave={addCustom} onCancel={() => setSel(null)} />}
-            {sel.kind === 'movement' && byId.get(sel.id) && <MovementDetail m={byId.get(sel.id)!} d={d} reverse={reverse} update={update} />}
             {sel.kind === 'history' && (
               <HistoryDetail k={sel.key} h={d.history[sel.key]} d={d} reverse={reverse} update={update} openMovement={(id) => setSel({ kind: 'movement', id })} />
             )}
@@ -246,34 +258,11 @@ export function Library({ config }: { config: RepoConfig }) {
   )
 }
 
-function Tile({ m, lang, onClick, meta, sub, badge, badgeWarn, name }: {
-  m?: Movement; lang: 'fr' | 'en'; onClick: () => void; meta: React.ReactNode; sub?: string; badge?: string; badgeWarn?: boolean; name?: string
-}) {
-  return (
-    <button className="tile" onClick={onClick}>
-      <div className="tile-visual">
-        {m && m.img.length > 0 ? (
-          <>
-            <img src={m.img[0]} alt="" loading="lazy" />
-            {m.img[1] && <img className="alt" src={m.img[1]} alt="" loading="lazy" />}
-          </>
-        ) : m?.yt ? (
-          <img src={`https://i.ytimg.com/vi/${m.yt}/mqdefault.jpg`} alt="" loading="lazy" />
-        ) : m?.mkImg ? (
-          <img src={m.mkImg} alt="" loading="lazy" />
-        ) : (
-          <MuscleThumb primary={m?.pm ?? []} secondary={m?.sm ?? []} />
-        )}
-        {(m?.yt || m?.mkVid) && <span className="tile-play" aria-label="Vidéo">▶</span>}
-        {badge && <span className="tile-badge" style={badgeWarn ? { background: 'var(--warn)', color: '#000' } : undefined}>{badge}</span>}
-      </div>
-      <div className="tile-text">
-        <span className="tile-name">{name ?? (m ? displayName(m, lang) : '')}</span>
-        <span className="small muted">{meta}</span>
-        {sub && <span className="small" style={{ color: 'var(--good)', fontWeight: 600 }}>{sub}</span>}
-      </div>
-    </button>
-  )
+function Thumb({ m }: { m?: Movement }) {
+  if (m?.img.length) return <img src={m.img[0]} alt="" loading="lazy" />
+  if (m?.mkImg) return <img className="mk" src={m.mkImg} alt="" loading="lazy" />
+  if (m?.yt) return <img src={`https://i.ytimg.com/vi/${m.yt}/mqdefault.jpg`} alt="" loading="lazy" />
+  return <MuscleThumb primary={m?.pm ?? []} secondary={m?.sm ?? []} />
 }
 
 function GarminCard({ m, d, update }: { m: Movement; d: LibData; update: (f: (o: Overrides) => Overrides, msg: string) => void }) {
@@ -281,9 +270,9 @@ function GarminCard({ m, d, update }: { m: Movement; d: LibData; update: (f: (o:
   const g = effectiveGarmin(m, d.overrides)
   const band = matchBand(g.s, g.locked)
   return (
-    <div className="gcard" style={{ background: band.bg, borderColor: band.border }}>
+    <div className="bib-garmin">
       <div className="between">
-        <span className="small" style={{ fontWeight: 700, color: band.color }}>CORRESPONDANCE GARMIN</span>
+        <span className="hf-lab">Sur la Garmin</span>
         <span className="small" style={{ fontWeight: 700, color: band.color }}>{band.label}{g.locked ? '' : ` · ${g.s} %`}</span>
       </div>
       <div className="stats2">
@@ -294,9 +283,9 @@ function GarminCard({ m, d, update }: { m: Movement; d: LibData; update: (f: (o:
         <span className="small muted">Autres candidats : {m.g.slice(1).map((x) => `${x.n} (${x.s} %)`).join(', ')}</span>
       )}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn ghost sm" onClick={() => setPicking(!picking)}>{picking ? 'Annuler' : 'Changer'}</button>
-        {!g.locked && <button className="btn ghost sm" onClick={() => update((o) => ({ ...o, map: { ...o.map, [m.id]: { c: g.c, e: g.e, n: g.n } } }), `bibliothèque: verrouille ${m.en}`)}>Verrouiller</button>}
-        {g.locked && <button className="btn ghost sm" onClick={() => update((o) => { const map = { ...o.map }; delete map[m.id]; return { ...o, map } }, `bibliothèque: déverrouille ${m.en}`)}>Déverrouiller</button>}
+        <button className="hf-btn" onClick={() => setPicking(!picking)}>{picking ? 'Annuler' : 'Changer'}</button>
+        {!g.locked && <button className="hf-btn" onClick={() => update((o) => ({ ...o, map: { ...o.map, [m.id]: { c: g.c, e: g.e, n: g.n } } }), `bibliothèque: verrouille ${m.en}`)}>Verrouiller</button>}
+        {g.locked && <button className="hf-btn" onClick={() => update((o) => { const map = { ...o.map }; delete map[m.id]; return { ...o, map } }, `bibliothèque: déverrouille ${m.en}`)}>Déverrouiller</button>}
       </div>
       {picking && (
         <Picker
@@ -334,77 +323,91 @@ function Picker({ items, onPick, initial = '' }: { items: { id: string; label: s
   )
 }
 
-function MovementDetail({ m, d, reverse, update }: { m: Movement; d: LibData; reverse: Map<string, Movement>; update: (f: (o: Overrides) => Overrides, msg: string) => void }) {
+function MovementDetail({ m, d, reverse, update, onClose }: { m: Movement; d: LibData; reverse: Map<string, Movement>; update: (f: (o: Overrides) => Overrides, msg: string) => void; onClose: () => void }) {
   const [lang] = useMovementLang()
   const [videoInput, setVideoInput] = useState('')
+  const [addVid, setAddVid] = useState(false)
   const video = d.overrides.video[m.id] ?? m.video ?? (m.yt ? `https://www.youtube.com/watch?v=${m.yt}` : undefined) ?? m.mkVid
   const keys = [...reverse.entries()].filter(([, v]) => v.id === m.id).map(([k]) => k).filter((k) => d.history[k])
+  const mob = mobOfLib(m)
   return (
-    <>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span className="small" style={{ fontWeight: 700, color: CAT_META[m.cat].color }}>{CAT_META[m.cat].label.toUpperCase()} · {(EQUIP_FR[m.eq] ?? m.eq).toUpperCase()}</span>
-        <h2 className="h2">{displayName(m, lang)}</h2>
-        {m.name !== m.en && <span className="small muted">{otherName(m, lang)}</span>}
+    <div className="bib-md">
+      <div className="bib-md-l">
+        {video ? <DemoVideo url={video} /> : m.img.length > 0 ? <AnimatedFrames frames={m.img} alt={`${m.en}, démonstration`} /> : null}
+        {video && m.img.length > 0 && <div className="bib-imgs">{m.img.slice(0, 2).map((x) => <img key={x} src={x} alt="" loading="lazy" />)}</div>}
+        {video && m.yt && !d.overrides.video[m.id] && !m.video && m.ytSrc && <a className="small" href={m.ytSrc} target="_blank" rel="noreferrer">Vidéo CrossFit.com · fiche d'origine</a>}
+        {!video && !m.img.length && <div className="empty">Pas d'image pour ce mouvement. Ajoute un lien vidéo avec « Ma vidéo ».</div>}
+        {(m.pm.length > 0 || m.sm.length > 0) && (
+          <div className="bib-grp">
+            <span className="hf-lab">Muscles</span>
+            <div className="chips">
+              {m.pm.map((x) => <span key={x} className="bib-mt on">{x}</span>)}
+              {m.sm.map((x) => <span key={x} className="bib-mt">{x}</span>)}
+            </div>
+            <BodyMap primary={m.pm} secondary={m.sm} />
+          </div>
+        )}
+        <GarminCard m={m} d={d} update={update} />
       </div>
-      {video && <DemoVideo url={video} />}
-      {video && m.yt && !d.overrides.video[m.id] && !m.video && m.ytSrc && (
-        <a className="small" href={m.ytSrc} target="_blank" rel="noreferrer">Vidéo CrossFit.com · voir la fiche d'origine</a>
-      )}
-      {!video && m.img.length > 0 && <AnimatedFrames frames={m.img} alt={`${m.en}, démonstration`} />}
-      {!video && !m.img.length && <div className="empty">Pas d'image pour ce mouvement. Ajoute un lien vidéo ci-dessous (YouTube, fichier vidéo, Instagram…).</div>}
-      <BodyMap primary={m.pm} secondary={m.sm} />
-      {(m.pm.length > 0 || m.sm.length > 0) && (
-        <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-          {m.pm.map((x) => <span key={x} className="mtag strong">{x}</span>)}
-          {m.sm.map((x) => <span key={x} className="mtag">{x}</span>)}
+      <div className="bib-md-r">
+        <div className="bib-md-h">
+          <div>
+            <span className="hf-lab" style={{ color: CAT_META[m.cat].color }}>{CAT_META[m.cat].label} · {EQUIP_FR[m.eq] ?? m.eq}</span>
+            <h2>{displayName(m, lang)}</h2>
+            {m.name !== m.en && <span className="muted">{otherName(m, lang)}</span>}
+          </div>
+          <button className="hf-close" aria-label="Fermer" onClick={onClose}><Ic n="close" s={16} /></button>
         </div>
-      )}
-      <form className="row" style={{ gap: 8 }} onSubmit={(e) => {
-        e.preventDefault()
-        const url = videoInput.trim()
-        if (!/^https?:\/\//.test(url)) return
-        setVideoInput('')
-        update((o) => ({ ...o, video: { ...o.video, [m.id]: url } }), `bibliothèque: vidéo pour ${m.en}`)
-      }}>
-        <input className="search" style={{ height: 38 }} type="url" placeholder={video ? 'Remplacer la vidéo (lien)…' : 'Ajouter une vidéo (lien)…'} aria-label="Lien vidéo" value={videoInput} onChange={(e) => setVideoInput(e.target.value)} />
-        <button className="btn ghost sm" type="submit" disabled={!videoInput.trim()}>Ajouter</button>
-        {d.overrides.video[m.id] && <button className="btn ghost sm" type="button" onClick={() => update((o) => { const v = { ...o.video }; delete v[m.id]; return { ...o, video: v } }, `bibliothèque: retire la vidéo de ${m.en}`)}>Retirer</button>}
-      </form>
-      {(() => {
-        const mob = mobOfLib(m)
-        return mob && (
-          <details className="card" style={{ padding: 12 }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>🧘 Aussi en mobilité : {mob.name}</summary>
+        {m.how.length > 0 && <ol className="bib-how">{m.how.slice(0, 6).map((x, i) => <li key={i}><span>{i + 1}</span>{x}</li>)}</ol>}
+        {keys.map((k) => <HistoryTable key={k} h={d.history[k]} title={keys.length > 1 ? `Ton historique · ${prettyGarmin(k, d)}` : 'Ton historique'} />)}
+        {!keys.length && <span className="small muted">Pas encore fait d'après la montre.</span>}
+        {mob && (
+          <details className="bib-mob">
+            <summary>Aussi en mobilité : {mob.name}</summary>
             <MobMoveInfo m={mob} />
           </details>
-        )
-      })()}
-      <GarminCard m={m} d={d} update={update} />
-      {keys.map((k) => <HistoryTable key={k} h={d.history[k]} title={`Mon historique (${prettyGarmin(k, d)})`} />)}
-      {m.how.length > 0 && (
-        <details>
-          <summary className="small muted" style={{ cursor: 'pointer', fontWeight: 600 }}>CONSIGNES (EN ANGLAIS POUR L'INSTANT)</summary>
-          <ol className="how">{m.how.map((s, i) => <li key={i}>{s}</li>)}</ol>
-        </details>
-      )}
-    </>
+        )}
+        <div style={{ flex: 1 }} />
+        {addVid && (
+          <form className="bib-vid" onSubmit={(e) => {
+            e.preventDefault()
+            const url = videoInput.trim()
+            if (!/^https?:\/\//.test(url)) return
+            setVideoInput(''); setAddVid(false)
+            update((o) => ({ ...o, video: { ...o.video, [m.id]: url } }), `bibliothèque: vidéo pour ${m.en}`)
+          }}>
+            <input type="url" placeholder="Lien YouTube, Instagram, fichier vidéo…" aria-label="Lien vidéo" value={videoInput} onChange={(e) => setVideoInput(e.target.value)} autoFocus />
+            <button className="hf-btn or" type="submit" disabled={!videoInput.trim()}>Ajouter</button>
+          </form>
+        )}
+        <div className="bib-act">
+          <button className="hf-btn" onClick={() => setAddVid(!addVid)}><Ic n="play" s={15} />{d.overrides.video[m.id] ? 'Changer ma vidéo' : 'Ma vidéo'}</button>
+          {d.overrides.video[m.id] && <button className="hf-btn" onClick={() => update((o) => { const v = { ...o.video }; delete v[m.id]; return { ...o, video: v } }, `bibliothèque: retire la vidéo de ${m.en}`)}>Retirer ma vidéo</button>}
+        </div>
+      </div>
+    </div>
   )
 }
 
 function HistoryTable({ h, title }: { h: ExerciseHistory; title: string }) {
+  const fmtSet = (r: ExerciseHistory['sessions'][number]['sets'][number]) => (r[0] ? `${r[0]}` : `${Math.round(r[2] ?? 0)} s`)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span className="small muted" style={{ fontWeight: 600 }}>{title.toUpperCase()}</span>
-      <div className="hist">
-        {h.bestWeight && <div className="between"><span className="muted">Meilleure charge</span><span>{kg(h.bestWeight[1])} × {h.bestWeight[0]}</span></div>}
-        {!h.bestWeight && h.bestReps && <div className="between"><span className="muted">Meilleure série</span><span>{h.bestReps} reps</span></div>}
-        {h.sessions.slice(0, 6).map((s) => (
-          <div key={`${s.activityId}`} className="between">
-            <span className="muted">{fmtDate(s.date)} · {s.activity}</span>
-            <span>{s.sets.map((r) => (r[0] ? `${r[0]}${r[1] ? `@${String(r[1]).replace('.', ',')}` : ''}` : `${Math.round(r[2] ?? 0)}s`)).join(' · ')}</span>
-          </div>
-        ))}
+    <div className="bib-hist">
+      <span className="hf-lab">{title} · {h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''}</span>
+      <div className="bib-hst">
+        <span><small>Meilleure série</small><b>{h.bestWeight ? `${kg(h.bestWeight[1])} × ${h.bestWeight[0]}` : h.bestReps ? `${h.bestReps} reps` : '–'}</b></span>
+        <span><small>Dernière fois</small><b>{fmtDate(h.lastDate)}</b></span>
       </div>
+      {h.sessions.slice(0, 6).map((s) => {
+        const ws = [...new Set(s.sets.map((r) => r[1]).filter(Boolean))] as number[]
+        return (
+          <div key={s.activityId} className="bib-hrow">
+            <span className="muted">{fmtDate(s.date)}</span>
+            <b>{s.sets.map(fmtSet).join(' · ')}</b>
+            <span className="muted">{ws.length ? (ws.length > 1 ? `${kg(Math.min(...ws)).replace(' kg', '')} à ${kg(Math.max(...ws))}` : kg(ws[0])) : ''}</span>
+          </div>
+        )
+      })}
     </div>
   )
 }

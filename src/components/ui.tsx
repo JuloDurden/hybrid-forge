@@ -2,6 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 
 // ---------- Icônes (traits) ----------
 export const ICONS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  send: '<path d="M4 12l16-8-6 16-2-6z"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
   drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
@@ -160,7 +164,7 @@ export function RingG({ pct, size, color, track = 'var(--surface-2)', sw = 12, l
 }
 
 // ---------- Modale façon écran de mobile ----------
-export function Modal({ open, onClose, title, icon, color, wide, children }: { open: boolean; onClose: () => void; title: string; icon?: IconName; color?: string; wide?: boolean; children: ReactNode }) {
+export function Modal({ open, onClose, title, icon, color, wide, className = '', children }: { open: boolean; onClose: () => void; title: string; icon?: IconName; color?: string; wide?: boolean; className?: string; children: ReactNode }) {
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -171,7 +175,7 @@ export function Modal({ open, onClose, title, icon, color, wide, children }: { o
   return (
     <>
       <button className="hf-scrim" aria-label="Fermer" onClick={onClose} />
-      <div className={`hf-modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`hf-modal${wide ? ' wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title}>
         {!wide && (
           <div className="hf-modal-head">
             {icon && <span style={{ width: 40, height: 40, borderRadius: 20, background: color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic n={icon} s={20} c="#14110F" /></span>}

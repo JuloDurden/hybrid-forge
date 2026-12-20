@@ -24,13 +24,13 @@ const lsSet = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.st
 
 const firstVideo = (p: Protocol) => p.steps.map((s) => MOVES[s.id]?.yt).find(Boolean) ?? null
 /** Vignette d'un mouvement : vidéo, sinon première image de la bibliothèque. */
-const thumbOf = (m?: MobMove) => (m?.yt ? ytThumb(m.yt) : m?.img?.[0] ?? null)
+export const thumbOf = (m?: MobMove) => (m?.yt ? ytThumb(m.yt) : m?.img?.[0] ?? null)
 const protoThumb = (p: Protocol) => thumbOf(MOVES[p.steps.find((s) => MOVES[s.id]?.yt || MOVES[s.id]?.img?.length)?.id ?? ''])
-const TYPE_COLOR: Record<Protocol['type'], string> = { activation: 'var(--run)', recuperation: 'var(--lift)', classique: 'var(--mobility)', perso: 'var(--wod)', flow: 'var(--mobility)', bobo: 'var(--warn)' }
-const TYPE_FR: Record<Protocol['type'], string> = { activation: 'Activation', recuperation: 'Récupération', classique: 'Flow classique', perso: 'Mon protocole', flow: 'Flow', bobo: 'Bobo' }
+export const TYPE_COLOR: Record<Protocol['type'], string> = { activation: 'var(--run)', recuperation: 'var(--lift)', classique: 'var(--mobility)', perso: 'var(--wod)', flow: 'var(--mobility)', bobo: 'var(--warn)' }
+export const TYPE_FR: Record<Protocol['type'], string> = { activation: 'Activation', recuperation: 'Récupération', classique: 'Flow classique', perso: 'Mon protocole', flow: 'Flow', bobo: 'Bobo' }
 
 /** Protocole suggéré pour aujourd'hui : récup de la séance faite, sinon activation de la séance prévue, sinon routine selon l'heure. */
-function suggestToday(data: AppData): { p: Protocol; reason: string } {
+export function suggestToday(data: AppData): { p: Protocol; reason: string } {
   const today = isoDay(new Date())
   const done = data.activities.filter((a) => a.start.startsWith(today)).map((a) => categorize(a, data.profile?.activityRules)).filter((c) => c !== 'other' && c !== 'mobility' && c !== 'warmup')
   const byId = (id: string) => PROTOCOLS.find((p) => p.id === id)!
@@ -98,7 +98,7 @@ function beep(freq = 880, ms = 160) {
   } catch { /* pas d'audio */ }
 }
 
-function Player({ title, steps, onClose }: { title: string; steps: PlayStep[]; onClose: () => void }) {
+export function Player({ title, steps, onClose }: { title: string; steps: PlayStep[]; onClose: () => void }) {
   const [idx, setIdx] = useState(0)
   const [phase, setPhase] = useState<'prep' | 'work' | 'done'>('prep')
   const [left, setLeft] = useState(TRANSITION_S)
@@ -456,7 +456,7 @@ function Preview({ p, minutes, setMinutes, onStart, onSend, onCopy, onEdit, onMo
   )
 }
 
-function MoveDetail({ m, perso, onAdd }: { m: MobMove; perso: Protocol[]; onAdd: (pid: string) => void }) {
+export function MoveDetail({ m, perso, onAdd }: { m: MobMove; perso: Protocol[]; onAdd: (pid: string) => void }) {
   const [pid, setPid] = useState(perso[0]?.id ?? '')
   return (
     <>
@@ -484,7 +484,7 @@ function MoveDetail({ m, perso, onAdd }: { m: MobMove; perso: Protocol[]; onAdd:
   )
 }
 
-function Editor({ p, onSave, onDelete }: { p: Protocol; onSave: (p: Protocol) => void; onDelete?: () => void }) {
+export function Editor({ p, onSave, onDelete }: { p: Protocol; onSave: (p: Protocol) => void; onDelete?: () => void }) {
   const [title, setTitle] = useState(p.title)
   const [steps, setSteps] = useState(p.steps.map((s) => s.id))
   const [q, setQ] = useState('')
