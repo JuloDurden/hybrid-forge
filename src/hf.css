@@ -285,3 +285,55 @@ svg .hf-grow, svg .hf-growx { transform-box: fill-box; }
 .osm-dark { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
 .ss-back { width: 52px; height: 52px; border-radius: 26px; background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; text-decoration: none; flex-shrink: 0; align-self: center; transition: transform .2s, background-color .2s; }
 .ss-back:hover { transform: translateX(-2px); background: var(--surface-2); }
+
+/* ---------------- Séance du jour · iPhone ---------------- */
+.sjp { padding: env(safe-area-inset-top) 0 0; }
+.sjp-top { display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
+.sjp-top .sj-nav { width: 40px; height: 40px; border-radius: 20px; flex-shrink: 0; }
+.sjp-top .sj-nav:disabled { opacity: .35; }
+.sjp-day { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.sjp-day b { font-size: 15px; } .sjp-day span { font-size: 11px; color: var(--muted); }
+.sjp-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 16px calc(110px + env(safe-area-inset-bottom)); }
+.sjp-hero { position: relative; border-radius: 26px; background: var(--grad); padding: 16px 18px 18px; color: #F9F9F9; display: flex; flex-direction: column; gap: 10px; animation: hf-rise .5s cubic-bezier(.2,.8,.2,1) both; }
+.sjp-hero h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.5px; line-height: 1.05; padding-right: 44px; }
+.sjp-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .92; }
+.sjp-meta i { font-style: normal; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.22); display: flex; align-items: center; gap: 4px; }
+.sjp-note { display: flex; gap: 8px; font-size: 13px; line-height: 1.35; }
+.sjp-info { position: absolute; right: 12px; top: 40px; width: 40px; height: 40px; border-radius: 20px; background: #fff; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sjp-prog > div { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.sjp-prog b { color: var(--text); }
+.sjp-prog .bar { display: block; height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
+.sjp-prog .bar i { display: block; height: 100%; background: var(--lime); border-radius: 3px; transition: width .4s cubic-bezier(.2,.8,.2,1); }
+.sjp-part { display: flex; flex-direction: column; gap: 8px; }
+.sjp-pause { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; padding: 2px 0 6px; }
+.sjp-pause > span { flex: 1; height: 1px; background: var(--border); }
+.sjp-ph { width: 100%; border: none; background: none; color: var(--text); font: inherit; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 4px 2px; text-align: left; }
+.sjp-ph .ico { width: 34px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sjp-ph .t { flex: 1; display: flex; flex-direction: column; } .sjp-ph b { font-size: 17px; } .sjp-ph small { font-size: 12px; color: var(--muted); }
+.sjp-rows { display: flex; flex-direction: column; gap: 6px; }
+.sjp-row { width: 100%; border: none; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 20px; min-height: 72px; animation: hf-rise .45s cubic-bezier(.2,.8,.2,1) both; transition: transform .2s; }
+.sjp-row:active { transform: scale(.98); }
+.sjp-row .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .sjp-row b { font-size: 15px; line-height: 1.2; } .sjp-row small { font-size: 13px; font-weight: 600; }
+.sjp-th { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; background: #fff; flex-shrink: 0; }
+.sjp-th.yt { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--surface-2); }
+.sjp-th.yt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .sjp-th.yt svg { position: relative; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
+.sjp-th.ic { display: flex; align-items: center; justify-content: center; background: var(--surface-2); }
+.sjp-ck { width: 26px; height: 26px; border-radius: 13px; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background-color .25s, border-color .25s; }
+.sjp-ck svg { opacity: 0; transition: opacity .25s; }
+.sjp-ck.half { border-color: var(--lime); } .sjp-ck.on { background: var(--lime); border-color: var(--lime); } .sjp-ck.on svg { opacity: 1; }
+.sjp-resume { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, var(--bg) 30%); z-index: 5; }
+.sjp-resume button { width: 100%; border: none; border-radius: 999px; background: #ED4F01; color: #fff; font: inherit; font-size: 16px; font-weight: 600; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; box-shadow: 0 12px 30px rgba(237,79,1,.4); padding: 0 18px; }
+.sjp-resume button:disabled { background: var(--surface); color: var(--muted); box-shadow: none; }
+.sjp-sheet { position: fixed; inset: 0; background: var(--bg); z-index: 40; display: flex; flex-direction: column; animation: hf-slide .38s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes hf-slide { from { transform: translateX(100%); } to { transform: none; } }
+.sjp-sheet-top { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
+.sjp-sheet-top .pos { flex: 1; font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; }
+.sjp-sheet-body { flex: 1; overflow-y: auto; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+.sjp-sheet-body .sj-set { background: var(--surface); }
+.sjp-timed { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: var(--surface); }
+.sjp-sheet-bar { display: flex; gap: 8px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg); }
+.sjp-sheet-bar .prev { width: 48px; height: 48px; border-radius: 24px; }
+.sjp-sheet-bar .next { flex: 1; min-height: 48px; border: none; border-radius: 999px; background: #ED4F01; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 16px; text-align: left; }
+.sjp-sheet-bar .next span { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; } .sjp-sheet-bar .next small { font-size: 11px; font-weight: 500; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .sjp-row, .sjp-sheet, .sjp-hero { animation: none; } }
+.sjp-ph .hf-close { background: var(--surface); }

@@ -12,6 +12,14 @@ const fmt = (d: string) => parseDay(d).toLocaleDateString('fr-FR', { weekday: 'l
 const DARK = '#14110F'
 
 /** Séance du jour, plein écran (iPad) : déroulé à droite, partie ou mouvement à gauche. Lien fixe : #jour */
+/** iPhone et petits écrans : une colonne, fiche mouvement en plein écran. */
+function useIsPhone() {
+  const q = '(max-width: 720px)'
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => { const mq = window.matchMedia(q); const f = () => setM(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f) }, [])
+  return m
+}
+
 export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const ctx = usePlan(config, data)
   const today = ctx.today
@@ -37,6 +45,23 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const prevDay = [...ctx.all].reverse().find((i) => i.date < day)?.date
   const nextDay = ctx.all.find((i) => i.date > day)?.date
   const go = (d?: string) => { if (d) { setDay(d); setK(0) } }
+  const phone = useIsPhone()
+
+  if (phone) return (
+    <div className="sj sjp">
+      <header className="sjp-top">
+        <button className="sj-nav" onClick={() => go(prevDay)} disabled={!prevDay} aria-label="Séance précédente"><Ic n="left" s={18} /></button>
+        <div className="sjp-day"><b>{day === today ? "Aujourd'hui" : fmt(day)}</b><span>{insts.length ? `Séance du jour${insts.length > 1 ? ` · ${k + 1} / ${insts.length}` : ''}` : 'Pas de séance'}</span></div>
+        <button className="sj-nav" onClick={() => go(nextDay)} disabled={!nextDay} aria-label="Séance suivante"><Ic n="right" s={18} /></button>
+        <button className="sj-nav" onClick={toggle} aria-label={mode === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}><Ic n={mode === 'dark' ? 'sun' : 'moon'} s={17} /></button>
+        <a className="sj-nav" href="#resume" aria-label="Quitter la vue séance"><Ic n="close" s={16} /></a>
+      </header>
+      {day !== today && <button className="hf-btn" style={{ alignSelf: 'center', margin: '0 0 10px' }} onClick={() => go(today)}>Revenir à aujourd'hui</button>}
+      {!ctx.loaded ? <div className="muted" style={{ padding: 24 }}>Chargement…</div>
+        : !x ? <div className="empty" style={{ margin: 16 }}>Pas de séance du plan ce jour-là.{nextDay && <> Prochaine : <button className="hf-btn" onClick={() => go(nextDay)}>{fmt(nextDay)}</button></>}</div>
+        : <Session key={x.id + day} x={x} insts={insts} k={k} setK={setK} config={config} ctx={ctx} day={day} phone />}
+    </div>
+  )
 
   return (
     <div className="sj">
@@ -59,7 +84,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
 
 type View = { t: 'part'; p: string } | { t: 'move'; id: string }
 
-function Session({ x, insts, k, setK, config, ctx, day }: { x: ReturnType<typeof usePlan>['all'][number]; insts: ReturnType<typeof usePlan>['all']; k: number; setK: (n: number) => void; config: RepoConfig; ctx: ReturnType<typeof usePlan>; day: string }) {
+function Session({ x, insts, k, setK, config, ctx, day, phone }: { x: ReturnType<typeof usePlan>['all'][number]; insts: ReturnType<typeof usePlan>['all']; k: number; setK: (n: number) => void; config: RepoConfig; ctx: ReturnType<typeof usePlan>; day: string; phone?: boolean }) {
   const parts = useMemo(() => sessionParts(x.t, x.ov?.mobility), [x])
   const items = parts.flatMap((p) => p.items)
   const mainKey = parts.find((p) => p.key === 'main')?.key ?? parts[0]?.key
@@ -75,6 +100,92 @@ function Session({ x, insts, k, setK, config, ctx, day }: { x: ReturnType<typeof
   const sel = (it: SItem) => { setView({ t: 'move', id: it.id }); setOpen({ ...open, [it.part]: true }) }
   const partOf = (key: string) => parts.find((p) => p.key === key)!
   const cur = view.t === 'move' ? items.find((i) => i.id === view.id) : undefined
+  const rulesModal = (
+    <Modal open={rules} onClose={() => setRules(false)} title="Consignes" icon="info" color="#FF8B2B">
+      {[
+        ['clock', '#C8F26A', "Échauffement libre en plus si tu veux : 10 à 15' de tapis, marche rapide, FC sous 130."],
+        ['watch', '#93C5FD', 'La 965 enchaîne tout : 10 s de mise en place entre les mouvements de mobilité, Lap pour repartir après chaque pause.'],
+        ['heart', '#FDBA74', 'Douleur au-dessus de 2 sur 10 dans le dos ou la jambe : on arrête la partie en cours et on passe au retour au calme.'],
+        ...(x.note ? [['spark', '#FF8B2B', x.note]] : []),
+      ].map(([i, c, t]) => <div key={t} className="hf-mcard" style={{ flexDirection: 'row', alignItems: 'flex-start' }}><span style={{ width: 32, height: 32, flexShrink: 0, borderRadius: 16, background: c, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic n={i as 'clock'} s={16} c={DARK} /></span><span style={{ fontSize: 15, lineHeight: 1.45 }}>{t}</span></div>)}
+    </Modal>
+  )
+
+  if (phone) {
+    const withSets = items.filter((it) => it.sets)
+    const nt = withSets.reduce((t, it) => t + (it.sets ?? 0), 0)
+    const cnt = (it: SItem) => Array.from({ length: it.sets ?? 0 }).filter((_, s) => done[`${it.id}.${s}`]).length
+    const nd = withSets.reduce((t, it) => t + cnt(it), 0)
+    const first = withSets.find((it) => cnt(it) < (it.sets ?? 0))
+    return (
+      <div className="sjp-body">
+        <div className="sjp-hero ondark">
+          <span className="sjp-meta"><Ic n="bolt" s={13} c="#fff" />{x.rehab ? 'Rééducation' : `S${x.seq + 1}`}<span style={{ marginLeft: 'auto', display: 'flex', gap: 5 }}><i><Ic n="clock" s={12} c="#fff" />{x.min} min</i><i><Ic n="watch" s={12} c="#fff" />965</i></span></span>
+          <h1>{x.ov?.mobility ? 'Mobilité sciatique' : x.t.title}</h1>
+          {(x.note || !!x.adapted?.length) && <span className="sjp-note"><Ic n="spark" s={14} c="#fff" /><span>{x.note ?? 'Adaptée à la rééducation en cours'}</span></span>}
+          <button className="sjp-info" onClick={() => setRules(true)} aria-label="Consignes de la séance"><Ic n="info" s={18} c="#ED4F01" w={2.2} /></button>
+        </div>
+        {insts.length > 1 && <div className="hf-tabs" style={{ alignSelf: 'flex-start' }}>{insts.map((i, n) => <a key={i.id + n} href="#jour" className={n === k ? 'on' : ''} onClick={(e) => { e.preventDefault(); setK(n) }}>{i.rehab ? 'Rééducation' : 'Plan'}</a>)}</div>}
+        {nt > 0 && <div className="sjp-prog"><div><span>Séries cochées</span><b>{nd} / {nt}</b></div><span className="bar"><i style={{ width: `${(100 * nd) / nt}%` }} /></span></div>}
+        {parts.map((p, n) => (
+          <section key={p.key} className="sjp-part">
+            {n > 0 && (p.key === 'main' || p.key === 'cool') && <div className="sjp-pause"><span /><Ic n="clock" s={13} c="var(--or2)" />Pause 2 à 5 min · Lap pour repartir<span /></div>}
+            <button className="sjp-ph" onClick={() => setOpen({ ...open, [p.key]: !open[p.key] })} aria-expanded={!!open[p.key]}>
+              <span className="ico" style={{ background: p.color }}><Ic n={p.icon} s={17} c={DARK} /></span>
+              <span className="t"><b>{p.title}</b><small>{p.items.length} mouvements · {p.sub.split(' · ')[0]}</small></span>
+              <span className={`hf-close hf-chev${open[p.key] ? ' on' : ''}`}><Ic n="chev" s={16} /></span>
+            </button>
+            {open[p.key] && <div className="sjp-rows hf-fade">{p.items.map((it, i) => {
+              const c = cnt(it), all = !!it.sets && c === it.sets
+              return (
+                <button key={it.id} className="sjp-row" style={{ animationDelay: `${i * 30}ms` }} onClick={() => sel(it)}>
+                  <Thumb config={config} it={it} icon={p.icon} color={p.color} />
+                  <span className="t"><b>{it.name}</b><small style={{ color: p.color }}>{it.dose}{it.load ? ` · ${it.load}` : ''}{it.sets ? <span className="muted"> · {c}/{it.sets} séries</span> : null}</small></span>
+                  <span className={`sjp-ck${all ? ' on' : c ? ' half' : ''}`}><Ic n="check" s={14} c="#14110F" w={3} /></span>
+                </button>
+              )
+            })}</div>}
+          </section>
+        ))}
+        <div className="sjp-resume"><button onClick={() => first && sel(first)} disabled={!first}><Ic n="play" s={16} c="#fff" />{first ? `Reprendre : ${first.name}` : 'Toutes les séries sont cochées'}</button></div>
+        {cur && (() => {
+          const p = partOf(cur.part)
+          const i = items.indexOf(cur), prv = items[i - 1], nxt = items[i + 1]
+          const l = cur.key ? lastOf(cur.key) : null
+          return (
+            <div className="sjp-sheet" role="dialog" aria-modal="true" aria-label={cur.name} key={cur.id}>
+              <div className="sjp-sheet-top">
+                <button className="sj-nav" onClick={() => setView({ t: 'part', p: p.key })} aria-label="Retour au déroulé"><Ic n="left" s={18} /></button>
+                <span className="pos" style={{ color: p.color }}>{p.title} · {p.items.indexOf(cur) + 1} / {p.items.length}</span>
+                <span className="small muted">{i + 1} / {items.length}</span>
+              </div>
+              <div className="sjp-sheet-body">
+                <ItemMedia config={config} it={cur} h={220} big icon={p.icon} color={p.color} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}><span style={{ fontSize: 26, fontWeight: 600, lineHeight: 1.1 }}>{cur.name}</span><Chips it={cur} color={p.color} big /></div>
+                {cur.sets ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <span className="hf-lab">Séries · touche pour cocher</span>
+                    <div style={{ display: 'flex', gap: 8 }}>{Array.from({ length: cur.sets }, (_, s) => { const key = `${cur.id}.${s}`; return <button key={s} className={`sj-set${done[key] ? ' on' : ''}`} onClick={() => setDone({ ...done, [key]: !done[key] })}><span className="small muted">Série {s + 1}</span><span style={{ fontSize: 20, fontWeight: 600 }}>{cur.amount}</span></button> })}</div>
+                  </div>
+                ) : <div className="sjp-timed"><Ic n="clock" s={20} c={p.color} /><span style={{ fontSize: 22, fontWeight: 600 }}>{cur.dose}</span><span className="small muted">la montre décompte</span></div>}
+                {x.note && cur.key && x.note.toLowerCase().includes(cur.name.toLowerCase()) && <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', borderRadius: 14, background: 'rgba(237,79,1,0.16)', fontSize: 14 }}><Ic n="spark" s={16} c="var(--or2)" /><span>{x.note}</span></div>}
+                {cur.extra && <span className="small muted">{cur.extra}</span>}
+                <Cues it={cur} config={config} />
+                {l && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, paddingTop: 12, borderTop: '1px solid var(--surface-2)' }}><span className="muted">Dernière fois · {l.date}</span><b style={{ textAlign: 'right' }}>{l.txt}</b></div>}
+              </div>
+              <div className="sjp-sheet-bar">
+                {prv && <button className="sj-nav prev" onClick={() => sel(prv)} aria-label={`Mouvement précédent : ${prv.name}`}><Ic n="left" s={18} /></button>}
+                {nxt ? <button className="next" onClick={() => sel(nxt)}><span><small>Suivant</small>{nxt.name}</span><Ic n="right" s={18} c="#fff" /></button>
+                  : <button className="next" style={{ justifyContent: 'center' }} onClick={() => setView({ t: 'part', p: p.key })}>Terminer la séance</button>}
+              </div>
+            </div>
+          )
+        })()}
+        {rulesModal}
+      </div>
+    )
+  }
+
   return (
     <div className="sj-main">
       <main className="sj-left">
@@ -165,16 +276,17 @@ function Session({ x, insts, k, setK, config, ctx, day }: { x: ReturnType<typeof
           ))}
         </nav>
       </aside>
-      <Modal open={rules} onClose={() => setRules(false)} title="Consignes" icon="info" color="#FF8B2B">
-        {[
-          ['clock', '#C8F26A', "Échauffement libre en plus si tu veux : 10 à 15' de tapis, marche rapide, FC sous 130."],
-          ['watch', '#93C5FD', 'La 965 enchaîne tout : 10 s de mise en place entre les mouvements de mobilité, Lap pour repartir après chaque pause.'],
-          ['heart', '#FDBA74', 'Douleur au-dessus de 2 sur 10 dans le dos ou la jambe : on arrête la partie en cours et on passe au retour au calme.'],
-          ...(x.note ? [['spark', '#FF8B2B', x.note]] : []),
-        ].map(([i, c, t]) => <div key={t} className="hf-mcard" style={{ flexDirection: 'row', alignItems: 'flex-start' }}><span style={{ width: 32, height: 32, flexShrink: 0, borderRadius: 16, background: c, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic n={i as 'clock'} s={16} c={DARK} /></span><span style={{ fontSize: 15, lineHeight: 1.45 }}>{t}</span></div>)}
-      </Modal>
+      {rulesModal}
     </div>
   )
+}
+
+function Thumb({ config, it, icon, color }: { config: RepoConfig; it: SItem; icon: SPart['icon']; color: string }) {
+  const v = useItemVisual(config, it)
+  const yt = it.mob?.yt ?? it.yt ?? (v.video?.includes('youtu') ? v.video.split('/').pop() : null)
+  if (v.img?.[0]) return <img className="sjp-th" src={v.img[0]} alt="" loading="lazy" style={v.img[0].includes('movekit.com') ? { objectFit: 'contain', background: '#E8E8E8' } : undefined} />
+  if (yt) return <span className="sjp-th yt"><img src={`https://i.ytimg.com/vi/${yt}/mqdefault.jpg`} alt="" loading="lazy" /><Ic n="play" s={14} c="#fff" /></span>
+  return <span className="sjp-th ic"><Ic n={icon} s={22} c={color} /></span>
 }
 
 function Chips({ it, color, big }: { it: SItem; color: string; big?: boolean }) {
