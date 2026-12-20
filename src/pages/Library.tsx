@@ -38,6 +38,7 @@ export function Library({ config }: { config: RepoConfig }) {
   const [zones, setZones] = useState<string[]>([])
   const [sort, setSort] = useState<'rel' | 'az' | '3d'>('rel')
   const [allMine, setAllMine] = useState(false)
+  const [mineF, setMineF] = useState<'all' | 'check'>('all')
   const [cat, setCat] = useState<Movement['cat'] | 'all'>('all')
   const [eq, setEq] = useState<string>('all')
   const [onlyMine, setOnlyMine] = useState(true)
@@ -227,15 +228,32 @@ export function Library({ config }: { config: RepoConfig }) {
         </div>
       </div>
 
-      <Modal open={allMine} onClose={() => setAllMine(false)} title="Tous tes mouvements" icon="star" color="#FBBF24">
-        <span className="small muted">Les exercices enregistrés par ta Garmin. Valide chaque libellé ou indique le mouvement réellement fait.</span>
-        {mineTop.map(({ k, h, m, ok }) => (
-          <button key={k} className="bib-row" onClick={() => { setAllMine(false); setSel({ kind: 'history', key: k }) }}>
-            <span className="im"><Thumb m={m} /></span>
-            <span className="tx"><b>{m ? displayName(m, lang) : prettyGarmin(k, d, lang === 'fr')}</b><span>{h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''} · {fmtDate(h.lastDate)}</span></span>
-            {!ok && <span className="warn">À vérifier</span>}
-          </button>
-        ))}
+      <Modal open={allMine} wide className="bib-allm" onClose={() => setAllMine(false)} title="Tous tes mouvements">
+        <div className="bib-allm-in">
+          <div className="bib-md-h">
+            <div>
+              <span className="hf-lab">Enregistrés par la 965 · {historyKeys.length} mouvements{toReview.length ? ` · ${toReview.length} à vérifier` : ''}</span>
+              <h2>Tous tes mouvements</h2>
+              <span className="muted">Valide chaque libellé Garmin ou indique le mouvement réellement fait.</span>
+            </div>
+            <button className="hf-close" aria-label="Fermer" onClick={() => setAllMine(false)}><Ic n="close" s={16} /></button>
+          </div>
+          <div className="chips">
+            {([['all', `Tous ${historyKeys.length}`], ['check', `À vérifier ${toReview.length}`]] as const).map(([k, l]) => <button key={k} className={`fc${mineF === k ? ' on' : ''}`} aria-pressed={mineF === k} onClick={() => setMineF(k)}>{l}</button>)}
+          </div>
+          <div className="bib-scroll">
+            <div className="bib-grid">
+              {mineTop.filter((x) => mineF === 'all' || !x.ok).map(({ k, h, m, ok }, i) => (
+                <button key={k} className="bib-mn" style={{ animationDelay: `${Math.min(i, 24) * 22}ms` }} onClick={() => setSel({ kind: 'history', key: k })}>
+                  <span className="im"><Thumb m={m} /></span>
+                  <span className="tx"><b>{m ? displayName(m, lang) : prettyGarmin(k, d, lang === 'fr')}</b><span>{h.sessions.length} séance{h.sessions.length > 1 ? 's' : ''} · {fmtDate(h.lastDate)}</span>
+                    {(h.bestWeight || h.bestReps) && <span className="best"><Ic n="star" s={12} c="#FBBF24" />{h.bestWeight ? `${kg(h.bestWeight[1])} × ${h.bestWeight[0]}` : `${h.bestReps} reps`}</span>}</span>
+                  {!ok && <span className="warn">À vérifier</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </Modal>
 
       {sel?.kind === 'movement' && byId.get(sel.id) && (
@@ -243,16 +261,15 @@ export function Library({ config }: { config: RepoConfig }) {
           <MovementDetail m={byId.get(sel.id)!} d={d} reverse={reverse} update={update} onClose={() => setSel(null)} />
         </Modal>
       )}
-      {sel && sel.kind !== 'movement' && (
-        <div className="drawer-bg" onClick={() => setSel(null)}>
-          <aside className="drawer" role="dialog" aria-modal="true" aria-label="Détail" onClick={(e) => e.stopPropagation()}>
-            <button className="drawer-close" aria-label="Fermer" onClick={() => setSel(null)}>×</button>
-            {sel.kind === 'new' && <NewMovement d={d} onSave={addCustom} onCancel={() => setSel(null)} />}
-            {sel.kind === 'history' && (
-              <HistoryDetail k={sel.key} h={d.history[sel.key]} d={d} reverse={reverse} update={update} openMovement={(id) => setSel({ kind: 'movement', id })} />
-            )}
-          </aside>
-        </div>
+      {sel?.kind === 'history' && d.history[sel.key] && (
+        <Modal open onClose={() => setSel(null)} title="Mouvement enregistré" icon="watch" color="#FBBF24">
+          <HistoryDetail k={sel.key} h={d.history[sel.key]} d={d} reverse={reverse} update={update} openMovement={(id) => setSel({ kind: 'movement', id })} />
+        </Modal>
+      )}
+      {sel?.kind === 'new' && (
+        <Modal open onClose={() => setSel(null)} title="Nouveau mouvement" icon="plus" color="var(--lime)">
+          <NewMovement d={d} onSave={addCustom} onCancel={() => setSel(null)} />
+        </Modal>
       )}
     </>
   )

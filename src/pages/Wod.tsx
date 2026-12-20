@@ -3,6 +3,7 @@ import { isoDay, parseDay, addDays, type AppData } from '../lib/data'
 import { readJson, type RepoConfig } from '../lib/github'
 import { DURATIONS, PROTOCOLS, ytThumb } from '../lib/mobility'
 import { LibMoveInfo } from '../components/MoveInfo'
+import { Ic } from '../components/ui'
 import {
   BENCH, countSteps, estimate, fmtAmount, fmtKg, FORMATS, formatLine, GARMIN_MAX, garminWorkouts, LEVELS, loadMine, parseWod,
   mergeMoves, moveDef, roundMoves, sameGesture, saveMine, sendWod, stimulus, UNIT_FR, WMOVES, type CfWod, type Format, type Level, type MineFile, type Wod,
@@ -114,6 +115,7 @@ export function WodPage({ config, data }: { config: RepoConfig; data: AppData })
   return (
     <div className="wod">
       <div className="mob-head">
+        <a className="ss-back" href="#bibliotheque/wod" aria-label="Retour à la bibliothèque" title="Retour à la bibliothèque"><Ic n="left" s={22} w={2.4} /></a>
         <div style={{ flex: 1, minWidth: 280 }}>
           <span className="overline">WOD · {tab === 'create' ? 'Créateur' : tab === 'mine' ? 'Mes WOD' : tab === 'cf' ? 'CrossFit.com' : 'Benchmarks'}</span>
           {tab === 'create' ? <input className="wod-title" value={w.name} onChange={(e) => patch({ name: e.target.value })} /> : <h1 style={{ margin: '4px 0 0' }}>{tab === 'mine' ? 'Mes WOD' : tab === 'cf' ? 'WOD du jour CrossFit.com' : 'Benchmarks'}</h1>}
@@ -354,11 +356,11 @@ function CfCard({ c, onOpen }: { c: CfWod; onOpen: (text: string, title: string)
           <pre className="cf-text">{c.workout}</pre>
           {more && c.stimulus && <p className="small muted"><strong>Stimulus : </strong>{c.stimulus}</p>}
           {more && c.beginner && <pre className="cf-text small muted">{'Option débutant :\n' + c.beginner}</pre>}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn sm" onClick={() => onOpen(c.workout, named ?? `CrossFit ${c.id}`)}>Ouvrir dans le créateur</button>
-            {(c.stimulus || c.beginner) && <button className="btn ghost sm" onClick={() => setMore(!more)}>{more ? 'Moins' : 'Stimulus et options'}</button>}
-            {c.resources.slice(0, 3).map((r) => <a key={r.url} className="small" href={r.url} target="_blank" rel="noreferrer">{r.name}</a>)}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'nowrap' }}>
+            <button className="btn sm" style={{ whiteSpace: 'nowrap' }} onClick={() => onOpen(c.workout, named ?? `CrossFit ${c.id}`)}>Ouvrir dans le créateur</button>
+            {(c.stimulus || c.beginner) && <button className="btn ghost sm" style={{ whiteSpace: 'nowrap' }} onClick={() => setMore(!more)}>{more ? 'Moins' : 'Stimulus et options'}</button>}
           </div>
+          {c.resources.length > 0 && <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>{c.resources.slice(0, 3).map((r) => <a key={r.url} className="small" href={r.url} target="_blank" rel="noreferrer">{r.name}</a>)}</div>}
         </>
       )}
     </section>

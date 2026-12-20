@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RepoConfig } from '../lib/github'
 import { MOVES, PROTOCOLS } from '../lib/mobility'
 import { BENCH } from '../lib/wod'
@@ -15,13 +15,25 @@ const TABS = [
 export function Bibliotheque({ config, sub }: { config: RepoConfig; sub?: string }) {
   const tab = TABS.find((t) => t.k === sub)?.k ?? 'mouvements'
   const counts = useMemo(() => ({ mouvements: null, mobilite: `${Object.keys(MOVES).length} · ${PROTOCOLS.length}`, wod: `${BENCH.length} benchmarks` }), [])
+  const nav = useRef<HTMLElement>(null)
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const a = nav.current?.querySelector<HTMLElement>('a.on')
+      if (a) setPill({ left: a.offsetLeft, width: a.offsetWidth })
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [tab])
   return (
     <div className="bib-page">
       <div className="hf-head" style={{ alignItems: 'center' }}>
         <h1 className="hf-rise">Bibliothèque</h1>
         <span className="sub">Mouvements, mobilité et WOD</span>
         <div style={{ flex: 1 }} />
-        <nav className="jr-periods bib-tabs" aria-label="Rubriques de la bibliothèque">
+        <nav ref={nav} className={`jr-periods bib-tabs${pill ? ' slid' : ''}`} aria-label="Rubriques de la bibliothèque">
+          {pill && <span className="pill" style={pill} aria-hidden="true" />}
           {TABS.map((t) => (
             <a key={t.k} href={`#bibliotheque/${t.k}`} className={tab === t.k ? 'on' : ''} aria-current={tab === t.k ? 'page' : undefined}>
               {t.l}{counts[t.k] && <small>{counts[t.k]}</small>}
@@ -29,9 +41,11 @@ export function Bibliotheque({ config, sub }: { config: RepoConfig; sub?: string
           ))}
         </nav>
       </div>
-      {tab === 'mouvements' && <Library config={config} />}
-      {tab === 'mobilite' && <MobTab config={config} />}
-      {tab === 'wod' && <WodTab config={config} />}
+      <div key={tab} className="bib-tabc">
+        {tab === 'mouvements' && <Library config={config} />}
+        {tab === 'mobilite' && <MobTab config={config} />}
+        {tab === 'wod' && <WodTab config={config} />}
+      </div>
     </div>
   )
 }

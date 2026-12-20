@@ -201,11 +201,11 @@ function ProtoDetail({ p, minutes, setMinutes, onClose, onMove, onStart, onSend,
       <div className="chips">{DURATIONS.map((d) => <button key={d} className={`fc${minutes === d ? ' on' : ''}`} aria-pressed={minutes === d} onClick={() => setMinutes(d)}>{d} min</button>)}
         <span className="small muted" style={{ alignSelf: 'center', marginLeft: 6 }}>{kept.size} mouvements · {fmtMin(totalSeconds(steps))} transitions comprises</span></div>
       <div className="bib-steps">
-        {ids.map((id) => {
+        {ids.map((id, i) => {
           const m = MOVES[id]
           const s = secs.get(id)
           return (
-            <button key={id} className={`bib-step${s ? '' : ' off'}`} onClick={() => onMove(id)}>
+            <button key={id} className={`bib-step${s ? '' : ' off'}`} style={{ animationDelay: `${120 + i * 30}ms` }} onClick={() => onMove(id)}>
               <span className="th">{thumbOf(m) ? <img src={thumbOf(m)!} alt="" loading="lazy" /> : <Ic n="yoga" s={18} c="#A78BFA" />}</span>
               <span className="tx"><b>{m.name}</b><span>{KIND_FR[m.kind]} · {m.zones.slice(0, 3).join(', ')}</span></span>
               <span className={s ? 'sec' : 'muted small'}>{s ? (m.sides ? `2 × ${s.seconds} s` : `${s.seconds} s`) : 'version longue'}</span>
