@@ -153,6 +153,7 @@ export function Player({ title, steps, onClose }: { title: string; steps: PlaySt
             <div className="player-video">
               {cur.move.yt
                 ? <iframe key={cur.move.id} src={`https://www.youtube-nocookie.com/embed/${cur.move.yt}?autoplay=1&mute=1&loop=1&playlist=${cur.move.yt}&controls=0&modestbranding=1&rel=0&playsinline=1`} title={cur.move.name} allow="autoplay; encrypted-media" />
+                : cur.move.vid ? <video key={cur.move.id} src={cur.move.vid} autoPlay muted loop playsInline />
                 : cur.move.img?.length ? <div className="player-imgs">{cur.move.img.map((x) => <img key={x} src={x} alt="" />)}</div>
                 : <div className="mthumb muted" style={{ padding: 20 }}><ol style={{ textAlign: 'left' }}>{cur.move.how.map((h) => <li key={h}>{h}</li>)}</ol></div>}
             </div>
@@ -463,7 +464,7 @@ export function MoveDetail({ m, perso, onAdd }: { m: MobMove; perso: Protocol[];
       <span className="overline">{KIND_FR[m.kind]}{m.sides ? ' · des deux côtés' : ''}</span>
       <h2 style={{ margin: 0 }}>{m.name}</h2>
       {m.en && <span className="muted">{m.en}</span>}
-      {m.yt ? <DemoVideo url={`https://youtu.be/${m.yt}`} /> : m.img?.length ? <div className="sb-imgs">{m.img.map((x) => <img key={x} src={x} alt="" />)}</div> : null}
+      {m.yt ? <DemoVideo url={`https://youtu.be/${m.yt}`} /> : m.vid ? <DemoVideo url={m.vid} /> : m.img?.length ? <div className="sb-imgs">{m.img.map((x) => <img key={x} src={x} alt="" />)}</div> : null}
       <div className="fpills">{m.zones.map((z) => <span key={z} className="pill">{z}</span>)}</div>
       <div className="player-fiche col">
         <div><h4>Pourquoi</h4><p>{m.why}</p></div>

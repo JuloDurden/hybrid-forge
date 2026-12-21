@@ -11,6 +11,7 @@ export interface MobMove {
   garmin: string
   garminName: string | null
   yt: string | null
+  vid?: string | null // vidéo 3D MoveKit quand il n'y a pas de vidéo GOWOD
   img?: string[] // 2 images de la bibliothèque quand il n'y a pas de vidéo
   url: string | null
   eq: string[] | null

@@ -23,8 +23,10 @@ export function Bibliotheque({ config, sub }: { config: RepoConfig; sub?: string
       if (a) setPill({ left: a.offsetLeft, width: a.offsetWidth })
     }
     place()
-    window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    document.fonts?.ready.then(place).catch(() => {})
+    const ro = new ResizeObserver(place)
+    nav.current?.querySelectorAll('a').forEach((a) => ro.observe(a))
+    return () => ro.disconnect()
   }, [tab])
   return (
     <div className="bib-page">

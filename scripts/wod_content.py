@@ -146,10 +146,10 @@ FAMILY_OF = {k: f for f, ks in FAMILIES.items() for k in ks}
 
 LIB = {
     "push-up": "Pushups", "glute-bridge": "Butt_Lift_Bridge", "scap-pull": "Scapular_Pull-Up", "lunge": "Bodyweight_Walking_Lunge",
-    "lat-pulldown": "Wide-Grip_Lat_Pulldown", "db-row": "One-Arm_Dumbbell_Row", "negative-pull-up": "Pullups", "dead-hang": "Pullups",
+    "lat-pulldown": "Wide-Grip_Lat_Pulldown", "db-row": "One-Arm_Dumbbell_Row", "negative-pull-up": "Pullups", "dead-hang": "movekit:dead-hang",
     "shoulder-to-overhead": "Push_Press", "pull-up": "Pullups",
     "db-rdl": "Stiff-Legged_Dumbbell_Deadlift", "rdl": "Romanian_Deadlift",
-    "calf-raise": "Standing_Calf_Raises", "sl-calf-raise": "Calf_Raise_On_A_Dumbbell", "ecc-calf": "Calf_Raise_On_A_Dumbbell", "plantar-raise": "Standing_Calf_Raises",
+    "calf-raise": "Standing_Calf_Raises", "sl-calf-raise": "movekit:single-leg-standing-calf-raise", "ecc-calf": "movekit:eccentric-calf-lowers", "plantar-raise": "Standing_Calf_Raises",
     "calf-iso": "Standing_Calf_Raises", "bent-knee-calf-raise": "Dumbbell_Seated_One-Leg_Calf_Raise", "split-squat": "Split_Squat_with_Dumbbells",
     "side-leg-raise": "Side_Leg_Raises", "sl-glute-bridge": "Single_Leg_Glute_Bridge", "side-plank": "Side_Bridge", "dead-bug": "Dead_Bug",
     "band-er": "External_Rotation_with_Band", "side-lying-er": "External_Rotation", "band-pull-apart": "Band_Pull_Apart",

@@ -65,7 +65,7 @@ export function MobMoveInfo({ m }: { m: MobMove }) {
   return (
     <div className="move-info">
       <div className="between"><strong>{m.name}</strong><span className="muted small">{KIND_FR[m.kind]}{m.sides ? ' · des deux côtés' : ''} · {m.zones.join(', ')}</span></div>
-      {m.yt ? <DemoVideo url={`https://youtu.be/${m.yt}`} /> : m.img?.length ? <div className="sb-imgs">{m.img.map((x) => <img key={x} src={x} alt="" />)}</div> : null}
+      {m.yt ? <DemoVideo url={`https://youtu.be/${m.yt}`} /> : m.vid ? <DemoVideo url={m.vid} /> : m.img?.length ? <div className="sb-imgs">{m.img.map((x) => <img key={x} src={x} alt="" />)}</div> : null}
       <div className="move-info-fiche small">
         <div><b>Pourquoi</b><p>{m.why}</p></div>
         <div><b>Comment</b><ol>{m.how.map((h) => <li key={h}>{h}</li>)}</ol></div>

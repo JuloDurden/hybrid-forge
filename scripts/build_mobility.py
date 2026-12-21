@@ -34,17 +34,59 @@ def video_for(i):
     return None
 
 LIBRARY = {m['id']: m for m in json.loads((R / 'src/data/library.json').read_text())}
+YT_TITLE = {v['id']: v['title'] for v in yt}
+
+# Visuels vérifiés à la main (21/12/2026) : images ou vidéos qui ne montraient pas le bon mouvement.
+#   lib=None    : pas d'image plutôt qu'une image trompeuse
+#   mk=<id>     : image et vidéo 3D MoveKit de la bibliothèque
+#   novideo     : la vidéo GOWOD associée montre un autre mouvement
+#   how=[...]   : consignes réécrites pour coller au visuel
+MEDIA_FIX = {
+    'tibialis-raise': dict(lib=None, mk='movekit:tibialis-raise'),           # était un massage du tibia au rouleau
+    'peroneal-stretch': dict(how=["Assis, jambe tendue, une sangle, une ceinture ou un élastique autour de l'avant du pied.",
+                                  "Tire doucement pour tourner la plante du pied vers l'intérieur.",
+                                  "Tension douce sur l'extérieur de la cheville et du mollet, respire."]),
+    'levator-stretch': dict(lib=None),        # l'image montrait un étirement menton-poitrine
+    'calf-raise': dict(lib=None),             # machine à mollets
+    'single-leg-calf-raise': dict(lib=None),  # debout sur une haltère
+    'side-lying-leg-raise': dict(lib=None),   # montrait une abduction debout
+    'pelvic-tilt': dict(lib=None),            # montrait un pont
+    'supine-figure-4': dict(lib=None),        # étirement avec un partenaire
+    'forearms-active-stretch': dict(novideo=True, lib='Kneeling_Forearm_Stretch'),  # la vidéo GOWOD est celle des cercles
+    'good-morning': dict(novideo=True, mk='movekit:good-mornings'),                  # la vidéo GOWOD est celle à l'élastique
+    # fiches sans visuel, complétées avec une 3D MoveKit vérifiée
+    'chin-tuck': dict(mk='movekit:seated-chin-tuck-neck-retraction'),
+    'wall-sit': dict(mk='movekit:wall-sit'),
+    'bird-dog': dict(mk='movekit:bird-dog'),
+    'press-up': dict(mk='movekit:prone-press-up-spinal-extension'),
+    'floor-y-raise': dict(mk='movekit:prone-y-t-raises'),
+    'clamshell': dict(mk='movekit:banded-clamshell'),
+}
+
+def words(t):
+    t = unicodedata.normalize('NFKD', t or '').encode('ascii', 'ignore').decode().lower()
+    return set(re.findall(r'[a-z0-9]+', t)) - {'mobility', 'exercise', 'stretch', 'the', 'with', 'on', 'in', 'to', 'alternating', 'a'}
+
 moves, missing = {}, []
 for i, f in FICHES.items():
+    fx = MEDIA_FIX.get(i, {})
+    f = {**f, **{k: v for k, v in fx.items() if k == 'how'}}
+    if 'lib' in fx: f = {**f, 'lib': fx['lib']}
     g = f['garmin'] if f['garmin'] in garmin else 'WARM_UP/WARM_UP'
     if g != f['garmin']: missing.append(('garmin', i, f['garmin']))
-    vid = video_for(f.get('video_of', i))
-    img = (LIBRARY.get(f.get('lib')) or {}).get('img') or []
+    vid = None if fx.get('novideo') else video_for(f.get('video_of', i))
+    # contrôle : le titre de la vidéo doit parler du même mouvement
+    if vid and vid in YT_TITLE and not (words(YT_TITLE[vid]) & (words(i.replace('-', ' ')) | words(f.get('en')))):
+        missing.append(('vidéo douteuse', i, YT_TITLE[vid]))
+    mk = LIBRARY.get(fx.get('mk')) or {}
+    img = [mk['mkImg']] if mk.get('mkImg') else (LIBRARY.get(f.get('lib')) or {}).get('img') or []
     if f.get('lib') and not img: missing.append(('lib', i, f['lib']))
     if not vid and not img: missing.append(('visuel', i))
+    if vid and vid in YT_TITLE and i not in ('good-morning-with-band',) and words(YT_TITLE[vid]) != words(f.get('en') or i.replace('-', ' ')) and set(words(YT_TITLE[vid])) - words(f.get('en') or i.replace('-', ' ')):
+        missing.append(('titre différent', i, YT_TITLE[vid]))
     s = site_by.get(f.get('video_of', i))
     moves[i] = dict(id=i, name=f['fr'], en=(s['name'] if s else f.get('en')), kind=f['kind'], sides=f['sides'], zones=f['zones'],
-                    garmin=g, garminName=garmin.get(g), yt=vid, url=(s['url'] if s else None),
+                    garmin=g, garminName=garmin.get(g), yt=vid, vid=mk.get('mkVid'), url=(s['url'] if s else None),
                     eq=(s['equipment'] if s else None), img=img[:2], why=f['why'], how=f['how'], avoid=f['avoid'])
 
 for p in PROTOCOLS:

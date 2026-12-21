@@ -22,7 +22,7 @@ for k, m in M.items():
         cand = [x for x in lib if x['src'] == 'crossfit' and x['en'].lower() == m['en'].lower()]
         hit = cand[0] if cand else None
     moves[k] = dict(m, key=k, unit=m.get('unit', 'reps'), load=m.get('load'), rx=m.get('rx'), my=m.get('my'), sc=m.get('sc'),
-                    sub=m.get('sub', {}), lib=hit['id'] if hit else None, yt=(hit or {}).get('yt'), img=((hit or {}).get('img') or [None])[0], fam=FAMILY_OF.get(k))
+                    sub=m.get('sub', {}), lib=hit['id'] if hit else None, yt=(hit or {}).get('yt'), img=((hit or {}).get('img') or [(hit or {}).get('mkImg')])[0], fam=FAMILY_OF.get(k))
 for k in FAMILY_OF: assert k in moves, k
 for b in BENCH:
     for x in b['moves']:
