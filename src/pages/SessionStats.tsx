@@ -285,7 +285,7 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
         <MCard><span className="small" style={{ lineHeight: 1.5 }}>De 0 à 5. Sous 1 : pas d'effet ; 1 à 2 : léger ; 2 à 3 : entretien ; 3 à 4 : amélioration ; 4 à 5 : forte amélioration ; 5 : surcharge. L'effet aérobie vient du temps passé en endurance et tempo, l'effet anaérobie des efforts courts au-dessus du seuil.</span></MCard>
         <MCard><span className="small" style={{ lineHeight: 1.5 }}>Body Battery : énergie consommée pendant la séance. Perte hydrique : à compenser dans l'heure qui suit.</span></MCard>
       </Modal>
-      <Modal open={modal === 'curves'} onClose={() => setModal(null)} title="Dans le temps" icon="wave" color="#F87171" wide>
+      <Modal open={modal === 'curves'} onClose={() => setModal(null)} title="Dans le temps" icon="wave" color="#F87171" wide head>
         <MCard><Curves ser={ser} hrMax={hrMax} tall /></MCard>
       </Modal>
       {fixB && (
@@ -306,7 +306,7 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
       <Modal open={modal === 'laps'} onClose={() => setModal(null)} title="Tours" icon="list" color="#5EEAD4">
         <MCard><Splits laps={laps?.length ? laps : kmSplits(ser)} /></MCard>
       </Modal>
-      <Modal open={modal === 'map'} onClose={() => setModal(null)} title="Parcours" icon="map" color="#5EEAD4" wide>
+      <Modal open={modal === 'map'} onClose={() => setModal(null)} title="Parcours" icon="map" color="#5EEAD4" wide head>
         <MCard style={{ height: '70vh' }}>{det?.track?.length ? <TrackMap track={det.track} /> : null}</MCard>
       </Modal>
     </div>

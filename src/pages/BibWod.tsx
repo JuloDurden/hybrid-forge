@@ -41,8 +41,8 @@ export function WodTab({ config }: { config: RepoConfig }) {
 
   const fams = useMemo(() => [...new Set(BENCH.map((b) => b.family).filter(Boolean))] as string[], [])
   const bench = fam === 'all' ? BENCH : BENCH.filter((b) => b.family === fam)
-  const cfList = (cf ?? []).slice(0, 9)
-  const lastWod = cfList.find((c) => !c.rest && c.date < isoDay(new Date())) ?? cfList.find((c) => !c.rest)
+  const cfList = [...(cf ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 9)
+  const lastWod = cfList.find((c) => !c.rest) // le plus récent publié, aujourd'hui compris
   const adapt = (c: CfWod) => {
     const first = c.workout.split('\n')[0]
     const named = !/\d|^for |^complete|^every/i.test(first) && first.length < 30 ? first : null
@@ -108,7 +108,7 @@ export function WodTab({ config }: { config: RepoConfig }) {
           </div>
         </NotchCard>
 
-        <NotchCard notch="br" className="static" knob={lastWod ? { label: "Adapter le dernier WOD du jour", color: '#60A5FA', onClick: () => adapt(lastWod) } : undefined}
+        <NotchCard notch="br" className="static" knob={lastWod ? { label: `Adapter le WOD du ${Number(lastWod.date.slice(8, 10))} ${MOIS[Number(lastWod.date.slice(5, 7)) - 1]}`, color: '#60A5FA', onClick: () => adapt(lastWod) } : undefined}
           inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
           <Title icon="cal" color="#60A5FA" extra={<span className="small muted">WOD du jour</span>}>CrossFit.com</Title>
           <div className="bib-scroll" style={{ gap: 6, marginBottom: 40 }}>

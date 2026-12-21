@@ -258,7 +258,7 @@ export function Library({ config }: { config: RepoConfig }) {
       </Modal>
 
       {sel?.kind === 'movement' && byId.get(sel.id) && (
-        <Modal open wide onClose={() => setSel(null)} title={displayName(byId.get(sel.id)!, lang)}>
+        <Modal open wide className="bib-mm" onClose={() => setSel(null)} title={displayName(byId.get(sel.id)!, lang)}>
           <MovementDetail m={byId.get(sel.id)!} d={d} reverse={reverse} update={update} onClose={() => setSel(null)} />
         </Modal>
       )}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, isoDay, mondayOf, parseDay, sessionsOf, type Activity, type AppData, type Session } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { buildCalendar, loadState, PLANS, type Instance } from '../lib/plans'
@@ -53,6 +53,8 @@ export function Journal({ config, data, initial }: { config: RepoConfig; data: A
 function Overview({ config, data, all, plan }: { config: RepoConfig; data: AppData; all: Session[]; plan: Instance[] }) {
   const [period, setPeriod] = useState<Period>(() => (localStorage.getItem('hf.journal.p') as Period) || '3')
   const [filter, setFilter] = useState<Filter>('tout')
+  const [allOpen, setAllOpen] = useState(false)
+  const [allF, setAllF] = useState<Filter>('tout')
   const [modal, setModal] = useState<string | null>(null)
   const days = PERIODS.find((p) => p[0] === period)![2]
   const today = new Date()
@@ -143,7 +145,7 @@ function Overview({ config, data, all, plan }: { config: RepoConfig; data: AppDa
       </div>
 
       <div className="jr-bottom">
-        <NotchCard notch="br" knob={{ label: 'Tout afficher', color: 'var(--text)', fg: 'var(--bg)', onClick: () => setFilter('tout') }} inner={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <NotchCard notch="br" knob={{ label: 'Tout afficher', color: 'var(--text)', fg: 'var(--bg)', onClick: () => setAllOpen(true) }} inner={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <Title icon="list" color="var(--text)">Séances <span className="muted" style={{ fontWeight: 400 }}>· {list.length}</span></Title>
             <div className="jr-chips">
@@ -178,6 +180,39 @@ function Overview({ config, data, all, plan }: { config: RepoConfig; data: AppDa
         </div>
       </div>
 
+      <Modal open={allOpen} wide className="jr-allm" onClose={() => setAllOpen(false)} title="Toutes les séances">
+        <div className="jr-allm-in">
+          <div className="bib-md-h">
+            <div>
+              <span className="hf-lab">Journal · depuis le {all.length ? parseDay(all[all.length - 1].start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '–'}</span>
+              <h2>Toutes les séances</h2>
+            </div>
+            <button className="hf-close" aria-label="Fermer" onClick={() => setAllOpen(false)}><Ic n="close" s={16} /></button>
+          </div>
+          <div className="jr-chips">
+            <button className={allF === 'tout' ? 'on' : ''} onClick={() => setAllF('tout')}>Tout · {all.length}</button>
+            {ACT.map(([k, c]) => <button key={k} className={allF === k ? 'on' : ''} onClick={() => setAllF(k as Filter)}><i style={{ background: c }} />{k.split(' ·')[0]} · {all.filter((s) => actOf(s) === k).length}</button>)}
+          </div>
+          <div className="jr-row head"><span>Date</span><span>Séance</span><span>Durée</span><span>FC moy.</span><span className="jr-sp">FC dans le temps</span><span>Charge</span><span className="jr-te">Effet</span><span /></div>
+          <div className="jr-list">
+            {(() => {
+              const l = all.filter((s) => allF === 'tout' || actOf(s) === allF)
+              const out: ReactNode[] = []
+              let cur = ''
+              l.forEach((s, i) => {
+                const m = s.start.slice(0, 7)
+                if (m !== cur) {
+                  cur = m
+                  const inM = l.filter((x) => x.start.startsWith(m))
+                  out.push(<div key={'m' + m} className="jr-month">{parseDay(m + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}<span>{inM.length} séance{inM.length > 1 ? 's' : ''} · {fmtMin(inM.reduce((t, x) => t + x.durationS / 60, 0))}</span></div>)
+                }
+                out.push(<Row key={s.start + i} s={s} config={config} i={Math.min(i, 12)} />)
+              })
+              return out.length ? out : <div className="muted small" style={{ padding: 12 }}>Aucune séance pour ce filtre.</div>
+            })()}
+          </div>
+        </div>
+      </Modal>
       <Modal open={modal === 'vol'} onClose={() => setModal(null)} title="Volume" icon="chart" color="#FF8B2B">
         <MCard><span className="hf-lab">Par type · {plabel}</span>{ACT.map(([k, c]) => { const m = inP.filter((s) => actOf(s) === k); return <div key={k} className="jr-mrow"><span><i style={{ background: c }} />{k}</span><b>{fmtMin(m.reduce((t, s) => t + s.durationS / 60, 0))}</b><span className="muted">{m.length} séance{m.length > 1 ? 's' : ''}</span></div> })}</MCard>
       </Modal>

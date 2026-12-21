@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 // ---------- Icônes (traits) ----------
@@ -112,8 +113,8 @@ export function NotchCard({ notch, knob, bg, className = '', style, inner, child
     <div ref={ref} className={`hf-card ${className}`} style={{ height: '100%', animationDelay: `${d}ms`, ...style }}>
       <section className="hf-card-in" style={{ background: bg, clipPath: pts ? `path('${shapePath(pts)}')` : undefined, borderRadius: pts ? undefined : 26, ...inner }}>{children}</section>
       {k && (knob!.href
-        ? <a className="hf-knob" href={knob!.href} aria-label={knob!.label} style={kst}>{kin}</a>
-        : <button className="hf-knob" onClick={knob!.onClick} aria-label={knob!.label} style={kst}>{kin}</button>)}
+        ? <a className={`hf-knob k-${knob!.icon ?? 'arrow'}`} href={knob!.href} aria-label={knob!.label} style={kst}>{kin}</a>
+        : <button className={`hf-knob k-${knob!.icon ?? 'arrow'}`} onClick={knob!.onClick} aria-label={knob!.label} style={kst}>{kin}</button>)}
     </div>
   )
 }
@@ -164,7 +165,7 @@ export function RingG({ pct, size, color, track = 'var(--surface-2)', sw = 12, l
 }
 
 // ---------- Modale façon écran de mobile ----------
-export function Modal({ open, onClose, title, icon, color, wide, className = '', children }: { open: boolean; onClose: () => void; title: string; icon?: IconName; color?: string; wide?: boolean; className?: string; children: ReactNode }) {
+export function Modal({ open, onClose, title, icon, color, wide, head, className = '', children }: { open: boolean; onClose: () => void; title: string; icon?: IconName; color?: string; wide?: boolean; head?: boolean; className?: string; children: ReactNode }) {
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -172,20 +173,22 @@ export function Modal({ open, onClose, title, icon, color, wide, className = '',
     return () => window.removeEventListener('keydown', k)
   }, [open, onClose])
   if (!open) return null
-  return (
+  // rendu dans <body> : un parent animé (transform) décalerait la modale et la passerait sous le reste
+  return createPortal(
     <>
       <button className="hf-scrim" aria-label="Fermer" onClick={onClose} />
       <div className={`hf-modal${wide ? ' wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title}>
-        {!wide && (
+        {(!wide || head) && (
           <div className="hf-modal-head">
             {icon && <span style={{ width: 40, height: 40, borderRadius: 20, background: color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic n={icon} s={20} c="#14110F" /></span>}
             <span className="t">{title}</span>
             <button className="hf-close" aria-label="Fermer" onClick={onClose}><Ic n="close" s={16} /></button>
           </div>
         )}
-        {wide ? children : <div className="hf-modal-body">{children}</div>}
+        {wide && !head ? children : <div className="hf-modal-body">{children}</div>}
       </div>
-    </>
+    </>,
+    document.body,
   )
 }
 export const MCard = ({ children, style }: { children: ReactNode; style?: CSSProperties }) => <div className="hf-mcard" style={style}>{children}</div>
