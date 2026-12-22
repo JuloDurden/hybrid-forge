@@ -14,6 +14,7 @@ import { Stats } from './pages/Stats'
 import { Settings } from './pages/Settings'
 import { Home } from './pages/Home'
 import { Today } from './pages/Today'
+import { HealthPage } from './pages/Health'
 
 function useRoute() {
   const get = () => window.location.hash.replace('#', '') || 'resume'
@@ -67,6 +68,8 @@ export default function App() {
     content = <PlanPage key={param ?? ''} config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'wod') {
     content = <WodPage config={config!} data={data} sub={param} />
+  } else if (effectiveRoute === 'sante') {
+    content = <HealthPage config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'mobilite') {
     content = <Mobility config={config!} data={data} />
   } else if (effectiveRoute === 'resume') {
@@ -91,6 +94,6 @@ export default function App() {
       else setSync({ state: 'err', msg: res })
     }).catch(() => setSync({ state: 'err', msg: 'Pas de réponse de GitHub (connexion ?).' }))
   }
-  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque' || effectiveRoute === 'wod'
+  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque' || effectiveRoute === 'wod' || effectiveRoute === 'sante'
   return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync} sync={sync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
 }

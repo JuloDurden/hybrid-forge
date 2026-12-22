@@ -7,6 +7,7 @@ const TABS = [
   { to: 'resume', label: "Aujourd'hui" },
   { to: 'plan', label: 'Plan' },
   { to: 'seances', label: 'Journal' },
+  { to: 'sante', label: 'Santé' },
   { to: 'bibliotheque', label: 'Bibliothèque' },
 ]
 const TOOLS: { to: string; label: string; icon: IconName }[] = [

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { addDays, categorize, isoDay, mondayOf, parseDay, type Activity, type AppData, type Category } from '../lib/data'
+import { recoveryLabel, addDays, categorize, isoDay, mondayOf, parseDay, type Activity, type AppData, type Category } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, streak, targetOn, type RepsFile } from '../lib/reps'
 import { doneFor, fmtDone, sessionImage, sessionParts } from '../lib/sessionModel'
@@ -246,7 +246,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
       <NotchCard notch="tr" knob={{ label: 'Détail récupération', color: ACC.recup, onClick: () => setModal('recup') }} inner={{ padding: '20px 20px 22px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <Title icon="sync" color="var(--lime)">Récupération</Title>
         <div style={{ flex: 1, display: 'flex', gap: 8 }}><Stat l="Body Battery" v={hd.bbNow ?? '–'} u={hd.bbChange != null ? `+${hd.bbChange} la nuit` : ''} c="var(--lime)" /><Stat l="FC repos" v={hd.rhr ?? '–'} u="bpm" /></div>
-        <div style={{ flex: 1, display: 'flex', gap: 8 }}><Stat l="HRV nuit" v={hd.hrv ?? '–'} u={hrvLow ? 'ms · bas' : 'ms'} c={hrvLow ? 'var(--or2)' : undefined} /><Stat l="Récup." v={hd.recoveryH != null ? `${hd.recoveryH} h` : '–'} u="restante" /></div>
+        <div style={{ flex: 1, display: 'flex', gap: 8 }}><Stat l="HRV nuit" v={hd.hrv ?? '–'} u={hrvLow ? 'ms · bas' : 'ms'} c={hrvLow ? 'var(--or2)' : undefined} /><Stat l="Récup." v={recoveryLabel(hd)} u="restante" /></div>
       </NotchCard>
     ),
     table: (
@@ -387,7 +387,7 @@ function HomeModals({ config, modal, close, data, today, week, qToday, target, q
           <MRow a="Sommeil" b={hd.sleepScore ?? '–'} n={hm(hd.sleepS)} />
           <MRow a="HRV" b={`${hd.hrv ?? '–'} ms`} c={hd.hrvStatus === 'LOW' ? 'var(--or2)' : undefined} n={hd.hrvStatus === 'LOW' ? 'sous la zone' : hd.hrvStatus === 'BALANCED' ? 'dans la zone' : undefined} />
           <MRow a="Charge aiguë" b={hd.acuteLoad ?? '–'} />
-          <MRow a="Récupération restante" b={hd.recoveryH != null ? `${hd.recoveryH} h` : '–'} />
+          <MRow a="Récupération restante" b={recoveryLabel(hd)} />
           <MRow a="Stress de la journée" b={hd.stressAvg ?? '–'} />
         </MCard>
       </Modal>
@@ -402,7 +402,7 @@ function HomeModals({ config, modal, close, data, today, week, qToday, target, q
         {peak && <MCard><span className="hf-lab">Pic</span><MRow a="Plus haut" b={hd.stressMax ?? peak.v} c="#FB923C" n={`vers ${peak.t}`} /></MCard>}
       </Modal>
       <Modal open={modal === 'recup'} onClose={close} title="Récupération" icon="sync" color={ACC.recup}>
-        <MCard><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}><Stat l="Body Battery" v={hd.bbNow ?? '–'} u="maintenant" c="var(--lime)" /><Stat l="Cette nuit" v={hd.bbChange != null ? `+${hd.bbChange}` : '–'} c="var(--lime)" /><Stat l="FC repos" v={hd.rhr ?? '–'} u="bpm" /><Stat l="Récupération" v={hd.recoveryH != null ? `${hd.recoveryH} h` : '–'} u="restante" /></div></MCard>
+        <MCard><div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}><Stat l="Body Battery" v={hd.bbNow ?? '–'} u="maintenant" c="var(--lime)" /><Stat l="Cette nuit" v={hd.bbChange != null ? `+${hd.bbChange}` : '–'} c="var(--lime)" /><Stat l="FC repos" v={hd.rhr ?? '–'} u="bpm" /><Stat l="Récupération" v={recoveryLabel(hd)} u="restante" /></div></MCard>
         {(intra.bb?.length ?? 0) > 1 && <MCard><span className="hf-lab">Body Battery dans la journée</span><Bars vals={intra.bb!.map((x) => ({ v: x.v }))} h={110} color="#C8F26A" max={100} gap={2} /><div className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}><span>0 h</span><span>plus haut {hd.bbHigh ?? '–'} · plus bas {hd.bbLow ?? '–'}</span></div></MCard>}
         <MCard><span className="hf-lab">Variabilité</span><MRow a="HRV cette nuit" b={`${hd.hrv ?? '–'} ms`} n={hd.hrvBaseLow ? `zone ${hd.hrvBaseLow}-${hd.hrvBaseHigh}` : undefined} /><MRow a="Moyenne 7 jours" b={`${hd.hrvWeekly ?? '–'} ms`} /><MRow a="Charge aiguë" b={hd.acuteLoad ?? '–'} /></MCard>
       </Modal>

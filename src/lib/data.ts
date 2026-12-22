@@ -42,7 +42,14 @@ export interface HealthDay {
   readinessLevel?: string | null
   readinessFeedback?: string | null
   acuteLoad?: number | null
+  /** minutes de récupération restantes ; recoveryH : ancien nom du même champ (Garmin compte en minutes) */
+  recoveryMin?: number | null
   recoveryH?: number | null
+  bedAt?: string | null
+  upAt?: string | null
+  awakeS?: number | null
+  resp?: number | null
+  spo2?: number | null
   deepS?: number | null
   remS?: number | null
   bbChange?: number | null
@@ -73,6 +80,7 @@ export interface Intraday {
   stress?: { t: string; v: number }[]
   bb?: { t: string; v: number }[]
   steps?: { h: number; n: number }[]
+  prev?: { date: string; stress: { t: string; v: number }[]; bb: { t: string; v: number }[] }
   sleep?: { start: string | null; end: string | null; awakeS?: number | null; lightS?: number | null; levels: { s: string; e: string; l: 'deep' | 'light' | 'rem' | 'awake'; m: number }[] }
 }
 
@@ -149,6 +157,15 @@ export async function loadAll(c: RepoConfig): Promise<AppData> {
   ])
   // les entraînements « Reps · … » (défi quotidien) sont suivis dans leur carte, pas comme séances planifiées
   return { activities, health, status, calendar: calendar.filter((x) => !/^\s*reps ·|reps du jour/i.test(x.name ?? '')), profile, intraday }
+}
+
+/** « 52 h », « 3 h 49 », « 12 min » ou « aucune » : récupération restante. */
+export function recoveryLabel(h: HealthDay): string {
+  const m = h.recoveryMin ?? h.recoveryH
+  if (m == null) return '–'
+  if (m <= 1) return 'aucune'
+  if (m < 60) return `${Math.round(m)} min`
+  return m >= 600 ? `${Math.round(m / 60)} h` : `${Math.floor(m / 60)} h ${String(Math.round(m) % 60).padStart(2, '0')}`
 }
 
 // ---------- Catégories ----------

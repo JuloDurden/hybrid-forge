@@ -34,7 +34,7 @@ export const SEND_MODES: { id: SendMode; label: string; hint: string }[] = [
 ]
 
 export interface Override {
-  date?: string; min?: number; note?: string; mobility?: boolean
+  date?: string; min?: number; note?: string; mobility?: boolean; light?: boolean
   moves?: Record<string, { sets?: number; reps?: number }> // séries ou reps ajustées (progression tenue)
   wod?: { minutes?: number; rounds?: number } // partie principale allégée (durée d'AMRAP/EMOM, nombre de tours)
 }
@@ -184,6 +184,42 @@ export function criteria(w: Calendar['weeks'][number], st: PlanState) {
   return { items: shown, pass: shown.every((x) => x.ok !== false) }
 }
 
+// ---------- Alléger une séance ----------
+
+/** Partie principale allégée ; échauffement, retour au calme et pauses ne bougent pas. null = rien à alléger (ou déjà fait). */
+export function lighten(x: Instance): { ov: Override; what: string; min: number } | null {
+  const w = x.t.wod
+  if (!w || x.t.kind === 'mobility' || x.ov?.mobility || isLight(x)) return null
+  const ov: Override = { light: true }
+  let what = ''
+  if ((w.format === 'amrap' || w.format === 'emom') && w.minutes && w.minutes > 6) {
+    const m = Math.max(6, Math.round(w.minutes * 0.8)); ov.wod = { minutes: m }; what = `${w.format === 'amrap' ? 'AMRAP' : 'EMOM'} de ${m}' au lieu de ${w.minutes}'`
+  } else if (w.rounds && w.rounds > 2) {
+    ov.wod = { rounds: w.rounds - 1 }; what = `${w.rounds - 1} tours au lieu de ${w.rounds}`
+  } else if (w.format === 'sets') {
+    ov.moves = Object.fromEntries((w.moves ?? []).filter((m) => (m.sets ?? 3) > 2).map((m) => [m.key, { sets: (m.sets ?? 3) - 1, ...(m.reps ? { reps: m.reps } : {}) }]))
+    const ks = Object.keys(ov.moves)
+    if (ks.length) what = ks.length === (w.moves ?? []).length || ks.length > 2 ? 'une série de moins par mouvement' : `une série de moins sur ${ks.map((k) => (WMOVES[k]?.fr ?? k).toLowerCase()).join(' et ')}`
+  }
+  if (!what) return null
+  const light = { ...x.t, wod: { ...w, ...ov.wod, moves: (w.moves ?? []).map((m) => (ov.moves?.[m.key] ? { ...m, ...ov.moves[m.key] } : m)) } }
+  return { ov, what, min: sessionMinutes(light) }
+}
+/** Semaine allégée prévue par le plan lui-même (phase « Semaine allégée »). */
+export const deloadWeek = (p: PlanT | null | undefined, n: number) => !!p?.phases?.some((x) => /allég/i.test(x.name) && x.weeks.includes(n))
+export const isLight = (x: Instance) => !!(x.ov?.light || x.ov?.wod)
+/** Applique l'allègement à une ou plusieurs séances, et note la décision pour ne pas le proposer deux fois. */
+export function applyLight(s: PlanState, list: Instance[]): PlanState {
+  const overrides = { ...s.overrides }, decisions = { ...s.decisions }
+  for (const x of list) {
+    const l = lighten(x)
+    if (!l) continue
+    overrides[x.id] = { ...overrides[x.id], ...l.ov, moves: l.ov.moves ? { ...(overrides[x.id]?.moves ?? {}), ...l.ov.moves } : overrides[x.id]?.moves, min: l.min }
+    decisions[`hrv-${isoDay(new Date())}`] = 'accepted'
+  }
+  return { ...s, overrides, decisions }
+}
+
 // ---------- Ajustements proposés ----------
 
 export interface Adjust {
@@ -196,7 +232,7 @@ const fmtDay = (d: string) => parseDay(d).toLocaleDateString('fr-FR', { weekday:
 
 type SetLite = { type?: string; category?: string | null; exercise?: string | null; reps?: number | null }
 
-export function proposals(_p: PlanT, st: PlanState, cal: Calendar, data: AppData, setsOf: Record<string, SetLite[]> = {}): Adjust[] {
+export function proposals(p: PlanT, st: PlanState, cal: Calendar, data: AppData, setsOf: Record<string, SetLite[]> = {}): Adjust[] {
   const out: Adjust[] = []
   const w = cal.weeks[cal.cur]
   if (!w || cal.finished) return out
@@ -244,25 +280,11 @@ export function proposals(_p: PlanT, st: PlanState, cal: Calendar, data: AppData
   if (days.every((h) => h?.hrv && h.hrvBaseLow && h.hrv < h.hrvBaseLow)) {
     const next = w.inst.find((i) => (i.status === 'today' || i.status === 'planned') && i.t.kind !== 'mobility')
     const id = `hrv-${today}`
-    if (next && !st.decisions[id] && next.t.wod) {
-      // on allège la partie principale ; échauffement, retour au calme et pauses ne bougent pas
-      const w = next.t.wod
-      const ov: Override = {}
-      let what = ''
-      if ((w.format === 'amrap' || w.format === 'emom') && w.minutes) {
-        const m = Math.max(6, Math.round(w.minutes * 0.8)); ov.wod = { minutes: m }; what = `${w.format === 'amrap' ? 'AMRAP' : 'EMOM'} de ${m}' au lieu de ${w.minutes}'`
-      } else if (w.rounds && w.rounds > 2) {
-        ov.wod = { rounds: w.rounds - 1 }; what = `${w.rounds - 1} tours au lieu de ${w.rounds}`
-      } else if (w.format === 'sets') {
-        ov.moves = Object.fromEntries((w.moves ?? []).filter((m) => (m.sets ?? 3) > 2).map((m) => [m.key, { sets: (m.sets ?? 3) - 1 }])); what = 'une série de moins par mouvement'
-      }
-      if (what) {
-        const light = { ...next.t, wod: { ...w, ...ov.wod, moves: (w.moves ?? []).map((m) => (ov.moves?.[m.key] ? { ...m, ...ov.moves[m.key] } : m)) } }
-        const min = sessionMinutes(light)
-        out.push({ id, kind: 'form', title: 'HRV sous ta normale depuis 3 jours', why: `Variabilité cardiaque ${days[0]!.hrv} ms pour une normale de ${days[0]!.hrvBaseLow} à ${days[0]!.hrvBaseHigh} ms.`,
-          change: `« ${next.t.title} » allégée : ${what}. Échauffement et retour au calme inchangés, ≈ ${min}' au total au lieu de ≈ ${sessionMinutes(next.t)}'.`,
-          apply: (s) => ({ ...s, overrides: { ...s.overrides, [next.id]: { ...s.overrides[next.id], ...ov, min } } }) })
-      }
+    const l = next && !st.decisions[id] && !deloadWeek(p, w.week.n) ? lighten(next) : null
+    if (next && l) {
+      out.push({ id, kind: 'form', title: 'HRV sous ta normale depuis 3 jours', why: `Variabilité cardiaque ${days[0]!.hrv} ms pour une normale de ${days[0]!.hrvBaseLow} à ${days[0]!.hrvBaseHigh} ms.`,
+        change: `« ${next.t.title} » allégée : ${l.what}. Échauffement et retour au calme inchangés, ≈ ${l.min}' au total au lieu de ≈ ${sessionMinutes(next.t)}'.`,
+        apply: (s) => applyLight(s, [next]) })
     }
   }
   // 5. séries non bouclées deux séances de suite -> on tient la charge au lieu de progresser

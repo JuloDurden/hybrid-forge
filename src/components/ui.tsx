@@ -30,6 +30,7 @@ export const ICONS = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   step: '<path d="M8 20c-2 0-3-1.5-3-4s1-5 3-5 3 2 3 4-1 5-3 5z"/><path d="M16 13c-2 0-3-1.5-3-4s1-5 3-5 3 2 3 4-1 5-3 5z"/>',
+  walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="M9 21l3-6-2-3 1-5 4 3 3 1M12 15l3 2 1 4"/>',
   wave: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
   flame: '<path d="M12 21c-4 0-7-3-7-7 0-4 4-6 4-10 3 2 5 5 5 8 1-1 2-2 2-4 2 2 3 4 3 6 0 4-3 7-7 7z"/>',
   dumb: '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
