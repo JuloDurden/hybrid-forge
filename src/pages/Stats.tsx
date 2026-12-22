@@ -104,7 +104,8 @@ function texts(E: Engine, db: StatsDB, s: Sel, wkm?: boolean) {
   } else if (s.v === 'f') {
     const L = F.ln, l = L[L.length - 1], p = F.m.pull; title = F.m.n
     sub = p ? 'Chaque point est une série, sa hauteur le nombre de reps. La ligne suit ta moyenne.' : 'Chaque point est une série : plus il est haut, plus c’est lourd. La ligne suit ton 1RM estimé.'
-    if (l && p) bigs = [[f1(l[1]), `reps en moyenne, ${dd(l[0])}`], [f1(Math.max(...L.map((x) => x[1]))), 'ta meilleure moyenne']]
+    if (!l && F.top) bigs = [[`${F.top[1]} × ${f1(F.top[2])} kg`, `meilleure série, ${dd(F.top[3])}`]]
+    else if (l && p) bigs = [[f1(l[1]), `reps en moyenne, ${dd(l[0])}`], [f1(Math.max(...L.map((x) => x[1]))), 'ta meilleure moyenne']]
     else if (l) {
       const d = l[1] - L[0][1], x = F.S[F.S.length - 1][1].reduce((u, v) => (v[1] > u[1] ? v : u))
       bigs = [...(d > 1 ? [[`${Math.round(l[1])} kg`, `1RM estimé, ${dd(l[0])}`], [`+${Math.round(d)} kg`, `depuis le ${dd(L[0][0])}`]] : [[`${x[0]} × ${f1(x[1])} kg`, `dernière séance, ${dd(l[0])}`]]) as [string, string][], [`${Math.round(Math.max(...L.map((y) => y[1])))} kg`, '1RM estimé, au plus haut']]
@@ -194,7 +195,7 @@ function Board({ db, data }: { db: StatsDB; data: AppData }) {
   )
   const lists = <>
     {list('r', 'cal', 'Activités', REG.map(([k, n, c]) => { const nd = k === 'all' ? D.filter(trained).length : D.filter((i) => day(i)[k]).length, m = k === 'all' ? sum(E.TRK.map(mins)) : mins(k); return row('r', k, n, nd ? hr(m) : 'rien sur la période', nd ? `${nd} j` : '', c, !nd) }))}
-    {list('f', 'dumb', 'Mouvements', Object.entries(db.mv).map(([k, m]) => { const F = E.force(k, s.per), l = F.ln[F.ln.length - 1]; return row('f', k, m.n, l ? `${m.pull ? `${f1(l[1])} reps` : `${Math.round(Math.max(...F.ln.slice(-3).map((x) => x[1])))} kg`}, ${pl(F.S.length, 'séance')}` : 'rien sur la période', '', 'var(--k-str)', !l, m.vis) }))}
+    {list('f', 'dumb', 'Mouvements', Object.entries(db.mv).map(([k, m]) => { const F = E.force(k, s.per), l = F.ln[F.ln.length - 1]; return row('f', k, m.n, l ? `${m.pull ? `${f1(l[1])} reps` : `${Math.round(Math.max(...F.ln.slice(-3).map((x) => x[1])))} kg`}, ${pl(F.S.length, 'séance')}` : F.S.length ? pl(F.S.length, 'séance') : 'rien sur la période', '', 'var(--k-str)', !F.S.length, m.vis) }))}
     {list('q', 'bolt', 'Mouvements', [['all', 'Tout'], ...db.moves].map(([k, n]) => { const L = k === 'all' ? Q0 : Q0.filter((q) => q[3] === k), t = E.qstats({ ...s, q: k }).tot; return row('q', k, n, L.length ? pl(L.length, 'passage') : t ? 'saisies à la main' : db.q.some((q) => q[3] === k) ? 'rien sur la période' : 'pas encore', t ? nf(t) : '', QCOL[k], !t) }))}
     {list('c', 'walk', 'Mesures', RUNS.map(([k, n, u]) => { const R = E.runs(s.per); return row('c', k, n, u, k === 'x' || !R.length ? '' : E.RM[k].f(avg(R.map(E.RM[k].g))), 'var(--k-run)', false) }))}
   </>
