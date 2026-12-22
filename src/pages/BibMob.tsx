@@ -4,10 +4,10 @@ import { Ic, Modal, NotchCard, Title } from '../components/ui'
 import { isoDay } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import {
-  dailyFlow, DURATIONS, fitToDuration, fmtMin, KIND_FR, loadPerso, MOB_ZONES, MOVES, PROTOCOLS, savePerso, sendToGarmin, totalSeconds,
+  dailyFlow, DURATIONS, fitToDuration, fmtMin, KIND_FR, loadPerso, MOB_ZONES, MOVES, openMobility, PROTOCOLS, savePerso, sendToGarmin, thumbOf, totalSeconds, TYPE_FR,
   type MobMove, type PersoFile, type PlayStep, type Protocol,
 } from '../lib/mobility'
-import { Editor, MoveDetail, Player, thumbOf, TYPE_FR } from './Mobility'
+import { MoveDetail } from '../components/MobMove'
 
 const FAMS: { k: Protocol['type'] | 'perso'; l: string; c: string }[] = [
   { k: 'activation', l: 'Activation', c: '#C8F26A' },
@@ -30,7 +30,7 @@ const lsGet = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem
 const lsSet = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-type Open = { kind: 'proto'; p: Protocol } | { kind: 'move'; id: string } | { kind: 'edit'; p: Protocol } | null
+type Open = { kind: 'proto'; p: Protocol } | { kind: 'move'; id: string } | null
 
 export function MobTab({ config }: { config: RepoConfig }) {
   const [zones, setZones] = useState<string[]>(['Hanches'])
@@ -40,7 +40,6 @@ export function MobTab({ config }: { config: RepoConfig }) {
   const [fam, setFam] = useState<(typeof FAMS)[number]['k']>('classique')
   const [minutes, setMinutesS] = useState<number>(() => lsGet(MIN_KEY, 8))
   const [open, setOpen] = useState<Open>(null)
-  const [playing, setPlaying] = useState<{ title: string; steps: PlayStep[] } | null>(null)
   const [perso, setPerso] = useState<PersoFile>({ protocols: [] })
   const [msg, setMsg] = useState<string | null>(null)
   const sha = useRef<string | null>(null)
@@ -96,7 +95,7 @@ export function MobTab({ config }: { config: RepoConfig }) {
         </NotchCard>
 
         <div className="bib-right">
-          <NotchCard notch="tr" className="static bib-protocard" knob={{ label: 'Nouveau protocole', color: '#A78BFA', icon: 'plus', onClick: () => setOpen({ kind: 'edit', p: { id: 'p-' + Date.now(), type: 'perso', title: 'Nouveau protocole', steps: [] } }) }} inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <NotchCard notch="tr" className="static bib-protocard" knob={{ label: 'Nouveau protocole', color: '#A78BFA', icon: 'plus', onClick: () => openMobility({ action: 'new' }) }} inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="bib-gh" style={{ marginRight: 50 }}>
               <Title icon="yoga" color="#A78BFA">Protocoles</Title>
               <div className="chips">{FAMS.map((f) => <button key={f.k} className={`fc${fam === f.k ? ' on' : ''}`} aria-pressed={fam === f.k} onClick={() => setFam(f.k)}><i style={{ background: f.c }} />{f.l}<small>{famN(f.k)}</small></button>)}</div>
@@ -135,13 +134,13 @@ export function MobTab({ config }: { config: RepoConfig }) {
         <Modal open wide className="bib-pm" onClose={() => setOpen(null)} title={open.p.title}>
           <ProtoDetail p={open.p} minutes={minutes} setMinutes={setMinutes} onClose={() => setOpen(null)}
             onMove={(id) => setOpen({ kind: 'move', id })}
-            onStart={(steps) => { setOpen(null); setPlaying({ title: open.p.title, steps }) }}
+            onStart={() => openMobility({ action: 'show', p: open.p, minutes })}
             onSend={async (steps) => {
               try { await sendToGarmin(config, open.p.title, today, steps); flash('Envoyé : la séance arrive sur la 965 d\'ici 1 à 2 minutes (planifiée aujourd\'hui).') }
               catch (e) { flash((e as Error).message) }
             }}
-            onCopy={() => setOpen({ kind: 'edit', p: { id: 'p-' + Date.now(), type: 'perso', title: open.p.title + ' (copie)', steps: open.p.steps.map((s) => ({ id: s.id, prio: s.prio })) } })}
-            onEdit={open.p.type === 'perso' && perso.protocols.some((x) => x.id === open.p.id) ? () => setOpen({ kind: 'edit', p: open.p }) : undefined}
+            onCopy={() => openMobility({ action: 'copy', p: open.p })}
+            onEdit={open.p.type === 'perso' && perso.protocols.some((x) => x.id === open.p.id) ? () => openMobility({ action: 'edit', p: open.p }) : undefined}
           />
         </Modal>
       )}
@@ -151,18 +150,6 @@ export function MobTab({ config }: { config: RepoConfig }) {
             onAdd={(pid) => persist({ protocols: perso.protocols.map((p) => (p.id === pid ? { ...p, steps: [...p.steps, { id: open.id }] } : p)) }, 'mobilité: ajout mouvement')} />
         </Modal>
       )}
-      {open?.kind === 'edit' && (
-        <Modal open onClose={() => setOpen(null)} title="Mon protocole" icon="edit" color="#F472B6">
-          <Editor p={open.p}
-            onSave={(p) => {
-              const exists = perso.protocols.some((x) => x.id === p.id)
-              persist({ protocols: exists ? perso.protocols.map((x) => (x.id === p.id ? p : x)) : [...perso.protocols, p] }, `mobilité: protocole ${p.title}`).then(() => { setFam('perso'); setOpen({ kind: 'proto', p }) })
-            }}
-            onDelete={perso.protocols.some((x) => x.id === open.p.id) ? () => persist({ protocols: perso.protocols.filter((x) => x.id !== open.p.id) }, 'mobilité: suppression protocole').then(() => setOpen(null)) : undefined}
-          />
-        </Modal>
-      )}
-      {playing && <Player title={playing.title} steps={playing.steps} onClose={() => setPlaying(null)} />}
     </>
   )
 }
@@ -180,7 +167,7 @@ function ProtoCard({ p, i, onOpen }: { p: Protocol; i: number; onOpen: () => voi
 
 function ProtoDetail({ p, minutes, setMinutes, onClose, onMove, onStart, onSend, onCopy, onEdit }: {
   p: Protocol; minutes: number; setMinutes: (m: number) => void; onClose: () => void; onMove: (id: string) => void
-  onStart: (s: PlayStep[]) => void; onSend: (s: PlayStep[]) => Promise<void>; onCopy: () => void; onEdit?: () => void
+  onStart: () => void; onSend: (s: PlayStep[]) => Promise<void>; onCopy: () => void; onEdit?: () => void
 }) {
   const steps = useMemo(() => fitToDuration(p.steps, minutes), [p, minutes])
   const kept = new Set(steps.map((s) => s.move.id))
@@ -214,9 +201,9 @@ function ProtoDetail({ p, minutes, setMinutes, onClose, onMove, onStart, onSend,
         })}
       </div>
       <div className="bib-act">
-        <button className="hf-btn or" disabled={!steps.length} onClick={() => onStart(steps)}><Ic n="play" s={15} c="#fff" />Lancer ici</button>
+        <button className="hf-btn or" disabled={!steps.length} onClick={onStart}><Ic n="play" s={15} c="#fff" />Faire la séance</button>
         <button className="hf-btn" disabled={sending || !steps.length} onClick={async () => { setSending(true); await onSend(steps); setSending(false) }}><Ic n="watch" s={15} />{sending ? 'Envoi…' : 'Envoyer à la 965'}</button>
-        {onEdit ? <button className="hf-btn" onClick={onEdit}><Ic n="edit" s={15} />Modifier</button> : <button className="hf-btn" onClick={onCopy}>Copier dans mes protocoles</button>}
+        {onEdit ? <button className="hf-btn" onClick={onEdit}><Ic n="edit" s={15} />Modifier</button> : <button className="hf-btn" onClick={onCopy}><Ic n="edit" s={15} />Adapter</button>}
       </div>
     </div>
   )

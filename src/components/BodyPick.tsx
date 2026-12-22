@@ -6,7 +6,8 @@ const B = body as { anterior: Poly[]; posterior: Poly[] }
 type Joint = { label: string; side: 'anterior' | 'posterior'; pts: [number, number][] }
 
 /** Points d'articulation (repère 100 × 220 du schéma). */
-const JOINTS: Joint[] = [
+// eslint-disable-next-line react-refresh/only-export-components
+export const JOINTS: Joint[] = [
   { label: 'Hanches', side: 'anterior', pts: [[37, 97], [63, 97]] },
   { label: 'Genoux', side: 'anterior', pts: [[35, 150], [65, 150]] },
   { label: 'Chevilles', side: 'anterior', pts: [[31, 197], [69, 197]] },

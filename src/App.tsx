@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Layout, type SyncState } from './components/Layout'
-import { loadAll, type AppData } from './lib/data'
+import { loadAll, type Activity, type AppData } from './lib/data'
 import { consumeConnectLink, GitHubError, loadConfig, readJson, runSync, type RepoConfig } from './lib/github'
 import { registerCustomMoves } from './lib/wod'
 
 consumeConnectLink()
 import { Bibliotheque } from './pages/Biblio'
-import { Mobility } from './pages/Mobility'
+import { kindOf, MobilityPage } from './pages/Mobility'
 import { WodPage } from './pages/Wod'
 import { PlanPage } from './pages/PlanPage'
 import { Journal } from './pages/Journal'
@@ -48,6 +48,11 @@ export default function App() {
     if (config) refresh(config)
   }, [config, refresh])
 
+  // séance de mobilité terminée dans l'app : visible tout de suite, sans attendre une synchro
+  const addLog = useCallback((a: Activity) => setData((d) => (d ? { ...d, activities: [...d.activities.filter((x) => x.id !== a.id), a] } : d)), [])
+  const [narrow, setNarrow] = useState(() => kindOf(window.innerWidth) !== 'desk')
+  useEffect(() => { const f = () => setNarrow(kindOf(window.innerWidth) !== 'desk'); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
+
   const [base, param] = route.split('/')
   const effectiveRoute = !config ? 'reglages' : base
 
@@ -71,7 +76,7 @@ export default function App() {
   } else if (effectiveRoute === 'sante') {
     content = <HealthPage config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'mobilite') {
-    content = <Mobility config={config!} data={data} />
+    content = <MobilityPage config={config!} data={data} onLog={addLog} />
   } else if (effectiveRoute === 'resume') {
     content = <Home key="home" data={data} config={config!} />
   } else {
@@ -85,6 +90,7 @@ export default function App() {
 
   // vue plein écran pour l'iPad, sans menu
   if (effectiveRoute === 'jour' && data && !error) return <Today config={config!} data={data} />
+  if (effectiveRoute === 'mobilite' && narrow && data && !error) return <MobilityPage config={config!} data={data} onLog={addLog} />
 
   const onSync = () => {
     if (!config || sync.state === 'run') return
@@ -94,6 +100,6 @@ export default function App() {
       else setSync({ state: 'err', msg: res })
     }).catch(() => setSync({ state: 'err', msg: 'Pas de réponse de GitHub (connexion ?).' }))
   }
-  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque' || effectiveRoute === 'wod' || effectiveRoute === 'sante'
+  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque' || effectiveRoute === 'wod' || effectiveRoute === 'sante' || effectiveRoute === 'mobilite'
   return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync} sync={sync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
 }

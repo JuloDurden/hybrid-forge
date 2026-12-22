@@ -1,4 +1,5 @@
 import { readJson, type RepoConfig } from './github'
+import type { MobLog } from './mobility'
 
 // ---------- Types des fichiers du repo de données ----------
 
@@ -19,7 +20,7 @@ export interface Activity {
   calories: number | null
   hrZonesS: (number | null)[]
   vo2max?: number | null
-  source: 'garmin' | 'healthfit'
+  source: 'garmin' | 'healthfit' | 'app'
   // résumé enrichi (synchro du 19/12) : absent = non enregistré par la montre
   bbChange?: number; waterMl?: number; respAvg?: number; respMax?: number; modMin?: number; vigMin?: number
   avgSpeed?: number; maxSpeed?: number; elevationGainM?: number | null; elevLossM?: number; minElevM?: number; maxElevM?: number
@@ -146,15 +147,30 @@ export interface AppData {
   intraday: Intraday
 }
 
+/** Séance de mobilité faite dans l'app, vue comme une activité du Journal. */
+export const logActivity = (x: MobLog): Activity => ({
+  id: x.id, start: x.start, type: 'mobility', name: `Mobilité · ${x.title}`, durationS: x.seconds, movingS: x.seconds, distanceM: null, avgHR: null, maxHR: null,
+  load: null, aerobicTE: null, anaerobicTE: null, teLabel: null, calories: null, hrZonesS: [], source: 'app',
+})
+const at = (s: string) => new Date(s.replace(' ', 'T')).getTime()
+/** Ajoute les séances de l'app, sauf celles que la montre a enregistrées au même moment. */
+export function withLog(acts: Activity[], log: MobLog[]): Activity[] {
+  const watch = acts.filter((a) => a.source !== 'app')
+  const extra = log.filter((x) => !watch.some((a) => a.start.slice(0, 10) === x.start.slice(0, 10) && categorize(a) === 'mobility' && Math.abs(at(a.start) - at(x.start)) < Math.max(x.seconds, a.durationS ?? 0) * 1000 + 600000)).map(logActivity)
+  return [...watch, ...extra]
+}
+
 export async function loadAll(c: RepoConfig): Promise<AppData> {
-  const [activities, health, status, calendar, profile, intraday] = await Promise.all([
+  const [acts, health, status, calendar, profile, intraday, log] = await Promise.all([
     readJson<Activity[]>(c, 'data/activities/index.json', []),
     readJson<Record<string, HealthDay>>(c, 'data/health/daily.json', {}),
     readJson<Status>(c, 'data/status.json', {}),
     readJson<CalendarItem[]>(c, 'data/calendar.json', []),
     readJson<Profile | null>(c, 'data/profile.json', null),
     readJson<Intraday>(c, 'data/health/intraday.json', {}),
+    readJson<{ sessions: MobLog[] }>(c, 'data/mobility/log.json', { sessions: [] }).catch(() => ({ sessions: [] as MobLog[] })),
   ])
+  const activities = withLog(acts, log.sessions)
   // les entraînements « Reps · … » (défi quotidien) sont suivis dans leur carte, pas comme séances planifiées
   return { activities, health, status, calendar: calendar.filter((x) => !/^\s*reps ·|reps du jour/i.test(x.name ?? '')), profile, intraday }
 }

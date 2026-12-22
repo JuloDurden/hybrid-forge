@@ -4,6 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from mobility_content import FICHES, PROTOCOLS
 from mobility_gowod import GOWOD_FICHES, enrich
+from mobility_review import REVIEW, SWAP
 PROTOCOLS = enrich(PROTOCOLS)
 FICHES = {**FICHES, **{k: v for k, v in GOWOD_FICHES.items() if k not in FICHES}}
 
@@ -88,6 +89,15 @@ for i, f in FICHES.items():
     moves[i] = dict(id=i, name=f['fr'], en=(s['name'] if s else f.get('en')), kind=f['kind'], sides=f['sides'], zones=f['zones'],
                     garmin=g, garminName=garmin.get(g), yt=vid, vid=mk.get('mkVid'), url=(s['url'] if s else None),
                     eq=(s['equipment'] if s else None), img=img[:2], why=f['why'], how=f['how'], avoid=f['avoid'])
+
+# relecture contre les images et les vidéos
+for i, r in REVIEW.items():
+    if 'garmin' in r: assert r['garmin'] in garmin, (i, r['garmin']); r = {**r, 'garminName': garmin[r['garmin']]}
+    moves[i].update(r)
+for p in PROTOCOLS:
+    sw = SWAP.get(p['id'], {}); have = {s for s, _ in p['steps']}
+    assert not (have & set(sw.values())), (p['id'], 'remplaçant déjà présent')
+    p['steps'] = [(sw.get(s, s), k) for s, k in p['steps'] if sw.get(s, s)]
 
 for p in PROTOCOLS:
     for sid, _ in p['steps']:
