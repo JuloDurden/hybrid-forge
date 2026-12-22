@@ -34,6 +34,8 @@ const BAD = new Set(['side-leg-raise', 'plantar-raise'])
 const PHOTO: Record<string, string> = { rollout: 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/Barbell_Ab_Rollout_-_On_Knees/1.jpg' }
 
 export interface Vis { id: string; img: string; big?: string; loop?: string; yt?: string; vid?: string }
+/** Démo 3D d'un mouvement par sa clé (page Statistiques). */
+export const demoOf = (k: string) => (DEMO[k] ? { img: `${MK}${DEMO[k]}/poster.webp`, loop: `${MK}${DEMO[k]}/video.mp4` } : null)
 export function visualOf(it: SItem): Vis | null {
   const mk = (s: string): Vis => ({ id: 'mk-' + s, img: `${MK}${s}/poster.webp`, loop: `${MK}${s}/video.mp4` })
   if (it.part === 'run') return mk(RUN[Number(it.id.split('-')[1])] ?? RUN[1])

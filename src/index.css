@@ -424,13 +424,6 @@ select.fpill { padding-right: 28px; background-image: url("data:image/svg+xml,%3
 .laps-row .bar i { display: block; height: 100%; border-radius: 4px; }
 
 /* ---------- Statistiques ---------- */
-.stats { display: flex; flex-direction: column; gap: 18px; }
-.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
-.stat-tiles .card { gap: 4px; }
-.stat-tiles strong { font-size: 28px; font-weight: 800; }
-.stat-tiles small { font-size: 13px; color: var(--muted); font-weight: 600; }
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 14px; }
-.stat-card { gap: 10px; }
 .chart { display: flex; flex-direction: column; gap: 6px; }
 .chart svg { display: block; overflow: visible; }
 .chart-grid { stroke: var(--surface-2); stroke-width: 1; }

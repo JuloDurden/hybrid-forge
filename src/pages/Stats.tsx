@@ -1,201 +1,293 @@
-import { useEffect, useMemo, useState } from 'react'
-import { LineChart, StackedBars } from '../components/Charts'
-import { addDays, CATEGORY_META, categorize, isoDay, mondayOf, parseDay, type AppData, type Category } from '../lib/data'
-import { readJson, type RepoConfig } from '../lib/github'
-import { combine, daySuccess, loadReps, loadWatchReps, REP_MOVES, type RepsFile } from '../lib/reps'
-import { buildReverse, loadLibraryData, type ExerciseHistory, type Overrides } from '../lib/library'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import type { AppData } from '../lib/data'
+import type { RepoConfig } from '../lib/github'
+import { demoOf } from '../lib/play'
+import { geoOf, makeStats, type Card, type Dot, type Per, type Sel, type Stats as Engine, type StatsDB, type Tab } from '../lib/stats'
+import { buildStatsDB, loadStatsExtra, type StatsExtra } from '../lib/statsData'
+import { cls, kindOf, ls, lsSet, useViewport, box, type Box } from '../components/stage'
+import { Ic, useTheme, type IconName } from '../components/ui'
 
-type Period = 12 | 26 | 52
-const CATS: Category[] = ['run', 'strength', 'wod', 'mobility', 'quick']
-const wk = (d: string) => isoDay(mondayOf(parseDay(d)))
-const short = (d: string) => `${+d.slice(8)}/${+d.slice(5, 7)}`
-const fr1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',')
-const hmin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)} min`)
-const RUN_TYPES = new Set(['running', 'treadmill_running', 'trail_running', 'track_running', 'street_running', 'indoor_running'])
+/** Statistiques : une seule nuée de points (un jour, une série, un passage, une sortie) qui se range autrement à chaque onglet et chaque période. */
 
-/** Moyenne glissante centrée sur 7 jours, pour lisser les séries quotidiennes. */
-function smooth(pts: { x: string; y: number | null }[], k = 7) {
-  return pts.map((p, i) => {
-    const w = pts.slice(Math.max(0, i - Math.floor(k / 2)), i + Math.ceil(k / 2)).map((q) => q.y).filter((v): v is number => v != null)
-    return { x: p.x, y: w.length >= 3 ? w.reduce((a, b) => a + b, 0) / w.length : null }
-  })
+const TABS: [Tab, string][] = [['r', 'Régularité'], ['f', 'Force'], ['q', 'Quickies'], ['c', 'Course']]
+const PERS: [Per, string][] = [['4s', '4 sem.'], ['3m', '3 mois'], ['6m', '6 mois'], ['1a', '1 an'], ['2a', '2 ans'], ['all', 'Tout']]
+const REG: [string, string, string][] = [['all', 'Tout', 'var(--t)'], ['strength', 'Muscu', 'var(--k-str)'], ['run', 'Course', 'var(--k-run)'], ['mobility', 'Mobilité', 'var(--k-mob)'], ['wod', 'WOD', 'var(--k-wod)'], ['other', 'Rameur', 'var(--k-oth)'], ['quick', 'Quickies', 'var(--k-qck)'], ['walk', 'Marche', 'var(--k-wlk)']]
+const RUNS: [string, string, string][] = [['pc', 'Allure', 'min par km'], ['ec', 'Économie', 'm par battement'], ['hr', 'Cœur', 'bpm en moyenne'], ['mn', 'Durée', 'minutes'], ['x', 'Allure à cœur égal', 'allure selon le cœur']]
+const QCOL: Record<string, string> = { all: 'var(--t)', pompes: 'var(--k-qck)', squats: 'var(--k-sqt)', pont: 'var(--k-mob)', fentes: 'var(--k-run)', burpees: 'var(--k-rhr)', situps: 'var(--k-oth)', autres: 'var(--k-wlk)' }
+const QVIS: Record<string, string> = { pompes: 'push-up', squats: 'air-squat', pont: 'glute-bridge', fentes: 'lunge', burpees: 'burpee', situps: 'sit-up' }
+// une couleur par famille de points ; l'ordre est celui du dessin
+const COL: [string, string][] = [
+  ['bg', 'var(--c2)'], ['wld', 'color-mix(in srgb,var(--k-wlk) 55%,var(--c1))'], ['wlk', 'var(--k-wlk)'], ['std', 'color-mix(in srgb,var(--k-str) 42%,var(--c1))'], ['str', 'var(--k-str)'], ['wod', 'var(--k-wod)'],
+  ['rud', 'color-mix(in srgb,var(--k-run) 60%,#0B1E4A)'], ['run', 'var(--k-run)'], ['rul', 'color-mix(in srgb,var(--k-run) 45%,#fff)'], ['mob', 'var(--k-mob)'], ['oth', 'var(--k-oth)'], ['qck', 'var(--k-qck)'],
+  ...Object.entries(QCOL).filter(([k]) => k !== 'all').map(([k, c]): [string, string] => ['q_' + k, c]),
+]
+const HDR: Record<string, [string, string]> = { all: ['Ton année, jour par jour', 'Un point par jour. La couleur dit l’activité principale, la taille sa durée.'], strength: ['Muscu', 'Renforcement et séances du plan.'], run: ['Course', 'Toutes tes sorties, dehors et sur tapis.'], mobility: ['Mobilité', 'Mobilité, étirements, Pilates et échauffements.'], wod: ['WOD', 'AMRAP, EMOM et autres circuits.'], other: ['Rameur', 'Les séances de rameur.'], quick: ['Quickies', 'Les jours où tu as fait des passages.'], walk: ['Marche', 'Les sorties avec Willow et les autres marches.'] }
+const CDS: Record<string, string> = { pc: 'Minutes par kilomètre. Plus le point est haut, plus tu cours vite.', ec: 'Mètres parcourus à chaque battement de cœur. Plus c’est haut, mieux ton cœur suit.', hr: 'Fréquence cardiaque moyenne de chaque sortie.', mn: 'Durée de chaque sortie, en minutes.', x: 'À droite ton cœur bat plus vite, en haut tu cours plus vite. Plus un point est clair, plus il est récent.' }
+const ICON: Record<string, IconName> = { cal: 'cal', clk: 'clock', paw: 'paw', chart: 'chart', star: 'star', yoga: 'yoga', dumb: 'dumb', heart: 'heart' }
+const PATH: Record<string, string> = { pause: 'M9 5v14M15 5v14', up: 'M4 16l5-5 4 4 7-8M15 7h5v5', flag: 'M6 21V4M6 4h11l-2 4 2 4H6' }
+const START: Sel = { v: 'r', per: '1a', r: 'all', f: 'bench', q: 'all', c: 'pc' }
+// espaces insécables devant les unités et la ponctuation double
+const nb = (t: string) => t.replace(/ (?=[:;!?%]|(?:kg|h|min|bpm|reps|km|jours?|semaines?)\b)/g, '\u00a0').replace(/(\d\u00a0h) (?=\d)/g, '$1\u00a0').replace(/ × /g, '\u00a0×\u00a0')
+const px = (x: number) => `${x.toFixed(1)}px`
+
+// ---------- Disposition ----------
+
+function place(W: number, H0: number) {
+  const kind = kindOf(W), none = box(0, 0, 0, 0)
+  if (kind === 'desk') {
+    const H = Math.max(H0, 720), T = 156, B = H - 20, big = W >= 1600, LW = big ? 300 : 244, RW = big ? 360 : 280, CX = 100 + LW + (big ? 28 : 20), CW = W - 20 - RW - (big ? 28 : 20) - CX
+    const ch = Math.max(168, Math.round((B - T) * (big ? 0.277 : 0.3))), sh = B - T - 14 - ch
+    return { kind, port: false, H, lst: box(100, T, LW, B - T), stg: box(CX, T, CW, sh), crd: box(CX, T + sh + 14, CW, ch), rgt: box(W - 32 - RW, T, RW + 24, B - T), pt: none }
+  }
+  if (kind === 'tab') {
+    const port = W < 1000, H = Math.max(H0, port ? 900 : 700), x = port ? 20 : 272, y = port ? 200 : 84, cd = port ? 226 : 188, sh = H - y - 86 - cd
+    return { kind, port, H, lst: port ? box(0, 142, W, 46) : box(20, 84, 236, H - 102), stg: box(x, y, W - x - 20, sh), pt: box(x, y + sh + 14, 248, 0), crd: box(x, y + sh + 68, W - x - 20, cd), rgt: none }
+  }
+  const H = Math.max(H0, 730), y = 162, sh = Math.min(470, H - y - 246)
+  return { kind, port: false, H: Math.min(H, y + sh + 246), lst: box(0, 110, W, 46), stg: box(8, y, W - 16, sh), pt: box(12, y + sh + 8, W - 24, 0), crd: box(0, y + sh + 62, W, 178), rgt: none }
 }
 
-export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
-  const rules = data.profile?.activityRules
-  const [period, setPeriod] = useState<Period>(26)
-  const [weight, setWeight] = useState<Record<string, { kg: number }>>({})
-  const [lib, setLib] = useState<{ hist: Record<string, ExerciseHistory>; name: (k: string) => string } | null>(null)
-  const [ex, setEx] = useState<string>('')
-  const [reps, setReps] = useState<RepsFile | null>(null)
+// ---------- La nuée : chaque point glisse de son ancienne place à la nouvelle ----------
 
-  useEffect(() => {
-    readJson<Record<string, { kg: number }>>(config, 'data/health/weight.json', {}).then(setWeight).catch(() => {})
-    loadReps(config).then((r) => loadWatchReps(config, data, '2026-01-01', r.data).then((w) => setReps(combine(r.data, w)))).catch(() => {})
-    loadLibraryData(config).then((d) => {
-      const rev = buildReverse(d.lib, d.overrides as Overrides)
-      setLib({ hist: d.history, name: (k) => rev.get(k)?.name ?? d.garminFr[k] ?? k })
-    }).catch(() => {})
-  }, [config])
+function lerp(from: Dot[], to: Dot[], t: number): Dot[] {
+  if (t >= 1) return to
+  return to.map((b, i) => {
+    const a = from[i] ?? b, q = Math.max(0, Math.min(1, (t - ((i * 37) % 100) / 100 * 0.3) / 0.7)), e = q < 0.5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2
+    return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[2] < 0.3 ? b[3] : b[2] < 0.3 || e < 0.5 ? a[3] : b[3], b[4], b[5]]
+  })
+}
+function Cloud({ pts, moving }: { pts: Dot[]; moving: { current: boolean } }) {
+  const paths = useRef<Record<string, SVGPathElement | null>>({}), st = useRef({ from: pts, to: pts, t: 1 })
+  const draw = useCallback(() => {
+    const s = st.current, B: Record<string, string[]> = {}
+    for (const p of lerp(s.from, s.to, s.t)) { const r = p[2]; if (r < 0.3) continue; const R = r.toFixed(1), d = (2 * r).toFixed(1); (B[p[3]] ??= []).push(`M${(p[0] - r).toFixed(1)} ${p[1].toFixed(1)}a${R} ${R} 0 1 0 ${d} 0a${R} ${R} 0 1 0 -${d} 0`) }
+    COL.forEach(([k]) => paths.current[k]?.setAttribute('d', B[k]?.join('') || 'M0 0'))
+  }, [])
+  useLayoutEffect(() => {
+    const s = st.current
+    if (s.to === pts) { draw(); return }
+    s.from = lerp(s.from, s.to, s.t); s.to = pts; s.t = 0; moving.current = true
+    let t0 = 0, r = 0
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const f = (now: number) => { t0 = t0 || now; s.t = calm ? 1 : Math.min(1, (now - t0) / 1150); draw(); if (s.t < 1) r = requestAnimationFrame(f); else moving.current = false }
+    draw(); r = requestAnimationFrame(f)
+    return () => cancelAnimationFrame(r)
+  }, [pts, draw, moving])
+  return <>{COL.map(([k, c]) => <path key={k} ref={(el) => { paths.current[k] = el }} style={{ fill: c }} />)}</>
+}
 
-  const today = new Date()
-  const from = isoDay(addDays(mondayOf(today), -7 * (period - 1)))
-  const weeks = Array.from({ length: period }, (_, i) => isoDay(addDays(mondayOf(today), -7 * (period - 1 - i))))
-  const acts = data.activities.filter((a) => a.start.slice(0, 10) >= from)
+// ---------- Petits morceaux ----------
 
-  // ---- volume par semaine
-  const vol = useMemo(() => {
-    const m = new Map(weeks.map((w) => [w, { train: {} as Record<string, number>, walk: 0, load: 0, n: 0 }]))
-    for (const a of acts) {
-      const c = categorize(a, rules)
-      const b = m.get(wk(a.start))
-      if (!b) continue
-      const min = (a.durationS ?? 0) / 60
-      b.load += a.load ?? 0
-      if (c === 'walk') b.walk += min
-      else if (c !== 'other') { const cc = c === 'warmup' ? 'mobility' : c; b.train[CATEGORY_META[cc].label] = (b.train[CATEGORY_META[cc].label] ?? 0) + min; b.n++ }
+const Seg = <K extends string>({ c, list, cur, onPick, style, label }: { c: string; list: [K, string][]; cur: K; onPick: (k: K) => void; style?: CSSProperties; label: string }) => (
+  <div className={c} style={style} role="tablist" aria-label={label}><span className="sx-pil" style={{ transform: `translateX(${list.findIndex((x) => x[0] === cur) * 100}%)` }} />{list.map(([k, l]) => <button key={k} role="tab" aria-selected={cur === k} className={cls(cur === k && 'on')} onClick={() => onPick(k)}>{l}</button>)}</div>
+)
+const Sdh = ({ i, d, children }: { i?: IconName; d?: string; children: ReactNode }) => <div className="mb-sdh">{i ? <Ic n={i} s={16} /> : <Trace d={d!} s={16} />}<span>{children}</span></div>
+const Trace = ({ d, s, c = 'currentColor' }: { d: string; s: number; c?: string }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+const Big = ({ v, l }: { v: string; l: string }) => <div className="sx-big1"><b>{v}</b><small>{l}</small></div>
+const Kvs = ({ l }: { l: [string, string][] }) => <div>{l.map(([a, b]) => <div className="sx-kv" key={a}><span>{a}</span><b>{b}</b></div>)}</div>
+function Demo({ k }: { k: string }) {
+  const v = demoOf(k)
+  return <div className="sx-dem">{v && <i key={k} style={{ backgroundImage: `url("${v.img}")` }}><video src={v.loop} poster={v.img} muted loop autoPlay playsInline /></i>}</div>
+}
+const CardView = ({ c, i }: { c: Card; i: number }) => (
+  <article className="x" style={{ '--c': `var(--k-${c.c})`, animationDelay: `${80 + i * 70}ms` } as CSSProperties}><span className="sx-tile">{ICON[c.i] ? <Ic n={ICON[c.i]} s={20} c="var(--c)" /> : <Trace d={PATH[c.i]} s={20} c="var(--c)" />}</span><b>{nb(c.t)}</b><p>{nb(c.x)}</p></article>
+)
+
+/** Titre, grands chiffres et repères de l'onglet affiché. */
+function texts(E: Engine, db: StatsDB, s: Sel, wkm?: boolean) {
+  const { dt, ML, YN, NOW, pc, RM, dd, pl, nf, f1, hr, hmn, avg, sum, day, trained } = E, D = E.days(...E.range(s.per)), F = E.force(s.f, s.per), R = E.runs(s.per), Q = E.qstats(s)
+  // titre et grands chiffres
+  let title = '', sub = '', bigs: [string, string][] = []
+  if (s.v === 'r') {
+    const k = s.r, d = k === 'all' ? D.filter(trained) : D.filter((i) => day(i)[k]), m = sum(d.flatMap((i) => (k === 'all' ? E.TRK : [k]).map((c) => day(i)[c] || 0)))
+    title = k === 'all' && s.per !== '1a' ? 'Tes journées, une par une' : HDR[k][0]; sub = HDR[k][1]; bigs = [[String(d.length), `jours sur ${D.length}`], [hr(m), 'au total']]
+  } else if (s.v === 'f') {
+    const L = F.ln, l = L[L.length - 1], p = F.m.pull; title = F.m.n
+    sub = p ? 'Chaque point est une série, sa hauteur le nombre de reps. La ligne suit ta moyenne.' : 'Chaque point est une série : plus il est haut, plus c’est lourd. La ligne suit ton 1RM estimé.'
+    if (l && p) bigs = [[f1(l[1]), `reps en moyenne, ${dd(l[0])}`], [f1(Math.max(...L.map((x) => x[1]))), 'ta meilleure moyenne']]
+    else if (l) {
+      const d = l[1] - L[0][1], x = F.S[F.S.length - 1][1].reduce((u, v) => (v[1] > u[1] ? v : u))
+      bigs = [...(d > 1 ? [[`${Math.round(l[1])} kg`, `1RM estimé, ${dd(l[0])}`], [`+${Math.round(d)} kg`, `depuis le ${dd(L[0][0])}`]] : [[`${x[0]} × ${f1(x[1])} kg`, `dernière séance, ${dd(l[0])}`]]) as [string, string][], [`${Math.round(Math.max(...L.map((y) => y[1])))} kg`, '1RM estimé, au plus haut']]
     }
-    return weeks.map((w) => ({ x: w, ...m.get(w)! }))
-  }, [acts, rules, weeks.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  } else if (s.v === 'q') {
+    const ks = new Set(Q.all.map((q) => q[3])), n = s.q !== 'all' ? E.nameQ(s.q).toLowerCase() : ks.size === 1 ? E.nameQ([...ks][0]).toLowerCase() : 'reps', g = E.goalOn(NOW)
+    title = s.q === 'all' ? 'Chaque passage, à son heure' : E.nameQ(s.q); sub = wkm ? `En haut, l’heure de chaque passage. En bas, le total de la semaine face à ${7 - db.off.length} jours à ${g}.` : 'En haut, l’heure de chaque passage. En bas, le total du jour face à l’objectif.'
+    if (Q.tot) bigs = [[nf(Q.tot), `${n} sur la période`], [String(Q.L.length), Q.L.length > 1 ? 'passages' : 'passage']]
+  } else {
+    const Z = E.sameHeart(R), n = RM[s.c === 'x' ? 'pc' : s.c]; title = s.c === 'x' ? 'Allure à cœur égal' : n.n; sub = CDS[s.c]
+    if (R.length) bigs = (s.c === 'pc' || s.c === 'x') && Z ? [[pc(Z.p0), `au km ${Z.h0}`], [pc(Z.p1), `${Z.h1}, même cœur`]] : s.c === 'mn' ? [[hmn(sum(R.map((r) => r[1]))), 'au total'], [`${Math.round(avg(R.map((r) => r[1])))} min`, 'par sortie']] : [[n.f(avg(R.map(n.g))), 'en moyenne'], [n.f(avg(R.slice(-5).map(n.g))), 'sur les 5 dernières']]
+  }
+  const lastDay = s.v === 'f' ? F.last?.[0] : s.v === 'c' ? db.runs[db.runs.length - 1]?.[0] : db.q[db.q.length - 1]?.[0], end = lastDay == null ? '' : dd(lastDay)
+  const empty = lastDay == null ? 'Tes prochaines séances apparaîtront ici.' : `${s.v === 'f' ? 'Dernière séance' : s.v === 'c' ? 'Dernière sortie' : 'Dernier passage'} le ${end}${end.endsWith('.') ? '' : '.'} Choisis une période plus longue.`
+  // repères de régularité
+  const mm: Record<number, number> = {}, wk: Record<number, number> = {}; let gap = 0, c0 = 0
+  D.forEach((i) => { const t = trained(i), d = dt(i), k = d.getUTCFullYear() * 12 + d.getUTCMonth(), w = E.mon0(i); if (t) mm[k] = (mm[k] || 0) + 1; c0 = t ? 0 : c0 + 1; gap = Math.max(gap, c0); wk[w] = (wk[w] || 0) + (t ? 1 : 0) })
+  const mk = Object.keys(mm).map(Number).reduce((x, k) => (mm[k] > (mm[x] || 0) ? k : x), 0), wv = Object.values(wk)
+  const reg: [string, string][] = [['Meilleur mois', mk ? `${ML[mk % 12]}${Math.floor(mk / 12) !== YN ? ` ${Math.floor(mk / 12)}` : ''}, ${pl(mm[mk], 'jour')}` : 'aucun'], ['Plus longue coupure', pl(gap, 'jour')], ['Semaines à 4 jours ou plus', `${wv.filter((x) => x >= 4).length} sur ${wv.length}`], ['Par semaine en moyenne', `${f1(avg(wv))} jours`]]
+  // quickies
+  const n = Object.keys(Q.T).length, w = (Q.full.length ? Q.full : Q.wk).length
+  const quick: [string, string][] = [['Jours réussis', `${Q.ok.length} sur ${Q.goal.length}`], ['Meilleure série', pl(Q.st, 'jour')], ['Taille d’un passage', Q.L.length ? `${Math.round(avg(Q.L.map((q) => q[2])))} reps` : 'aucun']]
+  // course
+  const lo = R.length ? R.reduce((x, r) => (r[1] > x[1] ? r : x)) : null, fa = R.length ? R.reduce((x, r) => (RM.pc.g(r) < RM.pc.g(x) ? r : x)) : null
+  const side = (o: number, l: string) => { const L = R.filter((r) => r[4] === o); return { n: L.length, big: { v: L.length ? pc(avg(L.map(RM.pc.g))) : 'aucune', l: L.length ? `au km ${l}, à ${Math.round(avg(L.map((r) => r[3])))} bpm` : `sortie ${l}` } } }
+  const t0 = side(0, 'sur tapis'), t1 = side(1, 'dehors')
+  return {
+    title, sub, bigs, empty, reg, quick, Q, tapis: t0.big, dehors: t1.big,
+    q1: { v: n ? nf(Q.W[Q.bw]) : '0', l: n ? `ta meilleure semaine, du ${dd(Q.bw)}` : 'meilleure semaine' }, q2: { v: n ? nf(Q.avgW) : '0', l: `en moyenne sur ${pl(w, 'semaine active', 'semaines actives')}` },
+    q3: { v: n ? nf(Q.T[Q.bd]) : '0', l: n ? `ta plus grosse journée, le ${dd(Q.bd)}` : 'plus grosse journée' }, q4: { v: n ? nf(Q.tot / n) : '0', l: 'en moyenne, les jours où tu en fais' },
+    run1: [['Sorties de 20 min et plus', String(R.length)], ['Temps couru', R.length ? hmn(sum(R.map((r) => r[1]))) : '0'], ['La plus longue', lo ? `${hmn(lo[1])}, ${dd(lo[0])}` : 'aucune']] as [string, string][],
+    run2: [['La plus rapide', fa ? `${pc(RM.pc.g(fa))}, ${dd(fa[0])}` : 'aucune'], ['Sur tapis', pl(t0.n, 'sortie')], ['Dehors', pl(t1.n, 'sortie')]] as [string, string][],
+  }
+}
 
-  const last4 = vol.slice(-4)
-  const avgTrain = last4.reduce((t, w) => t + Object.values(w.train).reduce((a, b) => a + b, 0), 0) / 4
-  const avgWalk = last4.reduce((t, w) => t + w.walk, 0) / 4
+// ---------- Page ----------
 
-  // ---- santé quotidienne
-  const days = Object.keys(data.health).filter((d) => d >= from).sort()
-  const hrv = days.map((d) => ({ x: d, y: data.health[d].hrv ?? null }))
-  const hrvBand = days.map((d) => ({ x: d, lo: data.health[d].hrvBaseLow ?? null, hi: data.health[d].hrvBaseHigh ?? null }))
-  const rhr = days.map((d) => ({ x: d, y: data.health[d].rhr ?? null }))
-  const sleep = days.map((d) => ({ x: d, y: data.health[d].sleepS ? data.health[d].sleepS! / 3600 : null }))
-  const lastVal = (pts: { y: number | null }[]) => [...pts].reverse().find((p) => p.y != null)?.y ?? null
+export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
+  const [extra, setExtra] = useState<StatsExtra | null>(null), [err, setErr] = useState(false)
+  useEffect(() => { let ok = true; loadStatsExtra(config).then((x) => ok && setExtra(x)).catch(() => ok && setErr(true)); return () => { ok = false } }, [config, data])
+  const db = useMemo(() => (extra ? buildStatsDB(data, extra) : null), [data, extra])
+  if (err) return <div className="notice err">Impossible de lire l'historique des mouvements. Vérifie la connexion, puis recharge la page.</div>
+  if (!extra) return <div className="muted">Chargement des statistiques…</div>
+  if (!db) return <div className="empty">Aucune activité pour l'instant.</div>
+  return <Board db={db} data={data} />
+}
 
-  // ---- course
-  const runs = acts.filter((a) => RUN_TYPES.has(a.type) && categorize(a, rules) === 'run').sort((a, b) => a.start.localeCompare(b.start))
-  const vo2 = data.activities.filter((a) => a.vo2max && RUN_TYPES.has(a.type) && a.start.slice(0, 10) >= from).sort((a, b) => a.start.localeCompare(b.start))
-  const vo2pts = [...new Map(vo2.map((a) => [a.start.slice(0, 10), a.vo2max!])).entries()].map(([x, y]) => ({ x, y }))
-  // efficacité aérobie : mètres parcourus par battement cardiaque (plus haut = plus économique)
-  const eff = runs.filter((a) => a.avgHR && a.distanceM && (a.movingS ?? a.durationS) && (a.durationS ?? 0) >= 20 * 60)
-    .map((a) => ({ x: a.start.slice(0, 10), y: Math.round((a.distanceM! / (a.avgHR! * ((a.movingS ?? a.durationS)! / 60))) * 100) / 100 }))
-  const runMin = vol.map((w) => ({ x: w.x, v: { Course: w.train[CATEGORY_META.run.label] ?? 0 } }))
+function Board({ db, data }: { db: StatsDB; data: AppData }) {
+  const { w: W, h: H } = useViewport(), P = useMemo(() => place(W, H), [W, H]), desk = P.kind === 'desk', ph = P.kind === 'ph'
+  const E: Engine = useMemo(() => makeStats(db, geoOf(P.kind, P.stg.width, P.stg.height)), [db, P.kind, P.stg.width, P.stg.height]), G = useMemo(() => geoOf(P.kind, P.stg.width, P.stg.height), [P.kind, P.stg.width, P.stg.height])
+  const [theme, toggleTheme] = useTheme()
+  const [s, setS] = useState<Sel>(() => { const x = { ...START, ...ls<Partial<Sel>>('hf.stats', {}) }; return { ...x, f: db.mv[x.f] ? x.f : 'bench', q: x.q === 'all' || db.q.some((q) => q[3] === x.q) ? x.q : 'all' } })
+  const [bt, setBt] = useState<'a' | 'b'>('a'), [h, setH] = useState<number | null>(null), moving = useRef(false), strip = useRef<HTMLDivElement>(null)
+  const go = (n: Partial<Sel>) => { setH(null); setS((x) => ({ ...x, ...n })) }
+  useEffect(() => { lsSet('hf.stats', s) }, [s])
+  useEffect(() => { setH(null) }, [E])
+  // sur iPhone, changer d'onglet ramène aux cartes
+  useEffect(() => { strip.current?.scrollTo({ left: 0, behavior: 'smooth' }) }, [s.v])
 
-  // ---- poids
-  const wpts = Object.entries(weight).filter(([d]) => d >= from).sort().map(([x, v]) => ({ x, y: v.kg }))
+  const S = useMemo(() => E.scene(s), [E, s]), key = `${s.v}-${s.per}-${s[s.v]}`
+  // l'ancienne courbe s'efface pendant que la nouvelle se trace
+  const [lines, setLines] = useState<{ k: string; d: string }[]>([])
+  useEffect(() => { setLines((l) => [...l.filter((x) => x.k !== key).slice(-1), { k: key, d: S.line }]) }, [S, key])
 
-  // ---- progrès par mouvement
-  const exList = useMemo(() => (lib ? Object.entries(lib.hist).filter(([, h]) => h.sessions.filter((s) => s.sets.some(([r, w]) => r && w)).length >= 2)
-    .sort((a, b) => b[1].sessions.length - a[1].sessions.length).map(([k, h]) => ({ k, n: h.sessions.length, name: lib.name(k) })) : []), [lib])
-  const exKey = ex || exList[0]?.k || ''
-  const exPts = useMemo(() => {
-    const h = lib?.hist[exKey]
-    if (!h) return { top: [], e1rm: [] }
-    const ss = [...h.sessions].filter((s) => s.sets.some(([r, w]) => r && w)).sort((a, b) => a.date.localeCompare(b.date))
-    const top = ss.map((s) => ({ x: s.date, y: Math.max(...s.sets.map(([, w]) => w ?? 0)) }))
-    const e1rm = ss.map((s) => ({ x: s.date, y: Math.round(Math.max(...s.sets.map(([r, w]) => (r && w && r <= 15 ? w * (1 + r / 30) : 0))) * 2) / 2 || null }))
-    return { top, e1rm }
-  }, [lib, exKey])
+  const [a, b] = E.range(s.per), { dd, pl, nf, f1, hr, avg, sum, day, trained, NOW } = E
+  const T = useMemo(() => texts(E, db, s, S.wkm), [E, db, s, S.wkm])
+  const cards = useMemo(() => E.cards(s), [E, s])
+  const rng = `du ${dd(a)} au ${dd(b)}`
 
-  const stacks = CATS.map((c) => ({ name: CATEGORY_META[c].label, color: CATEGORY_META[c].color }))
-  const hrvNow = lastVal(hrv), rhrNow = lastVal(rhr)
-  const vo2Now = vo2pts[vo2pts.length - 1]?.y, vo2First = vo2pts[0]?.y
-  const base = [...days].reverse().map((d) => data.health[d]).find((h) => h.hrvBaseLow)
+  const onPoint = (e: MouseEvent<HTMLElement>) => {
+    if (moving.current) return
+    const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, near = desk ? 420 : 900
+    let q: number | null = null, m = Infinity
+    S.pts.forEach((d, i) => { if (d[2] < 1 || !d[4]) return; const w = (d[0] - x) ** 2 + (d[1] - y) ** 2; if (w < m && w < Math.max(near, d[2] * d[2] * 1.4)) { m = w; q = i } })
+    setH(q)
+  }
+  const pt = h == null ? null : S.pts[h]
 
-  return (
-    <div className="stats">
-      <div className="mob-head">
-        <div><h1 style={{ margin: 0 }}>Statistiques</h1><span className="muted small">Garmin et Apple Watch réunis · survole un graphique pour le détail</span></div>
-        <div className="seg">{([[12, '3 mois'], [26, '6 mois'], [52, '1 an']] as [Period, string][]).map(([p, l]) => <button key={p} className={period === p ? 'on' : ''} onClick={() => setPeriod(p)}>{l}</button>)}</div>
-      </div>
-
-      <div className="stat-tiles">
-        <div className="card"><span className="muted small">Entraînement / semaine</span><strong>{hmin(avgTrain)}</strong><span className="muted small">moyenne des 4 dernières semaines</span></div>
-        <div className="card"><span className="muted small">Marche avec Willow / semaine</span><strong style={{ color: 'var(--walk)' }}>{hmin(avgWalk)}</strong><span className="muted small">moyenne des 4 dernières semaines</span></div>
-        <div className="card"><span className="muted small">VO2max</span><strong>{vo2Now ?? '–'}</strong><span className="muted small">{vo2Now && vo2First ? `${vo2Now - vo2First >= 0 ? '+' : ''}${fr1(vo2Now - vo2First)} sur la période` : 'pas de mesure'}</span></div>
-        <div className="card"><span className="muted small">HRV nuit</span><strong>{hrvNow ?? '–'} <small>ms</small></strong><span className="muted small">{base ? `normale ${base.hrvBaseLow} à ${base.hrvBaseHigh} ms` : ''}</span></div>
-        <div className="card"><span className="muted small">FC repos</span><strong>{rhrNow ?? '–'} <small>bpm</small></strong><span className="muted small">dernière nuit</span></div>
-      </div>
-
-      <section className="card stat-card">
-        <div className="between"><span className="overline">Volume d'entraînement par semaine</span><span className="muted small">minutes, hors marche</span></div>
-        <StackedBars rows={vol.map((w) => ({ x: w.x, v: w.train }))} stacks={stacks} unit=" min" fmt={(v) => String(Math.round(v))} xLabel={short} />
-      </section>
-
-      <div className="stat-grid">
-        <section className="card stat-card">
-          <div className="between"><span className="overline">Marche avec Willow</span><span className="muted small">minutes par semaine</span></div>
-          <StackedBars rows={vol.map((w) => ({ x: w.x, v: { Marche: w.walk } }))} stacks={[{ name: 'Marche', color: 'var(--walk)' }]} unit=" min" fmt={(v) => String(Math.round(v))} xLabel={short} height={180} />
-        </section>
-        <section className="card stat-card">
-          <div className="between"><span className="overline">Charge Garmin par semaine</span><span className="muted small">marche comprise</span></div>
-          <StackedBars rows={vol.map((w) => ({ x: w.x, v: { Charge: Math.round(w.load) } }))} stacks={[{ name: 'Charge', color: 'var(--soft)' }]} xLabel={short} height={180} />
-        </section>
-      </div>
-
-      {reps && Object.keys(reps.log).length > 0 && (() => {
-        const ds = Object.keys(reps.log).sort()
-        const start = ds[0] > from ? ds[0] : from
-        const rows: { x: string; v: Record<string, number> }[] = []
-        for (let d = parseDay(start); isoDay(d) <= isoDay(today); d = addDays(d, 1)) {
-          const k = isoDay(d)
-          rows.push({ x: k, v: Object.fromEntries(REP_MOVES.map((m) => [m.label, reps.log[k]?.[m.id] ?? 0])) })
-        }
-        const all = Object.values(reps.log).reduce((t, day) => t + Object.values(day).reduce((a, b) => a + b, 0), 0)
-        const colors = ['var(--lift)', 'var(--run)', 'var(--wod)', 'var(--mobility)', 'var(--walk)', 'var(--soft)', 'var(--muted)']
-        return (
-          <section className="card stat-card">
-            <div className="between"><span className="overline">Reps du jour</span><span className="muted small">{all.toLocaleString('fr-FR')} reps au total · objectif {reps.target} par mouvement · {rows.filter((r) => daySuccess(reps, r.x)).length} jours réussis</span></div>
-            <StackedBars rows={rows} stacks={REP_MOVES.map((m, i) => ({ name: m.label, color: colors[i] }))} unit=" reps" fmt={(v) => String(Math.round(v))} xLabel={short} height={180} />
-          </section>
-        )
-      })()}
-
-      <h3 className="mob-h">Récupération</h3>
-      <div className="stat-grid">
-        <section className="card stat-card">
-          <div className="between"><span className="overline">HRV nuit</span><span className="muted small">ms · bande = ta normale</span></div>
-          <LineChart series={[{ name: 'HRV', color: 'var(--good)', pts: hrv }, { name: 'Moyenne 7 j', color: 'var(--soft)', pts: smooth(hrv), dashed: true }]} band={hrvBand} unit=" ms" fmt={(v) => String(Math.round(v))} xLabel={short} />
-        </section>
-        <section className="card stat-card">
-          <div className="between"><span className="overline">FC repos</span><span className="muted small">bpm · plus bas = mieux récupéré</span></div>
-          <LineChart series={[{ name: 'FC repos', color: 'var(--bad)', pts: rhr }, { name: 'Moyenne 7 j', color: 'var(--soft)', pts: smooth(rhr), dashed: true }]} unit=" bpm" fmt={(v) => String(Math.round(v))} xLabel={short} />
-        </section>
-        <section className="card stat-card">
-          <div className="between"><span className="overline">Sommeil</span><span className="muted small">heures par nuit</span></div>
-          <LineChart series={[{ name: 'Sommeil', color: 'var(--lift)', pts: sleep }, { name: 'Moyenne 7 j', color: 'var(--soft)', pts: smooth(sleep), dashed: true }]} unit=" h" fmt={fr1} xLabel={short} />
-        </section>
-        <section className="card stat-card">
-          <div className="between"><span className="overline">Poids</span><span className="muted small">kg · objectif 95-97</span></div>
-          {wpts.length ? <LineChart series={[{ name: 'Poids', color: 'var(--run)', pts: wpts, dots: true }]} unit=" kg" fmt={fr1} xLabel={short} />
-            : <div className="chart-empty muted small">Aucune pesée dans Garmin Connect sur la période. Une balance connectée ou une saisie dans Garmin Connect suffit.</div>}
-        </section>
-      </div>
-
-      <h3 className="mob-h">Course</h3>
-      <div className="stat-grid">
-        <section className="card stat-card">
-          <div className="between"><span className="overline">Minutes de course par semaine</span><span className="muted small">{runs.length} sorties sur la période</span></div>
-          <StackedBars rows={runMin} stacks={[{ name: 'Course', color: 'var(--run)' }]} unit=" min" fmt={(v) => String(Math.round(v))} xLabel={short} height={180} />
-        </section>
-        <section className="card stat-card">
-          <div className="between"><span className="overline">VO2max</span><span className="muted small">estimation Garmin</span></div>
-          <LineChart series={[{ name: 'VO2max', color: 'var(--run)', pts: vo2pts, dots: vo2pts.length < 30 }]} fmt={fr1} xLabel={short} />
-        </section>
-        <section className="card stat-card" style={{ gridColumn: '1 / -1' }}>
-          <div className="between"><span className="overline">Économie de course</span><span className="muted small">mètres par battement de cœur · sorties de 20 min et plus · plus haut = mieux</span></div>
-          <LineChart series={[{ name: 'Par sortie', color: 'var(--run)', pts: eff, dots: true }, { name: 'Tendance', color: 'var(--soft)', pts: smooth(eff, 5), dashed: true }]} unit=" m/batt." fmt={(v) => v.toFixed(2).replace('.', ',')} xLabel={short} />
-        </section>
-      </div>
-
-      <h3 className="mob-h">Progrès par mouvement</h3>
-      <section className="card stat-card">
-        <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <select className="fpill" value={exKey} onChange={(e) => setEx(e.target.value)}>
-            {exList.map((x) => <option key={x.k} value={x.k}>{x.name} · {x.n} séances</option>)}
-          </select>
-          <span className="muted small">depuis avril · 1RM estimé = charge × (1 + reps / 30)</span>
-        </div>
-        <LineChart series={[{ name: 'Charge max', color: 'var(--lift)', pts: exPts.top, dots: true }, { name: '1RM estimé', color: 'var(--wod)', pts: exPts.e1rm, dots: true, dashed: true }]} unit=" kg" fmt={fr1} xLabel={short} yMin={0} />
-      </section>
-    </div>
+  // ---- listes de gauche (pastilles sur iPhone et iPad en portrait)
+  const D = E.days(a, b), mins = (k: string) => sum(D.map((i) => day(i)[k] || 0))
+  const Q0 = E.quick({ ...s, q: 'all' }).all
+  const list = (k: Tab, icon: IconName, t: string, c: ReactNode) => <section key={k} className={cls('sx-lv', s.v === k && 'on')} style={P.lst} aria-hidden={s.v !== k}>{desk && <Sdh i={icon}>{t}</Sdh>}{c}</section>
+  const row = (tab: Tab, k: string, n: string, sub: string, val: string, color: string, off: boolean, th?: string) => (
+    <button key={k} tabIndex={s.v === tab ? 0 : -1} aria-pressed={s[tab] === k} className={cls('sx-row', th && 'sx-mvr', tab === 'c' && 'sx-cr', s[tab] === k && 'on', off && 'off')} style={{ '--c': color } as CSSProperties}
+      onClick={(e) => { if (tab === 'q' && off) return; if (s[tab] !== k) go({ [tab]: k }); if (!desk) e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) }}>
+      {th ? <span className="sx-th"><i style={{ backgroundImage: `url("${demoOf(th)?.img}")` }} /></span> : tab !== 'c' && <i className="sx-kk" />}<span className="sx-tx"><b>{n}</b><small>{sub}</small></span>{val && <em>{val}</em>}</button>
   )
+  const lists = <>
+    {list('r', 'cal', 'Activités', REG.map(([k, n, c]) => { const nd = k === 'all' ? D.filter(trained).length : D.filter((i) => day(i)[k]).length, m = k === 'all' ? sum(E.TRK.map(mins)) : mins(k); return row('r', k, n, nd ? hr(m) : 'rien sur la période', nd ? `${nd} j` : '', c, !nd) }))}
+    {list('f', 'dumb', 'Mouvements', Object.entries(db.mv).map(([k, m]) => { const F = E.force(k, s.per), l = F.ln[F.ln.length - 1]; return row('f', k, m.n, l ? `${m.pull ? `${f1(l[1])} reps` : `${Math.round(Math.max(...F.ln.slice(-3).map((x) => x[1])))} kg`}, ${pl(F.S.length, 'séance')}` : 'rien sur la période', '', 'var(--k-str)', !l, m.vis) }))}
+    {list('q', 'bolt', 'Mouvements', [['all', 'Tout'], ...db.moves].map(([k, n]) => { const L = k === 'all' ? Q0 : Q0.filter((q) => q[3] === k), t = E.qstats({ ...s, q: k }).tot; return row('q', k, n, L.length ? pl(L.length, 'passage') : t ? 'saisies à la main' : db.q.some((q) => q[3] === k) ? 'rien sur la période' : 'pas encore', t ? nf(t) : '', QCOL[k], !t) }))}
+    {list('c', 'walk', 'Mesures', RUNS.map(([k, n, u]) => { const R = E.runs(s.per); return row('c', k, n, u, k === 'x' || !R.length ? '' : E.RM[k].f(avg(R.map(E.RM[k].g))), 'var(--k-run)', false) }))}
+  </>
+
+  // ---- graphique
+  const legend = (c: string, on: boolean, l: [string, string][]) => <div className={cls('sx-lg sx-ov', c, on && 'on')}>{l.map(([n, k]) => <span key={n}><i style={{ background: k }} />{n}</span>)}</div>
+  const has = new Set(E.quick(s).L.map((q) => q[3])), sess = Object.keys(T.Q.S).length > 0
+  const lsess = sess ? [[s.q === 'pompes' || (has.size === 1 && has.has('pompes')) ? 'Pompes en séance' : 'En séance', 'var(--k-str)'] as [string, string]] : []
+  const tipX = !pt ? 0 : ph ? Math.max(6, Math.min(G.W - 236, pt[0] - 110)) : pt[0] > G.W * 0.7 ? pt[0] - 270 : pt[0] + 18
+  const pzw = S.pz ? Math.max(10, S.pz[1] - S.pz[0]) : 100, pzx = S.pz ? S.pz[0] : G.PX1 - 100
+  const stage = (
+    <section className="sx-stt" style={{ position: 'absolute', ...P.stg, background: 'var(--c1)', borderRadius: 26 }} aria-label={`${T.title}, ${rng}`} onClick={onPoint} onMouseMove={onPoint} onMouseLeave={desk ? () => setH(null) : undefined}>
+      <div className={cls('sx-ov sx-mos', s.v === 'r' && 'on')}>
+        {S.bl.map((m, i) => <div key={i} className={cls('sx-mo', S.bl.length > 12 && 'sm')} style={{ left: px(m[0]), top: px(m[1]), width: px(m[5]) }}><b>{m[2]}</b><span>{m[3]}</span><small>{m[4]}</small></div>)}
+        {S.hd.map((x, i) => <span key={i} className="sx-wh" style={{ left: px(x[0]), top: px(x[1]) }}>{x[2]}</span>)}
+      </div>
+      <div className={cls('sx-ov sx-mos', s.v !== 'r' && !S.empty && 'on')}>
+        {Array.from({ length: 6 }, (_, i) => { const g = S.yt[i]; return <div key={i} className="sx-gl sx-gy" style={{ width: G.PX1, transform: `translateY(${px(g ? g[0] : G.PY1)})`, opacity: g ? 1 : 0 }}><span>{g?.[1]}</span><hr /></div> })}
+        {Array.from({ length: 12 }, (_, i) => { const g = S.xt[i]; return <div key={i} className="sx-gl sx-gx" style={{ transform: `translateX(${px(g ? g[0] : G.PX1)})`, opacity: g ? 1 : 0, top: s.v === 'q' ? G.by + 10 : G.PY1 + 25 - (ph ? 2 : 0) }}><span>{g?.[1]}</span></div> })}
+      </div>
+      <svg className="sx-lay" width={G.W} height={G.H} viewBox={`0 0 ${G.W} ${G.H}`} aria-hidden="true">
+        <rect className={cls('sx-fd', S.pz && 'on')} x={pzx} y={G.PY0 - 14} width={pzw} height={G.PY1 - G.PY0 + 27} rx="16" fill="var(--m)" fillOpacity=".09" />
+        <g key={key} className="sx-bars x" style={{ transformOrigin: `0 ${G.by}px` }}>{Object.entries(S.bars).map(([k, d]) => <path key={k} d={d} style={{ fill: k === 'sess' ? 'var(--k-str)' : QCOL[k] }} />)}</g>
+        <line className={cls('sx-fd', S.goalY != null && 'on')} x1={G.PX0} x2={G.PX1} y1={S.goalY ?? G.by - 60} y2={S.goalY ?? G.by - 60} stroke="var(--t)" strokeWidth="1.5" strokeDasharray="4 6" opacity={S.goalY ? 0.7 : 0} />
+        {lines.map((l) => l.d && <path key={l.k} className={cls('sx-tr', l.k === key && 'on')} style={{ '--lc': s.v === 'c' ? 'var(--k-run)' : 'var(--k-str)' } as CSSProperties} d={l.d} pathLength="1" />)}
+        <Cloud pts={S.pts} moving={moving} />
+        {pt && <circle cx={pt[0]} cy={pt[1]} r={pt[2] + 3} fill="none" stroke="var(--t)" strokeWidth="2.5" />}
+      </svg>
+      {S.pz && pzw >= 54 && <div className="sx-pzt sx-fd on" style={{ left: pzx, width: pzw, top: (G.PY0 + G.PY1) / 2 - 24 }}><b>Pause course</b>{pzw > 110 && <span>depuis le {S.pz[2]}</span>}</div>}
+      <span className={cls('sx-gll sx-fd', S.goalY != null && 'on')} style={{ top: S.goalY ?? G.by - 60 }}>{S.goalT}</span>
+      <div className="sx-hd"><div className="sx-swp x" key={key}>{!desk && <span className="sx-tag">{rng}</span>}<h2>{T.title}</h2><p>{T.sub}</p></div><span style={{ flex: 1 }} /><div className="sx-bigs sx-swp x" key={`b${key}`}>{T.bigs.map(([v, l]) => <span key={l}><b>{v}</b><small>{l}</small></span>)}</div></div>
+      <div className={cls('sx-emp sx-fd', S.empty && 'on')}><b>Rien sur cette période</b><span>{T.empty}</span></div>
+      {legend('', s.v === 'r', REG.slice(1).map((x) => [x[1], x[2]]))}
+      {legend('sx-lgq', s.v === 'q', [...db.moves.filter(([k]) => has.has(k)).map(([k, n]): [string, string] => [n, QCOL[k]]), ...lsess])}
+      {legend('sx-lgt', s.v === 'c' && s.c !== 'x', [['tapis', 'var(--k-run)'], ['dehors', 'var(--k-qck)']])}
+      <div className="sx-ptip" role="status" style={{ left: tipX, top: pt ? Math.max(8, pt[1] - 62) : 0, opacity: pt ? 1 : 0 }}>{pt && <><small>{E.JC[E.wd(pt[5])]} {dd(pt[5])}</small><b>{pt[4]}</b></>}</div>
+    </section>
+  )
+
+  // ---- chiffres
+  const w7 = [0, 0, 0, 0, 0, 0, 0]; D.forEach((i) => { if (s.r === 'all' ? trained(i) : day(i)[s.r]) w7[E.wd(i)]++ })
+  const wm = Math.max(...w7, 1), bh = ph ? 66 : 90
+  const b7 = <div className="sx-b7">{w7.map((n, i) => <div key={i}><span>{n}</span><i className={cls(n === wm && 'on')} style={{ height: Math.max(4, (n / wm) * bh) }} /><small>{'LMMJVSD'[i]}</small></div>)}</div>
+  let wst = 0; for (let i = NOW - 1; i >= 0 && day(i).walk; i--) wst++
+  const wil = <div className="sx-wil">{E.days(Math.max(0, NOW - 99), NOW).map((i, j) => <i key={i} className={cls(!!day(i).walk && 'y')} style={{ transitionDelay: `${j * 6}ms` }} />)}</div>
+  const willow = <div className="sx-two"><Big v={`${nf(sum(D.map((i) => db.wkm[i])))} km`} l="marchés sur la période" /><Big v={hr(mins('walk'))} l={pl(D.filter((i) => day(i).walk).length, 'jour')} /></div>
+  const rec = (k: string) => { const m = db.mv[k], t = E.force(k, s.per).top; return <div key={k} className={cls('sx-rec', s.f === k && 'on', !t && 'off')}><span>{m.n}</span><b>{t ? (m.pull ? `${t[1]} reps` : `${t[1]} × ${f1(t[2])} kg`) : 'aucune'}</b><small>{t ? dd(t[3]).replace(/ (\d\d)(\d\d)$/, ' $2') : ''}</small></div> }
+  const goal = data.profile?.goals.find((g) => g.metric === 'strictPullUps'), g0 = goal?.currentValue ?? 0, g1 = goal?.targetValue ?? 5
+  const keys = Object.keys(db.mv), sl = <div className="sx-sl">{['Matin', 'Après-midi', 'Soir'].map((l, i) => <div key={l}><span>{l}</span><u><i style={{ width: `${(T.Q.slot[i] / Math.max(...T.Q.slot, 1)) * 100}%` }} /></u><b>{T.Q.slot[i]}</b></div>)}</div>
+  const visF = <Demo k={db.mv[s.f].vis} />, terrain = <div className="sx-two"><Big {...T.tapis} /><Big {...T.dehors} /></div>
+  const q12 = <div className="sx-two"><Big {...T.q1} /><Big {...T.q2} /></div>, q34 = <div className="sx-two"><Big {...T.q3} /><Big {...T.q4} /></div>
+
+  if (desk) {
+    const pp = db.mv.pull.s[db.mv.pull.s.length - 1]
+    const R: Record<Tab, ReactNode> = {
+      r: <><Sdh i="cal">Tes jours préférés</Sdh>{b7}<Sdh i="paw">Avec Willow</Sdh>{willow}{wil}<span className="mb-hint">Les 100 derniers jours. {pl(wst, 'jour')} d’affilée jusqu’à hier.</span><Sdh i="star">Repères</Sdh><Kvs l={T.reg} /></>,
+      f: <>{visF}<Sdh i="star">Meilleures séries de la période</Sdh><div>{keys.map(rec)}</div><Sdh d={PATH.flag}>Objectif tractions</Sdh><div className="sx-two"><Big v={`${g0} sur ${g1}`} l="tractions strictes" />{pp && <Big v={pp[1].map((x) => x[0]).join(', ')} l={`à l’élastique, le ${dd(pp[0])}`} />}</div><div className="sx-g5" style={{ gridTemplateColumns: `repeat(${g1},1fr)` }}>{Array.from({ length: g1 }, (_, i) => <i key={i} className={cls(i < g0 && 'on')} />)}</div></>,
+      q: <><Demo k={QVIS[s.q] ?? 'push-up'} /><Sdh i="cal">Par semaine</Sdh>{q12}<Sdh i="bolt">Par jour</Sdh>{q34}<Kvs l={T.quick} /><Sdh i="clock">Quand tu les fais</Sdh>{sl}</>,
+      c: <><Demo k="run" /><Sdh i="star">Repères</Sdh><Kvs l={[...T.run1, ...T.run2]} /><Sdh i="heart">Tapis ou dehors</Sdh>{terrain}<span className="mb-hint">Le tapis flatte l’allure. Pour comparer deux sorties, compare le même terrain.</span></>,
+    }
+    return (
+      <div className={cls('mb-root sx mb-desk', P.H > H && 'mb-scroll')}><div className="mb-in" style={{ height: P.H }}>
+        <div className="mb-ttl0"><h1>Statistiques</h1><Seg c="sx-vtab" label="Vue" list={TABS} cur={s.v} onPick={(v) => go({ v })} style={{ width: 536 }} /><span style={{ flex: 1 }} /><span className="sx-rng">{rng}</span><Seg c="sx-ptab" label="Période" list={PERS} cur={s.per} onPick={(per) => go({ per })} style={{ width: 476 }} /></div>
+        {lists}{stage}
+        <section className="sx-crd" key={key} style={{ position: 'absolute', ...P.crd }}>{cards.map((c, i) => <CardView key={c.t} c={c} i={i} />)}</section>
+        {TABS.map(([k]) => <section key={k} className={cls('sx-rv', s.v === k && 'on')} style={P.rgt} aria-hidden={s.v !== k}>{(s.v === k || k === 'r') && R[k]}</section>)}
+      </div></div>
+    )
+  }
+
+  // ---- iPad et iPhone : les mêmes chiffres, en trois colonnes ou en cartes à faire glisser
+  const bx = (t: string, c: ReactNode, v?: boolean) => (ph ? <div key={t} className={cls('sx-pc', v && 'vd')}>{!v && <h4>{t}</h4>}{c}</div> : <div key={t}>{c}</div>)
+  const strict = <div className="sx-rec"><span>Tractions strictes</span><b>{g0} sur {g1}</b><small>objectif</small></div>
+  const DT: Record<Tab, ReactNode> = {
+    r: <>{bx('Tes jours préférés', b7)}{bx('Avec Willow', <>{willow}{wil}{!ph && <span className="mb-hint">Les 100 derniers jours, {pl(wst, 'jour')} d’affilée.</span>}</>)}{bx('Repères', <Kvs l={T.reg} />)}</>,
+    f: <>{bx('Démo', visF, true)}{ph ? <>{bx('Meilleures séries', keys.slice(0, 5).map(rec))}{bx('Meilleures séries, suite', <>{keys.slice(5).map(rec)}{strict}</>)}</> : <div className="sx-rec2"><div>{keys.slice(0, 5).map(rec)}</div><div>{keys.slice(5).map(rec)}{strict}</div></div>}</>,
+    q: <>{bx('Par semaine et par jour', <div className="sx-stk">{q12}{q34}</div>)}{bx('Repères', <Kvs l={T.quick} />)}{bx('Quand tu les fais', sl)}</>,
+    c: <>{bx('Repères', <Kvs l={T.run1} />)}{bx('Terrain', <Kvs l={T.run2} />)}{bx('Tapis ou dehors', <>{terrain}<span className="mb-hint" style={{ display: 'block', marginTop: 14 }}>Le tapis flatte l’allure. Compare toujours le même terrain.</span></>)}</>,
+  }
+  const crds = cards.map((c, i) => <CardView key={`${key}${c.t}`} c={c} i={i} />), dts = TABS.map(([k]) => <div key={k} className={cls('sx-dt3', s.v === k && 'on')}>{s.v === k && DT[k]}</div>)
+  const wide = P.kind === 'tab' && !P.port, vw = ph ? W - 24 : wide ? (W >= 1140 ? 408 : 344) : Math.round((W - 52) * 0.52), pw = ph ? W - 24 : wide ? (W >= 1140 ? 368 : 308) : W - 52 - vw
+  const at = (b2: Partial<Box>): CSSProperties => ({ position: 'absolute', ...b2 })
+  const vt = <Seg c="sx-vtab" label="Vue" list={TABS} cur={s.v} onPick={(v) => go({ v })} style={ph ? at({ left: 12, top: 60, width: vw }) : wide ? { width: vw } : at({ left: 20, top: 82, width: vw })} />
+  const pt2 = <Seg c="sx-ptab" label="Période" list={PERS} cur={s.per} onPick={(per) => go({ per })} style={ph ? at({ left: 12, top: P.pt.top, width: pw }) : wide ? { width: pw } : at({ left: 32 + vw, top: 82, width: pw })} />
+  return (
+    <div className={cls('mb-root sx mb-dev', `mb-${P.kind}`, P.port && 'mb-port', P.H > H && 'mb-scroll')}><div className="mb-in" style={{ height: P.H }}>
+      <div className="sx-dh" style={ph ? { top: 8 } : undefined}><a href="#resume" className="sx-dbt" aria-label="Retour à l'accueil"><Ic n="left" s={20} w={2.2} /></a><h1>Statistiques</h1>{wide && vt}{!ph && <span style={{ flex: 1 }} />}{wide && pt2}
+        <button className="sx-dbt" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}><Ic n={theme === 'dark' ? 'sun' : 'moon'} s={18} /></button></div>
+      {!wide && vt}{lists}{stage}{!wide && pt2}
+      {ph ? <div className="sx-stw" ref={strip} style={P.crd}><div className="sx-crd">{crds}</div>{dts}</div> : <>
+        <Seg c="sx-btab" label="Résumé" list={[['a', 'En clair'], ['b', 'En chiffres']]} cur={bt} onPick={setBt} style={P.pt.width ? { left: P.pt.left, top: P.pt.top, width: P.pt.width } : undefined} />
+        <div className={cls('sx-pnl l', bt === 'a' && 'on')} style={P.crd} aria-hidden={bt !== 'a'}><div className="sx-crd">{crds}</div></div><div className={cls('sx-pnl', bt === 'b' && 'on')} style={P.crd} aria-hidden={bt !== 'b'}>{dts}</div></>}
+    </div></div>
+  )
+
 }

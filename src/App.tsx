@@ -93,6 +93,7 @@ export default function App() {
 
   // iPad et iPhone : plein écran, sans menu
   if (effectiveRoute === 'jour' && narrow && data && !error) return <Today config={config!} data={data} />
+  if (effectiveRoute === 'stats' && narrow && data && !error) return <Stats config={config!} data={data} />
   if (effectiveRoute === 'mobilite' && narrow && data && !error) return <MobilityPage config={config!} data={data} onLog={addLog} />
 
   const onSync = () => {
@@ -103,6 +104,6 @@ export default function App() {
       else setSync({ state: 'err', msg: res })
     }).catch(() => setSync({ state: 'err', msg: 'Pas de réponse de GitHub (connexion ?).' }))
   }
-  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque' || effectiveRoute === 'wod' || effectiveRoute === 'sante' || effectiveRoute === 'jour' || effectiveRoute === 'mobilite'
+  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque' || effectiveRoute === 'wod' || effectiveRoute === 'sante' || effectiveRoute === 'jour' || effectiveRoute === 'mobilite' || effectiveRoute === 'stats'
   return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync} sync={sync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
 }
