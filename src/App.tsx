@@ -66,7 +66,7 @@ export default function App() {
   } else if (effectiveRoute === 'plan') {
     content = <PlanPage key={param ?? ''} config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'wod') {
-    content = <WodPage config={config!} data={data} />
+    content = <WodPage config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'mobilite') {
     content = <Mobility config={config!} data={data} />
   } else if (effectiveRoute === 'resume') {
@@ -91,6 +91,6 @@ export default function App() {
       else setSync({ state: 'err', msg: res })
     }).catch(() => setSync({ state: 'err', msg: 'Pas de réponse de GitHub (connexion ?).' }))
   }
-  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque'
+  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque' || effectiveRoute === 'wod'
   return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync} sync={sync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
 }

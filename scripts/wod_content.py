@@ -145,6 +145,8 @@ FAMILIES = {
 FAMILY_OF = {k: f for f, ks in FAMILIES.items() for k in ks}
 
 LIB = {
+    # 3D MoveKit regardées une par une (22/12/2026)
+    "thruster": "movekit:barbell-thruster", "db-snatch": "movekit:single-arm-dumbbell-snatch", "farmer-carry": "movekit:dumbbell-farmer-carry", "pistol": "movekit:pistol-squat", "db-lunge": "movekit:dumbbell-alternating-forward-lunge", "db-box-step-up": "movekit:dumbbell-step-up-high", "knee-push-up": "movekit:bodyweight-knee-push-ups", "l-sit": "movekit:l-sit-hold-parallel-bars", "barbell-row": "movekit:barbell-bent-over-row-overhand",
     "push-up": "Pushups", "glute-bridge": "Butt_Lift_Bridge", "scap-pull": "Scapular_Pull-Up", "lunge": "Bodyweight_Walking_Lunge",
     "lat-pulldown": "Wide-Grip_Lat_Pulldown", "db-row": "One-Arm_Dumbbell_Row", "negative-pull-up": "Pullups", "dead-hang": "movekit:dead-hang",
     "shoulder-to-overhead": "Push_Press", "pull-up": "Pullups",

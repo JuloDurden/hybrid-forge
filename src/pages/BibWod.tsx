@@ -2,26 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Ic, NotchCard, Title } from '../components/ui'
 import { isoDay } from '../lib/data'
 import { readJson, type RepoConfig } from '../lib/github'
-import { BENCH, FORMATS, formatLine, loadMine, parseWod, roundMoves, sendWod, type CfWod, type Format, type Level, type MineFile, type Wod } from '../lib/wod'
+import { BENCH, FORMATS, formatLine, loadMine, parseWod, roundMoves, sendWod, type CfWod, type Level, type MineFile, type Wod } from '../lib/wod'
+
+import { blankWod, openInCreator } from './WodCreator'
 
 const FMT: Record<string, [string, string]> = {
   amrap: ['AMRAP', '#F472B6'], emom: ['EMOM', '#60A5FA'], fortime: ['For time', '#FB923C'], chipper: ['Chipper', '#FB923C'],
   tabata: ['Tabata', '#A78BFA'], intervals: ['Intervalles', '#5EEAD4'], strength: ['Force', '#ED4F01'], sets: ['Séries', '#C8F26A'],
 }
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
-const DRAFT_KEY = 'hf.wod.draft'
-const LEVEL_KEY = 'hf.wod.level'
-
-/** Ouvre un WOD dans le créateur (même brouillon que la page Créer un WOD). */
-function toCreator(w: Wod, level?: Level) {
-  try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ warmup: { protocol: 'act-wod', minutes: 8 }, cooldown: { protocol: 'rec-wod', minutes: 8 }, ...w }))
-    if (level) localStorage.setItem(LEVEL_KEY, JSON.stringify(level))
-  } catch { /* stockage indisponible */ }
-  window.location.hash = 'wod'
-}
-const blank = (format: Format = 'amrap'): Wod => ({ id: 'w-' + Date.now(), name: 'Nouveau WOD', format, minutes: format === 'amrap' || format === 'emom' ? 12 : undefined, moves: [] } as Wod)
-
 function Fb({ f, sm }: { f: string; sm?: boolean }) {
   const [l, c] = FMT[f] ?? [f, '#888']
   return <span className={`bib-fb${sm ? ' sm' : ''}`} style={{ background: c }}>{l}</span>
@@ -46,7 +35,7 @@ export function WodTab({ config }: { config: RepoConfig }) {
   const adapt = (c: CfWod) => {
     const first = c.workout.split('\n')[0]
     const named = !/\d|^for |^complete|^every/i.test(first) && first.length < 30 ? first : null
-    toCreator(parseWod(c.workout, named ?? `CrossFit ${c.id}`).wod)
+    openInCreator(parseWod(c.workout, named ?? `CrossFit ${c.id}`).wod)
   }
   async function send(w: Wod) {
     setBusy(w.id)
@@ -61,22 +50,22 @@ export function WodTab({ config }: { config: RepoConfig }) {
       <div className="bib-wod">
         <div className="bib-wcol">
           <NotchCard notch="br" className="static bib-hero" bg="linear-gradient(135deg, #FF8A2A 0%, #ED4F01 45%, #B33A00 100%)"
-            knob={{ label: 'Créer un WOD', color: '#FFFFFF', fg: '#ED4F01', icon: 'plus', onClick: () => toCreator(blank()) }}
+            knob={{ label: 'Créer un WOD', color: '#FFFFFF', fg: '#ED4F01', icon: 'plus', onClick: () => openInCreator(blankWod()) }}
             inner={{ padding: '24px 26px', display: 'flex', flexDirection: 'column', gap: 14, color: '#F9F9F9' }}>
             <span className="small" style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: 0.9 }}><Ic n="bolt" s={15} c="#fff" />Créateur de WOD</span>
             <span className="bib-hero-t">Compose ta séance,<br />la 965 l'enchaîne</span>
-            <div className="chips">{FORMATS.map((f) => <button key={f.id} className="bib-hf" onClick={() => toCreator(blank(f.id))}>{f.label}</button>)}</div>
+            <div className="chips">{FORMATS.map((f) => <button key={f.id} className="bib-hf" onClick={() => openInCreator(blankWod(f.id))}>{f.label}</button>)}</div>
             <span className="small" style={{ opacity: 0.9, marginTop: 'auto', marginRight: 60 }}>Échauffement et retour au calme ajoutés tout seuls, charges adaptées à ton niveau.</span>
           </NotchCard>
           <NotchCard className="static" inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0 }}>
-            <Title icon="dumb" color="var(--or)" extra={<span className="small muted">tes modèles enregistrés</span>}>Mes WOD</Title>
+            <Title icon="dumb" color="var(--or)" extra={<a className="bib-all" href="#wod/mine">Tout voir</a>}>Mes WOD</Title>
             <div className="bib-scroll" style={{ gap: 8 }}>
               {!mine.wods.length && <span className="small muted">Aucun WOD enregistré. Pars du créateur, d'un benchmark ou du WOD du jour.</span>}
               {mine.wods.map((w, i) => (
                 <div key={w.id} className="bib-wr" style={{ animationDelay: `${150 + i * 40}ms` }}>
                   <Fb f={w.format} />
-                  <button className="tx" onClick={() => toCreator(w, w.level as Level)}><b>{w.name}</b><span>{roundMoves(w, 'rx').map((r) => r.def.fr).join(' · ')}</span><span>{formatLine(w)}</span></button>
-                  <button className="bib-ib" aria-label={`Refaire ${w.name}`} title="Ouvrir dans le créateur" onClick={() => toCreator(w, w.level as Level)}><Ic n="swap" s={16} /></button>
+                  <button className="tx" onClick={() => openInCreator(w, w.level as Level)}><b>{w.name}</b><span>{roundMoves(w, 'rx').map((r) => r.def.fr).join(' · ')}</span><span>{formatLine(w)}</span></button>
+                  <button className="bib-ib" aria-label={`Refaire ${w.name}`} title="Ouvrir dans le créateur" onClick={() => openInCreator(w, w.level as Level)}><Ic n="swap" s={16} /></button>
                   <button className="bib-ib" aria-label={`Envoyer ${w.name} à la 965`} title="Envoyer à la 965 pour aujourd'hui" disabled={busy === w.id} onClick={() => send(w)}><Ic n="watch" s={16} /></button>
                 </div>
               ))}
@@ -97,7 +86,7 @@ export function WodTab({ config }: { config: RepoConfig }) {
               {bench.map((b, i) => {
                 const swaps = roundMoves(b, 'my').filter((r) => r.swapped).length
                 return (
-                  <button key={b.id} className="bib-bk" style={{ animationDelay: `${Math.min(i, 18) * 25}ms` }} onClick={() => toCreator({ ...b, id: 'w-' + Date.now() })}>
+                  <button key={b.id} className="bib-bk" style={{ animationDelay: `${Math.min(i, 18) * 25}ms` }} onClick={() => openInCreator({ ...b, id: 'w-' + Date.now() })}>
                     <span className="h"><b>{b.name}</b><Fb f={b.format} sm /></span>
                     <span className="bmv">{roundMoves(b, 'rx').slice(0, 4).map((r) => r.def.fr).join(' · ')}</span>
                     <span className="bft">{formatLine(b)}{swaps ? ' · adapté à ton matériel' : ''}</span>
@@ -110,7 +99,7 @@ export function WodTab({ config }: { config: RepoConfig }) {
 
         <NotchCard notch="br" className="static" knob={lastWod ? { label: `Adapter le WOD du ${Number(lastWod.date.slice(8, 10))} ${MOIS[Number(lastWod.date.slice(5, 7)) - 1]}`, color: '#60A5FA', onClick: () => adapt(lastWod) } : undefined}
           inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
-          <Title icon="cal" color="#60A5FA" extra={<span className="small muted">WOD du jour</span>}>CrossFit.com</Title>
+          <Title icon="cal" color="#60A5FA" extra={<a className="bib-all" href="#wod/cf">Détails et stimulus</a>}>CrossFit.com</Title>
           <div className="bib-scroll" style={{ gap: 6, marginBottom: 40 }}>
             {cf == null && <span className="small muted">Chargement…</span>}
             {cf?.length === 0 && <span className="small muted">Pas encore de WOD récupéré : la synchro les télécharge chaque jour.</span>}

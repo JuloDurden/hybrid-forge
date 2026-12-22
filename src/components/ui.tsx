@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 
 // ---------- Icônes (traits) ----------
 export const ICONS = {
@@ -165,17 +165,39 @@ export function RingG({ pct, size, color, track = 'var(--surface-2)', sw = 12, l
 }
 
 // ---------- Modale façon écran de mobile ----------
-export function Modal({ open, onClose, title, icon, color, wide, head, className = '', children }: { open: boolean; onClose: () => void; title: string; icon?: IconName; color?: string; wide?: boolean; head?: boolean; className?: string; children: ReactNode }) {
+type ModalProps = { open: boolean; onClose: () => void; title: string; icon?: IconName; color?: string; wide?: boolean; head?: boolean; className?: string; children: ReactNode }
+export function Modal(p: ModalProps) { return p.open ? <ModalIn {...p} /> : null }
+
+/** Au démontage, une copie figée de la modale se referme en fondu : ça marche quelle que soit la façon dont la page la ferme. */
+function useCloseGhost(ref: RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current
+    return () => {
+      if (!el?.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const g = el.cloneNode(true) as HTMLElement
+      g.querySelectorAll('iframe, video').forEach((x) => { const d = document.createElement('div'); d.className = x.className; const r = el.querySelector(x.tagName)?.getBoundingClientRect(); d.style.height = `${r?.height ?? 0}px`; x.replaceWith(d) })
+      g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'))
+      g.classList.add('hf-ghost'); g.setAttribute('aria-hidden', 'true'); g.inert = true
+      document.body.appendChild(g)
+      const from = el.querySelectorAll<HTMLElement>('*'), to = g.querySelectorAll<HTMLElement>('*')
+      if (from.length === to.length) from.forEach((x, i) => { if (x.scrollTop) to[i].scrollTop = x.scrollTop })
+      setTimeout(() => g.remove(), 260)
+    }
+  }, [ref])
+}
+
+function ModalIn({ open, onClose, title, icon, color, wide, head, className = '', children }: ModalProps) {
+  const box = useRef<HTMLDivElement>(null)
+  useCloseGhost(box)
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [open, onClose])
-  if (!open) return null
   // rendu dans <body> : un parent animé (transform) décalerait la modale et la passerait sous le reste
   return createPortal(
-    <>
+    <div ref={box} className="hf-modal-root">
       <button className="hf-scrim" aria-label="Fermer" onClick={onClose} />
       <div className={`hf-modal${wide ? ' wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title}>
         {(!wide || head) && (
@@ -187,7 +209,7 @@ export function Modal({ open, onClose, title, icon, color, wide, head, className
         )}
         {wide && !head ? children : <div className="hf-modal-body">{children}</div>}
       </div>
-    </>,
+    </div>,
     document.body,
   )
 }

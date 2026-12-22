@@ -14,6 +14,7 @@ export interface WodMoveDef {
   sub: Partial<Record<Level, [string, number]>>; lib: string | null; yt: string | null; img: string | null
   fam?: string | null // même geste qu'un autre mouvement (autre matériel)
   mob?: string // fiche mobilité équivalente (vidéo, consignes)
+  mus?: Record<string, number> // zones de la silhouette : 1 = principal, 0,5 = secondaire
   how?: string[] // consignes quand il n'y a pas de fiche
 }
 export interface WodMove {
@@ -49,7 +50,7 @@ export const WMOVES = data.moves
 export const BENCH = data.bench
 
 /** Mouvements perso de la bibliothèque (data/library/custom.json) : utilisables dans le créateur de WOD. */
-export function registerCustomMoves(list: { id: string; name: string; en: string; eq: string; g: { c: string; e: string }[]; img: string[]; video?: string }[]) {
+export function registerCustomMoves(list: { id: string; name: string; en: string; eq: string; g: { c: string; e: string }[]; img: string[]; video?: string; pm?: string[]; sm?: string[] }[]) {
   for (const m of list) {
     const g = m.g?.[0]
     if (!g || WMOVES[m.id]) continue
@@ -57,9 +58,13 @@ export function registerCustomMoves(list: { id: string; name: string; en: string
     WMOVES[m.id] = {
       key: m.id, fr: m.name, en: m.en, alias: [], garmin: `${g.c}/${g.e}`, unit: 'reps', load, rx: null, my: null, sc: null,
       sub: {}, lib: m.id, yt: null, img: m.img?.[0] ?? null, fam: null,
+      mus: { ...zonesOf(m.sm, 0.5), ...zonesOf(m.pm, 1) },
     }
   }
 }
+
+const ZONE_ALIAS: Record<string, string> = { 'Grand dorsal': 'Dos', 'Milieu du dos': 'Dos', Abdominaux: 'Abdos', Obliques: 'Abdos', 'Deltoïdes avant': 'Épaules', 'Deltoïdes arrière': 'Épaules', Tibias: 'Mollets' }
+const zonesOf = (l: string[] | undefined, v: number) => Object.fromEntries((l ?? []).map((x) => [ZONE_ALIAS[x] ?? x, v]))
 
 export const FORMATS: { id: Format; label: string }[] = [
   { id: 'sets', label: 'Séries' },
@@ -156,16 +161,30 @@ export function estimate(w: Wod, level: Level) {
       if (w.cap) wodS = Math.min(wodS, w.cap * 60)
     }
   }
-  // volume barre
+  // volume soulevé (charge par haltère, comme sur la montre)
   let volume = 0
   const nRounds = w.scheme ? w.scheme.length : rounds
   for (let i = 0; i < nRounds; i++) {
-    (w.scheme ? roundMoves(w, level, i) : rm).forEach((r, k) => { if ((r.def.load === 'bar' || w.format === 'sets') && r.load && r.amount && r.def.unit === 'reps') volume += r.load * r.amount * (w.format === 'sets' ? w.moves[k].sets ?? 3 : 1) })
+    (w.scheme ? roundMoves(w, level, i) : rm).forEach((r, k) => { if (r.load && r.amount && r.def.unit === 'reps') volume += r.load * r.amount * (w.format === 'sets' ? w.moves[k].sets ?? 3 : 1) })
   }
   const warm = w.warmup ? w.warmup.minutes * 60 : 0
   const skill = w.skill ? w.skill.sets * (w.skill.reps * 5 + 90) : 0
   const cool = w.cooldown ? w.cooldown.minutes * 60 : 0
   return { wodS: Math.round(wodS), totalS: Math.round(wodS + warm + skill + cool), rounds, volumeKg: Math.round(volume) }
+}
+
+/** Part de travail de chaque zone du corps sur le WOD entier (temps d'effort estimé, muscle secondaire compté à moitié). 1 = zone la plus sollicitée. */
+export function muscleLoad(w: Wod, level: Level): Record<string, number> {
+  const out: Record<string, number> = {}
+  const tours = w.scheme ? w.scheme.length : 1
+  for (let i = 0; i < tours; i++) {
+    roundMoves(w, level, i).forEach((r, k) => {
+      const t = (r.amount == null ? 30 : secondsFor(r)) * (w.format === 'sets' ? w.moves[k].sets ?? 3 : 1)
+      for (const [z, v] of Object.entries(r.def.mus ?? {})) out[z] = (out[z] ?? 0) + v * t
+    })
+  }
+  const max = Math.max(...Object.values(out), 0)
+  return max ? Object.fromEntries(Object.entries(out).map(([z, v]) => [z, v / max])) : {}
 }
 
 /** Stimulus dominant, d'après le format, la durée et la charge. */
@@ -406,7 +425,7 @@ export function parseWod(text: string, name = 'WOD importé'): { wod: Wod; unkno
       if (!n && !/^[a-z]/i.test(l)) continue
       const body = n ? n[3] : l
       const hit = ALIASES.find((a) => a.re.test(`${n?.[2] ?? ''} ${body}`))
-      if (!hit) { if (n) unknown.push(l); continue }
+      if (!hit) { if (n || (wod.scheme && l.length < 40)) unknown.push(l); continue }
       let key = hit.key
       const unitWord = n?.[2]?.toLowerCase()
       if (unitWord?.startsWith('cal')) key = key === 'row' ? 'row-cal' : /bike/i.test(body) ? 'bike-cal' : /ski/i.test(body) ? 'ski-cal' : key
