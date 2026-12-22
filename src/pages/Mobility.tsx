@@ -503,8 +503,8 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
 
         <section className="mb-stg" style={R.stg}>
           <StageImg id={cid ?? null} />
-          {run && !run.done && video && m?.yt && <iframe key={m.id} className="mb-vid" src={`https://www.youtube-nocookie.com/embed/${m.yt}?autoplay=1&mute=1&loop=1&playlist=${m.yt}&controls=0&modestbranding=1&rel=0&playsinline=1`} title={m.name} allow="autoplay; encrypted-media" />}
-          {run && !run.done && video && !m?.yt && m?.vid && <video key={m.id} className="mb-vid" src={m.vid} autoPlay muted loop playsInline />}
+          {run && !run.done && video && m?.yt && <iframe key={'yt-' + m.id} className="mb-vid" src={`https://www.youtube-nocookie.com/embed/${m.yt}?autoplay=1&mute=1&loop=1&playlist=${m.yt}&controls=0&modestbranding=1&rel=0&playsinline=1`} title={m.name} allow="autoplay; encrypted-media" />}
+          {run && !run.done && video && !m?.yt && m?.vid && <video key={'mk-' + m.id} className="mb-vid" src={m.vid} autoPlay muted loop playsInline />}
           <div className="mb-shade" />
           <div className="mb-stx">
             <div className="mb-swp" key={swap(pro.id)}><span className="mb-tag">{fam === 'moi' ? pick.why : FAM_FR[fam]}</span><h2>{protoTitle(pro)}</h2>{pro.sub && <p>{pro.sub}</p>}{pro.note && <p className="mb-note">{pro.note}</p>}</div>
@@ -514,7 +514,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
             <div className="mb-acts"><button className="mb-cta" onClick={() => start(pro, steps)}><Ic n="play" s={20} c="#fff" />Commencer</button><button className="mb-cta2" disabled={sent === 'run'} onClick={() => send(protoTitle(pro), steps)}><Ic n="watch" s={18} c="#fff" />{sl}</button>
               {desk && <button className="mb-cta2" onClick={() => (pro.type === 'perso' ? openEdit(pro, 'edit') : openEdit(pro, 'copy', items))}><Ic n="edit" s={18} c="#fff" />{pro.type === 'perso' ? 'Modifier' : 'Adapter'}</button>}</div>
           </div>
-          {m && <div className="mb-cap mb-swp" key={swap(cid)}><b>{m.name}</b><small>{KIND_FR[m.kind]} · {ed ? m.zones.map(zoneFr).join(', ') : it ? dur(m, it.s) : ''}</small></div>}
+          {m && <div className="mb-cap mb-swp" key={'cap-' + cid}><b>{m.name}</b><small>{KIND_FR[m.kind]} · {ed ? m.zones.map(zoneFr).join(', ') : it ? dur(m, it.s) : ''}</small></div>}
           {run && !run.done && hasVid && <button className="mb-vbt" aria-pressed={video} onClick={() => { setVideo(!video); lsSet('hf.mob.video', !video) }}><Ic n={video ? 'yoga' : 'play'} s={16} c="#fff" />{video ? 'Photo' : 'Vidéo'}</button>}
           {phone && pro.note && !run && <><button className="mb-yno" onClick={() => setNoteOpen(true)}><Ic n="info" s={16} c="#141416" w={2.2} />À lire avant</button><div className={cls('mb-ynp', noteOpen && 'on')} aria-hidden={!noteOpen}><b>À lire avant</b><p>{pro.note}</p><button tabIndex={noteOpen ? 0 : -1} onClick={() => setNoteOpen(false)}>Compris</button></div></>}
         </section>
@@ -536,7 +536,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
               )
             })}
           </div>
-          {m && <div className="mb-inf mb-swp" key={swap(cid)}><span className="mb-tile" style={{ '--k': KC[m.kind] } as CSSProperties}><Ic n="yoga" s={20} c="var(--k)" /></span><div><b>{m.name}</b><p>{m.why}</p></div></div>}
+          {m && <div className="mb-inf mb-swp" key={'inf-' + cid}><span className="mb-tile" style={{ '--k': KC[m.kind] } as CSSProperties}><Ic n="yoga" s={20} c="var(--k)" /></span><div><b>{m.name}</b><p>{m.why}</p></div></div>}
           {desk && <div className="mb-xf" aria-hidden={!ed}>
             <div className="mb-xfh"><span className="mb-t">Ta pellicule</span><span className="mb-d">Glisse une image pour la déplacer, tire son bord droit pour changer la durée</span><span style={{ flex: 1 }} /><button className="mb-xb" onClick={sortEd}><Ic n="list" s={16} />Ranger dans le bon ordre</button></div>
             <div className="mb-xst" ref={film}>
