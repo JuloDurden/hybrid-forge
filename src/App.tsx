@@ -6,7 +6,8 @@ import { registerCustomMoves } from './lib/wod'
 
 consumeConnectLink()
 import { Bibliotheque } from './pages/Biblio'
-import { kindOf, MobilityPage } from './pages/Mobility'
+import { kindOf } from './components/stage'
+import { MobilityPage } from './pages/Mobility'
 import { WodPage } from './pages/Wod'
 import { PlanPage } from './pages/PlanPage'
 import { Journal } from './pages/Journal'
@@ -77,6 +78,8 @@ export default function App() {
     content = <HealthPage config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'mobilite') {
     content = <MobilityPage config={config!} data={data} onLog={addLog} />
+  } else if (effectiveRoute === 'jour') {
+    content = <Today config={config!} data={data} />
   } else if (effectiveRoute === 'resume') {
     content = <Home key="home" data={data} config={config!} />
   } else {
@@ -88,8 +91,8 @@ export default function App() {
     )
   }
 
-  // vue plein écran pour l'iPad, sans menu
-  if (effectiveRoute === 'jour' && data && !error) return <Today config={config!} data={data} />
+  // iPad et iPhone : plein écran, sans menu
+  if (effectiveRoute === 'jour' && narrow && data && !error) return <Today config={config!} data={data} />
   if (effectiveRoute === 'mobilite' && narrow && data && !error) return <MobilityPage config={config!} data={data} onLog={addLog} />
 
   const onSync = () => {
@@ -100,6 +103,6 @@ export default function App() {
       else setSync({ state: 'err', msg: res })
     }).catch(() => setSync({ state: 'err', msg: 'Pas de réponse de GitHub (connexion ?).' }))
   }
-  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque' || effectiveRoute === 'wod' || effectiveRoute === 'sante' || effectiveRoute === 'mobilite'
+  const fresh = effectiveRoute === 'resume' || effectiveRoute === 'plan' || effectiveRoute === 'seances' || effectiveRoute === 'bibliotheque' || effectiveRoute === 'wod' || effectiveRoute === 'sante' || effectiveRoute === 'jour' || effectiveRoute === 'mobilite'
   return <Layout route={effectiveRoute} syncedAt={data?.status.syncedAt} onSync={onSync} sync={sync}>{fresh ? content : <div className="hf-old">{content}</div>}</Layout>
 }

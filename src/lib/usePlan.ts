@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isoDay, type AppData } from './data'
 import { triggerSync, type RepoConfig } from './github'
-import { loadFeel, loadSets, type Feel, type SetRow } from './sessions'
+import { loadFeel, loadSets, planFeelKey, saveFeel, type Feel, type SetRow } from './sessions'
 import { calendars, EMPTY, loadState, proposals, publishSchedule, saveState, scheduleOf, type Adjust, type Instance, type PlanState } from './plans'
 
 /** État du plan partagé par l'accueil, l'écran Plan et la séance du jour : lecture, écriture, envoi à la montre. */
@@ -61,6 +61,19 @@ export function usePlan(config: RepoConfig, data: AppData) {
   const setPain = (day: string, n: number) => persist({ ...st, pain: { ...st.pain, [day]: n } }, `douleur ${day}: ${n}`)
 
   const all = useMemo(() => [...(cal?.weeks ?? []), ...(rcal?.weeks ?? [])].flatMap((w) => w.inst).sort((a, b) => a.date.localeCompare(b.date)), [cal, rcal])
+  // ressenti noté pendant la séance : rattaché à l'activité Garmin dès qu'elle est arrivée
+  const adopted = useRef(false)
+  useEffect(() => {
+    const hits = (f: Record<string, Feel>) => all.filter((x) => x.activity && f[planFeelKey(x)])
+    if (adopted.current || !hits(feel).length) return
+    adopted.current = true
+    loadFeel(config).then(async (r) => {
+      const next = { ...r.data }
+      for (const x of hits(r.data)) { const k = planFeelKey(x), a = String(x.activity!.id); next[a] = { ...next[k], ...next[a] }; delete next[k] }
+      await saveFeel(config, next, r.sha, 'ressenti rattaché à la séance')
+      setFeel(next)
+    }).catch(() => { adopted.current = false })
+  }, [all, feel, config])
   return { st, view, loaded, msg, flash, persist, plan, rplan, cal, rcal, props, decide, moveSession, setPain, setsOf, all, today }
 }
 export type PlanCtx = ReturnType<typeof usePlan>

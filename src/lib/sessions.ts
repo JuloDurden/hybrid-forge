@@ -94,6 +94,14 @@ export interface Feel { rpe?: number; pain?: number; note?: string }
 export const FEEL_PATH = 'data/sessions/feel.json'
 export const loadFeel = (c: RepoConfig) => readJsonWithSha<Record<string, Feel>>(c, FEEL_PATH, {})
 export const saveFeel = (c: RepoConfig, f: Record<string, Feel>, sha: string | null, msg: string) => writeJson(c, FEEL_PATH, f, sha, msg)
+/** Ressenti noté à l'écran avant l'arrivée de la séance Garmin : gardé sous la séance du plan, puis rattaché à l'activité. */
+export const planFeelKey = (x: { baseDate: string; id: string }) => `plan:${x.baseDate}:${x.id}`
+/** Ajoute un ressenti sans toucher aux autres champs déjà notés. */
+export async function addFeel(c: RepoConfig, key: string, f: Feel) {
+  const r = await loadFeel(c), next = { ...r.data, [key]: { ...r.data[key], ...f } }
+  await saveFeel(c, next, r.sha, `ressenti ${key}`)
+  return next
+}
 
 // ---------- Refaire la séance ----------
 

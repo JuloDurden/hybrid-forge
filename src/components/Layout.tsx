@@ -14,7 +14,7 @@ const TOOLS: { to: string; label: string; icon: IconName }[] = [
   { to: 'wod', label: 'Créer un WOD', icon: 'dumb' },
   { to: 'mobilite', label: 'Mobilité et bobos', icon: 'yoga' },
   { to: 'stats', label: 'Statistiques', icon: 'chart' },
-  { to: 'jour', label: 'Séance du jour (iPad)', icon: 'watch' },
+  { to: 'jour', label: 'Séance du jour', icon: 'watch' },
 ]
 
 export type SyncState = { state: 'idle' | 'run' | 'ok' | 'err'; msg?: string }
