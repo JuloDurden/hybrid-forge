@@ -326,7 +326,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
   const [run, setRun] = useState<Run | null>(null)
   const [feel, setFeel] = useState<MobFeel | null>(null)
   const logged = useRef<MobLog | null>(null)
-  const [video, setVideo] = useState<boolean>(() => ls('hf.mob.video', false))
+  const [videoOf, setVideoOf] = useState<string | null>(null) // la vidéo ne s'ouvre que pour le mouvement où elle est demandée
   const start = (p: Protocol, st: PlayStep[]) => {
     if (!st.length) return
     beep(660, 60) // débloque le son sur iPhone
@@ -378,6 +378,8 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
     saveLog(config, x).catch(() => window.setTimeout(() => saveLog(config, x).catch((e) => flash((e as Error).message, true)), 2500))
   }
   useEffect(() => { if (run?.done && !logged.current) keep() }, [run?.done]) // eslint-disable-line react-hooks/exhaustive-deps
+  const curId = run && seq ? seq.steps[run.k].move.id : null
+  useEffect(() => setVideoOf(null), [curId])
   const quit = useCallback(() => { setRun(null); setSel(-1) }, [])
   const close = () => {
     if (run && !run.done && counts) { keep(); flash(`Séance arrêtée : ${ms(Math.round(run.spent))} gardées dans ton Journal.`) }
@@ -416,6 +418,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
   const it = cur ? film0.find((x) => x.i === cur.i) ?? film0[0] : film0.find((x) => x.i === sel) ?? film0[0]
   const cid = run ? cur!.move.id : ed ? peek ?? it?.id : it?.id
   const m = MOVES[cid ?? ''] as MobMove | undefined
+  const video = !!run && videoOf === cid
   const inner = R.flm.width - L.pad
   if (mode === 'edit') EW.current = inner
   const full = film0.reduce((t, x) => t + weight(x), 0) || 1
@@ -515,7 +518,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
               {desk && <button className="mb-cta2" onClick={() => (pro.type === 'perso' ? openEdit(pro, 'edit') : openEdit(pro, 'copy', items))}><Ic n="edit" s={18} c="#fff" />{pro.type === 'perso' ? 'Modifier' : 'Adapter'}</button>}</div>
           </div>
           {m && <div className="mb-cap mb-swp" key={'cap-' + cid}><b>{m.name}</b><small>{KIND_FR[m.kind]} · {ed ? m.zones.map(zoneFr).join(', ') : it ? dur(m, it.s) : ''}</small></div>}
-          {run && !run.done && hasVid && <button className="mb-vbt" aria-pressed={video} onClick={() => { setVideo(!video); lsSet('hf.mob.video', !video) }}><Ic n={video ? 'yoga' : 'play'} s={16} c="#fff" />{video ? 'Photo' : 'Vidéo'}</button>}
+          {run && !run.done && hasVid && <button className="mb-vbt" aria-pressed={video} onClick={() => setVideoOf(video ? null : cid ?? null)}><Ic n={video ? 'yoga' : 'play'} s={16} c="#fff" />{video ? 'Photo' : 'Vidéo'}</button>}
           {phone && pro.note && !run && <><button className="mb-yno" onClick={() => setNoteOpen(true)}><Ic n="info" s={16} c="#141416" w={2.2} />À lire avant</button><div className={cls('mb-ynp', noteOpen && 'on')} aria-hidden={!noteOpen}><b>À lire avant</b><p>{pro.note}</p><button tabIndex={noteOpen ? 0 : -1} onClick={() => setNoteOpen(false)}>Compris</button></div></>}
         </section>
 
