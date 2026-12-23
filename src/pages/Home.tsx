@@ -207,7 +207,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
         <Title icon="bolt" color="var(--or2)">Activités</Title>
         <span style={{ fontSize: 46, fontWeight: 600, lineHeight: 1 }}><Roll v={fmtMin(week.total)} /><span style={{ fontSize: 15, fontWeight: 400, color: 'var(--muted)' }}> cette semaine</span></span>
         {ctx.plan && ctx.cal && <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}><span style={{ padding: '5px 11px', borderRadius: 999, background: 'var(--surface-2)' }}>{ctx.plan.name.split(':')[0]} · S{ctx.cal.cur + 1} / {ctx.cal.weeks.length}</span><span style={{ color: 'var(--muted)' }}>{ctx.cal.weeks[ctx.cal.cur].inst.filter((x) => x.activity).length} / {ctx.cal.weeks[ctx.cal.cur].inst.length} séances</span></div>}
-        <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end' }}><div style={{ width: '100%' }}><WeekBars w={week} today={today} h={Math.max(80, 200 * (sy || 1))} /></div></div>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end' }}><div style={{ width: '100%' }}><WeekBars w={week} today={today} h={wide ? Math.max(80, 200 * sy) : W > 900 ? 190 : 84} /></div></div>
         <div style={{ marginRight: 50 }}><Legend items={ACT.filter(([a]) => week.byType[a] || Object.values(week.plan).some((p) => p.some(([t]) => t === a)))} /></div>
       </NotchCard>
     ),
