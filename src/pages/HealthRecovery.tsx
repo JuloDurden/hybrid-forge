@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { calm } from '../lib/prefs'
 import { Fit } from '../components/HealthViz'
 import { Ic } from '../components/ui'
-import type { AppData } from '../lib/data'
-import { advise, avgF, dayLong, dayMid, fmtMet, hm, last, METS, metState, MOIS, type Health, type Met, type MetKey } from '../lib/health'
+import { addDays, isoDay, mondayOf, parseDay, type AppData } from '../lib/data'
+import { advise, avgF, dayLong, dayMid, fmtMet, hm, JS, last, METS, metState, MOIS, type Health, type Met, type MetKey, wd } from '../lib/health'
 import { Big, dv, SideHead, Slide } from './Health'
 
-type Per = 7 | 28 | 91 | 182 | 0
-const PERS: { k: Per; l: string }[] = [{ k: 7, l: '7 jours' }, { k: 28, l: '4 semaines' }, { k: 91, l: '3 mois' }, { k: 182, l: '6 mois' }, { k: 0, l: 'Tout' }]
+type Per = 'w' | 'pw' | 7 | 28 | 91 | 182 | 0
+const PERS: { k: Per; l: string }[] = [{ k: 'w', l: 'Semaine en cours' }, { k: 'pw', l: 'Semaine précédente' }, { k: 7, l: '7 jours' }, { k: 28, l: '4 semaines' }, { k: 91, l: '3 mois' }, { k: 182, l: '6 mois' }, { k: 0, l: 'Tout' }]
 const NP = 168, PH = 226 // points par courbe : même nombre partout, pour passer en douceur d'une courbe à l'autre
 const PHASE = { awake: 'var(--s-awake)', rem: 'var(--s-rem)', light: 'var(--s-light)', deep: 'var(--s-deep)' }
 
@@ -15,8 +15,12 @@ const fill = (a: (number | null)[]) => { let p = a.find((x) => x != null) ?? 0; 
 interface Px { r: number[]; a: number[]; lo: number[]; hi: number[]; ld: number[]; g: number[] }
 
 function scene(h: Health, m: MetKey, per: Per) {
-  const d = h.db[m], avail = h.N - d.first, n = Math.max(2, Math.min(per || avail, avail)), s = h.N - n
-  const v = fill(d.v.slice(s)), a = fill(d.a.slice(s)), lo = d.lo ? fill(d.lo.slice(s)) : null, hi = d.hi ? fill(d.hi.slice(s)) : null
+  const d = h.db[m], wk = per === 'w' || per === 'pw', mon = isoDay(addDays(mondayOf(new Date()), per === 'pw' ? -7 : 0)), sun = isoDay(addDays(parseDay(mon), 6))
+  // la semaine en cours s'arrête au dernier jour connu ; s'il n'y en a pas encore, on montre ce dernier jour
+  const w0 = h.days.findIndex((x) => x >= mon), w1 = h.days.filter((x) => x <= sun).length
+  const E = wk ? Math.max(1, w1) : h.N, avail = h.N - d.first, n = wk ? Math.max(1, w0 < 0 ? 1 : E - w0) : Math.max(2, Math.min(Number(per) || avail, avail)), s = E - n
+  const v = fill(d.v.slice(s, E)), a = fill(d.a.slice(s, E)), lo = d.lo ? fill(d.lo.slice(s, E)) : null, hi = d.hi ? fill(d.hi.slice(s, E)) : null
+  const known = d.v.slice(s, E).filter((x): x is number => x != null), avg = known.length ? known.reduce((t, x) => t + x, 0) / known.length : null
   const all = [...v, ...(lo ?? []), ...(hi ?? [])]
   let mn = Math.min(...all), mx = Math.max(...all)
   const pad = (mx - mn) * 0.08 || 1; mn -= pad; mx += pad
@@ -26,11 +30,11 @@ function scene(h: Health, m: MetKey, per: Per) {
   const y = (x: number) => PH - ((x - mn) / (mx - mn)) * PH
   const smp = (arr: number[]) => Array.from({ length: NP }, (_, i) => { const q = (i / (NP - 1)) * (n - 1), k = Math.floor(q); return y(arr[k] + ((arr[k + 1] ?? arr[k]) - arr[k]) * (q - k)) })
   const bin = n > 35 ? 7 : 1, nb = Math.ceil(n / bin), sums: number[] = []
-  for (let b = 0; b < nb; b++) { const e = h.N - (nb - 1 - b) * bin; sums.push(h.load.slice(Math.max(s, e - bin), e).reduce((t, z) => t + z, 0)) }
+  for (let b = 0; b < nb; b++) { const e = E - (nb - 1 - b) * bin; sums.push(h.load.slice(Math.max(s, e - bin), e).reduce((t, z) => t + z, 0)) }
   const lm = Math.max(...sums, 1), w = NP / nb
   const ld = Array.from({ length: NP }, (_, i) => { const b = Math.min(nb - 1, Math.floor(i / w)); return i - b * w > w - Math.max(1.2, w * 0.18) ? 0 : (sums[b] / lm) * 40 })
   const mid = Array.from({ length: NP }, () => PH / 2)
-  return { n, s, v, a, lo, hi, y, grid, px: { r: smp(v), a: smp(a), lo: lo ? smp(lo) : mid, hi: hi ? smp(hi) : mid, ld, g: grid.map((g) => (g == null ? -60 : y(g))) } as Px }
+  return { n, s, wk, avg, v, a, lo, hi, y, grid, px: { r: smp(v), a: smp(a), lo: lo ? smp(lo) : mid, hi: hi ? smp(hi) : mid, ld, g: grid.map((g) => (g == null ? -60 : y(g))) } as Px }
 }
 
 const Spark = ({ v, c }: { v: (number | null)[]; c: string }) => {
@@ -96,12 +100,12 @@ function MetChart({ h, met, per, setPer }: { h: Health; met: MetKey; per: Per; s
   return (
     <section className="hs-card hs-chart" style={dv(M.c)}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20 }}><div key={met} className="hs-fade" style={{ flex: 1 }}><h3 style={{ fontSize: 24 }}>{M.n}</h3><span style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.4 }}>{M.d}</span></div><Slide items={PERS} value={per} onPick={(p) => { setHov(null); setPer(p) }} label="Période de la courbe" className="in" /></div>
-      <div className="hs-row"><Big v={fmtMet(met, sc.a[sc.n - 1]) + u} l="ces 7 derniers jours" c={M.c} /><Big v={lo == null || hi == null ? 'à venir' : met === 'slp' ? `${hm(lo)} à ${hm(hi)}` : `${Math.round(lo)} à ${Math.round(hi)}${u}`} l="ta normale" /><span style={{ flex: 1 }} />
+      <div className="hs-row"><Big v={sc.wk ? (sc.avg == null ? '–' : fmtMet(met, sc.avg) + u) : fmtMet(met, sc.a[sc.n - 1]) + u} l={per === 'w' ? 'en moyenne cette semaine' : per === 'pw' ? 'en moyenne la semaine précédente' : 'ces 7 derniers jours'} c={M.c} /><Big v={lo == null || hi == null ? 'à venir' : met === 'slp' ? `${hm(lo)} à ${hm(hi)}` : `${Math.round(lo)} à ${Math.round(hi)}${u}`} l="ta normale" /><span style={{ flex: 1 }} />
         <div className="hs-leg"><span><i className="ln" />moyenne sur 7 jours</span><span><i className="ln th" />{met === 'str' || met === 'rdy' ? 'chaque jour' : 'chaque nuit'}</span><span><i className="bx" style={{ opacity: 0.3 }} />ta normale</span><span><i className="bx" style={{ background: 'var(--muted)', opacity: 0.45 }} />charge d’entraînement</span></div></div>
       <div style={{ position: 'relative' }}>
         <Fit h={PH + 80} label={`${M.n} : évolution`}>{(w) => {
           const X = (k: number) => L + (k / (NP - 1)) * (w - L), path = (a: number[]) => 'M' + a.map((y, k) => `${X(k).toFixed(1)} ${y.toFixed(1)}`).join('L'), base = PH + 56
-          const xi = (k: number) => L + (k / (sc.n - 1)) * (w - L)
+          const xi = (k: number) => L + (k / Math.max(1, sc.n - 1)) * (w - L)
           return <g onMouseMove={(e) => { const r = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect(); setHov(Math.max(0, Math.min(sc.n - 1, Math.round(((e.clientX - r.left - L) / (w - L)) * (sc.n - 1))))) }} onMouseLeave={() => setHov(null)}>
             <rect x="0" y="0" width={w} height={PH + 60} fill="transparent" />
             {px.g.map((y, k) => <g key={k} style={{ opacity: sc.grid[k] == null ? 0 : 1, transition: 'opacity .3s' }}><line x1={L} x2={w} y1={y} y2={y} stroke="var(--border)" /><text x={L - 10} y={y + 4} textAnchor="end" fontSize="12" fill="var(--muted)">{sc.grid[k] == null ? '' : met === 'slp' ? hm(sc.grid[k]!).replace(' h 00', ' h') : sc.grid[k]}</text></g>)}
@@ -110,11 +114,11 @@ function MetChart({ h, met, per, setPer }: { h: Health; met: MetKey; per: Per; s
             <path d={path(px.a)} fill="none" stroke="var(--d)" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" />
             <path d={`M${L} ${base}` + px.ld.map((q, k) => { const a = L + (k / NP) * (w - L), b = L + ((k + 1) / NP) * (w - L); return `L${a.toFixed(1)} ${(base - q).toFixed(1)}L${b.toFixed(1)} ${(base - q).toFixed(1)}` }).join('') + `L${w} ${base}Z`} fill="var(--muted)" fillOpacity=".45" />
             <text x={L - 10} y={PH + 52} textAnchor="end" fontSize="11" fill="var(--muted)">Effort</text>
-            {[0, 1, 2, 3, 4].map((k) => <text key={k} x={L + ((w - L) * k) / 4} y={PH + 76} textAnchor={k === 0 ? 'start' : k === 4 ? 'end' : 'middle'} fontSize="12" fill="var(--muted)">{dayMid(h.days[sc.s + Math.round(((sc.n - 1) * k) / 4)])}</text>)}
+            {Array.from({ length: sc.wk ? sc.n : 5 }, (_, k) => k).map((k, _, A) => { const z = Math.max(1, A.length - 1); return <text key={k} x={L + ((w - L) * k) / z} y={PH + 76} textAnchor={k === 0 ? 'start' : k === z ? 'end' : 'middle'} fontSize="12" fill="var(--muted)">{sc.wk ? `${JS[wd(h.days[sc.s + k])]} ${Number(h.days[sc.s + k].slice(8))}` : dayMid(h.days[sc.s + Math.round(((sc.n - 1) * k) / z)])}</text> })}
             {i != null && <><line x1={xi(i)} x2={xi(i)} y1="0" y2={base} stroke="var(--text)" /><circle cx={xi(i)} cy={sc.y(sc.v[i])} r="5" fill="var(--d)" stroke="var(--surface)" strokeWidth="2" /></>}
           </g>
         }}</Fit>
-        <div className="hs-tip" style={{ opacity: i == null ? 0 : 1, left: `clamp(0px, calc(${L}px + (100% - ${L}px) * ${(i ?? 0) / (sc.n - 1)} + ${(i ?? 0) / (sc.n - 1) > 0.8 ? -170 : 14}px), 100%)` }}>
+        <div className="hs-tip" style={{ opacity: i == null ? 0 : 1, left: `clamp(0px, calc(${L}px + (100% - ${L}px) * ${(i ?? 0) / Math.max(1, sc.n - 1)} + ${(i ?? 0) / Math.max(1, sc.n - 1) > 0.8 ? -170 : 14}px), 100%)` }}>
           <small>{i == null ? '' : dayLong(h.days[sc.s + i])}</small><b>{i == null ? '' : h.db[met].v[sc.s + i] == null ? 'pas de mesure' : fmtMet(met, sc.v[i]) + u}</b><small>{i == null ? '' : sc.lo && sc.hi ? `normale ${fmtMet(met, sc.lo[i])} à ${fmtMet(met, sc.hi[i])}` : `moyenne ${fmtMet(met, sc.a[i])}`}</small>
         </div>
       </div>

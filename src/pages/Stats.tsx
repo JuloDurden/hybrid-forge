@@ -11,7 +11,7 @@ import { Ic, useTheme, type IconName } from '../components/ui'
 /** Statistiques : une seule nuée de points (un jour, une série, un passage, une sortie) qui se range autrement à chaque onglet et chaque période. */
 
 const TABS: [Tab, string][] = [['r', 'Régularité'], ['f', 'Force'], ['q', 'Quickies'], ['c', 'Course']]
-const PERS: [Per, string][] = [['4s', '4 sem.'], ['3m', '3 mois'], ['6m', '6 mois'], ['1a', '1 an'], ['2a', '2 ans'], ['all', 'Tout']]
+const PERS: [Per, string][] = [['sc', 'Cette sem.'], ['sp', 'Sem. préc.'], ['4s', '4 sem.'], ['3m', '3 mois'], ['6m', '6 mois'], ['1a', '1 an'], ['2a', '2 ans'], ['all', 'Tout']]
 const REG: [string, string, string][] = [['all', 'Tout', 'var(--t)'], ['strength', 'Muscu', 'var(--k-str)'], ['run', 'Course', 'var(--k-run)'], ['mobility', 'Mobilité', 'var(--k-mob)'], ['wod', 'WOD', 'var(--k-wod)'], ['other', 'Rameur', 'var(--k-oth)'], ['quick', 'Quickies', 'var(--k-qck)'], ['walk', 'Marche', 'var(--k-wlk)']]
 const RUNS: [string, string, string][] = [['pc', 'Allure', 'min par km'], ['ec', 'Économie', 'm par battement'], ['hr', 'Cœur', 'bpm en moyenne'], ['mn', 'Durée', 'minutes'], ['x', 'Allure à cœur égal', 'allure selon le cœur']]
 const QCOL: Record<string, string> = { all: 'var(--t)', pompes: 'var(--k-qck)', squats: 'var(--k-sqt)', pont: 'var(--k-mob)', fentes: 'var(--k-run)', burpees: 'var(--k-rhr)', situps: 'var(--k-oth)', autres: 'var(--k-wlk)' }
@@ -82,6 +82,20 @@ function Cloud({ pts, moving }: { pts: Dot[]; moving: { current: boolean } }) {
 const Seg = <K extends string>({ c, list, cur, onPick, style, label }: { c: string; list: [K, string][]; cur: K; onPick: (k: K) => void; style?: CSSProperties; label: string }) => (
   <div className={c} style={style} role="tablist" aria-label={label}><span className="sx-pil" style={{ transform: `translateX(${list.findIndex((x) => x[0] === cur) * 100}%)` }} />{list.map(([k, l]) => <button key={k} role="tab" aria-selected={cur === k} className={cls(cur === k && 'on')} onClick={() => onPick(k)}>{l}</button>)}</div>
 )
+/** Choix de période : la pastille suit la largeur de chaque libellé, la rangée défile quand la place manque. */
+function PerTab({ cur, onPick, style }: { cur: Per; onPick: (p: Per) => void; style?: CSSProperties }) {
+  const nav = useRef<HTMLDivElement>(null), [pill, setPill] = useState<{ left: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    const n = nav.current, put = () => { const a = n?.querySelector<HTMLElement>('.on'); if (a) setPill({ left: a.offsetLeft, width: a.offsetWidth }) }
+    put()
+    const a = n?.querySelector<HTMLElement>('.on')
+    if (n && a) n.scrollTo({ left: a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2, behavior: noMotion() ? 'auto' : 'smooth' })
+    document.fonts?.ready.then(put).catch(() => {})
+    const ro = new ResizeObserver(put); n?.querySelectorAll('button').forEach((x) => ro.observe(x))
+    return () => ro.disconnect()
+  }, [cur])
+  return <div ref={nav} className="sx-ptab" style={style} role="tablist" aria-label="Période">{pill && <span className="sx-pil" style={pill} />}{PERS.map(([k, l]) => <button key={k} role="tab" aria-selected={cur === k} aria-label={k === 'sc' ? 'Semaine en cours' : k === 'sp' ? 'Semaine précédente' : l} className={cls(cur === k && 'on')} onClick={() => onPick(k)}>{l}</button>)}</div>
+}
 const Sdh = ({ i, d, children }: { i?: IconName; d?: string; children: ReactNode }) => <div className="mb-sdh">{i ? <Ic n={i} s={16} /> : <Trace d={d!} s={16} />}<span>{children}</span></div>
 const Trace = ({ d, s, c = 'currentColor' }: { d: string; s: number; c?: string }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 const Big = ({ v, l }: { v: string; l: string }) => <div className="sx-big1"><b>{v}</b><small>{l}</small></div>
@@ -101,7 +115,7 @@ function texts(E: Engine, db: StatsDB, s: Sel, wkm?: boolean) {
   let title = '', sub = '', bigs: [string, string][] = []
   if (s.v === 'r') {
     const k = s.r, d = k === 'all' ? D.filter(trained) : D.filter((i) => day(i)[k]), m = sum(d.flatMap((i) => (k === 'all' ? E.TRK : [k]).map((c) => day(i)[c] || 0)))
-    title = k === 'all' && s.per !== '1a' ? 'Tes journées, une par une' : HDR[k][0]; sub = HDR[k][1]; bigs = [[String(d.length), `jours sur ${D.length}`], [hr(m), 'au total']]
+    title = k === 'all' && E.wkP(s.per) ? (s.per === 'sc' ? 'Ta semaine en cours' : 'Ta semaine précédente') : k === 'all' && s.per !== '1a' ? 'Tes journées, une par une' : HDR[k][0]; sub = HDR[k][1]; bigs = [[String(d.length), `jours sur ${D.length}`], [hr(m), 'au total']]
   } else if (s.v === 'f') {
     const L = F.ln, l = L[L.length - 1], p = F.m.pull; title = F.m.n
     sub = p ? 'Chaque point est une série, sa hauteur le nombre de reps. La ligne suit ta moyenne.' : 'Chaque point est une série : plus il est haut, plus c’est lourd. La ligne suit ton 1RM estimé.'
@@ -126,6 +140,7 @@ function texts(E: Engine, db: StatsDB, s: Sel, wkm?: boolean) {
   D.forEach((i) => { const t = trained(i), d = dt(i), k = d.getUTCFullYear() * 12 + d.getUTCMonth(), w = E.mon0(i); if (t) mm[k] = (mm[k] || 0) + 1; c0 = t ? 0 : c0 + 1; gap = Math.max(gap, c0); wk[w] = (wk[w] || 0) + (t ? 1 : 0) })
   const mk = Object.keys(mm).map(Number).reduce((x, k) => (mm[k] > (mm[x] || 0) ? k : x), 0), wv = Object.values(wk)
   const reg: [string, string][] = [['Meilleur mois', mk ? `${ML[mk % 12]}${Math.floor(mk / 12) !== YN ? ` ${Math.floor(mk / 12)}` : ''}, ${pl(mm[mk], 'jour')}` : 'aucun'], ['Plus longue coupure', pl(gap, 'jour')], ['Semaines à 4 jours ou plus', `${wv.filter((x) => x >= 4).length} sur ${wv.length}`], ['Par semaine en moyenne', `${f1(avg(wv))} jours`]]
+  if (E.wkP(s.per)) { const L = D.filter(trained), mins = (i: number) => sum(E.TRK.map((k) => day(i)[k] || 0)), bd = L.reduce((x, i) => (mins(i) > mins(x) ? i : x), L[0]); reg.splice(0, 4, ['Jours d’entraînement', `${L.length} sur ${D.length}`], ['Temps total', L.length ? hmn(sum(L.map(mins))) : 'aucun'], ['Par jour d’entraînement', L.length ? hmn(avg(L.map(mins))) : 'aucun'], ['Plus grosse journée', L.length ? `${E.JC[E.wd(bd)]} ${dd(bd)}, ${hmn(mins(bd))}` : 'aucune']) }
   // quickies
   const n = Object.keys(Q.T).length, w = (Q.full.length ? Q.full : Q.wk).length
   const quick: [string, string][] = [['Jours réussis', `${Q.ok.length} sur ${Q.goal.length}`], ['Meilleure série', pl(Q.st, 'jour')], ['Taille d’un passage', Q.L.length ? `${Math.round(avg(Q.L.map((q) => q[2])))} reps` : 'aucun']]
@@ -259,7 +274,7 @@ function Board({ db, data }: { db: StatsDB; data: AppData }) {
     }
     return (
       <div className={cls('mb-root sx mb-desk', P.H > H && 'mb-scroll')}><div className="mb-in" style={{ height: P.H }}>
-        <div className="mb-ttl0"><h1>Statistiques</h1><Seg c="sx-vtab" label="Vue" list={TABS} cur={s.v} onPick={(v) => go({ v })} style={{ width: 536 }} /><span style={{ flex: 1 }} /><span className="sx-rng">{rng}</span><Seg c="sx-ptab" label="Période" list={PERS} cur={s.per} onPick={(per) => go({ per })} style={{ width: 476 }} /></div>
+        <div className="mb-ttl0"><h1>Statistiques</h1><Seg c="sx-vtab" label="Vue" list={TABS} cur={s.v} onPick={(v) => go({ v })} style={{ width: 536 }} /><span style={{ flex: 1 }} /><span className="sx-rng">{rng}</span><PerTab cur={s.per} onPick={(per) => go({ per })} /></div>
         {lists}{stage}
         <section className="sx-crd" key={key} style={{ position: 'absolute', ...P.crd }}>{cards.map((c, i) => <CardView key={c.t} c={c} i={i} />)}</section>
         {TABS.map(([k]) => <section key={k} className={cls('sx-rv', s.v === k && 'on')} style={P.rgt} aria-hidden={s.v !== k}>{(s.v === k || k === 'r') && R[k]}</section>)}
@@ -280,7 +295,7 @@ function Board({ db, data }: { db: StatsDB; data: AppData }) {
   const wide = P.kind === 'tab' && !P.port, vw = ph ? W - 24 : wide ? (W >= 1140 ? 408 : 344) : Math.round((W - 52) * 0.52), pw = ph ? W - 24 : wide ? (W >= 1140 ? 368 : 308) : W - 52 - vw
   const at = (b2: Partial<Box>): CSSProperties => ({ position: 'absolute', ...b2 })
   const vt = <Seg c="sx-vtab" label="Vue" list={TABS} cur={s.v} onPick={(v) => go({ v })} style={ph ? at({ left: 12, top: 60, width: vw }) : wide ? { width: vw } : at({ left: 20, top: 82, width: vw })} />
-  const pt2 = <Seg c="sx-ptab" label="Période" list={PERS} cur={s.per} onPick={(per) => go({ per })} style={ph ? at({ left: 12, top: P.pt.top, width: pw }) : wide ? { width: pw } : at({ left: 32 + vw, top: 82, width: pw })} />
+  const pt2 = <PerTab cur={s.per} onPick={(per) => go({ per })} style={ph ? at({ left: 12, top: P.pt.top, width: pw }) : wide ? { width: pw } : at({ left: 32 + vw, top: 82, width: pw })} />
   return (
     <div className={cls('mb-root sx mb-dev', `mb-${P.kind}`, P.port && 'mb-port', P.H > H && 'mb-scroll')}><div className="mb-in" style={{ height: P.H }}>
       <div className="sx-dh" style={ph ? { top: 8 } : undefined}><a href="#resume" className="sx-dbt" aria-label="Retour à l'accueil"><Ic n="left" s={20} w={2.2} /></a><h1>Statistiques</h1>{wide && vt}{!ph && <span style={{ flex: 1 }} />}{wide && pt2}

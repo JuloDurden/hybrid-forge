@@ -53,7 +53,7 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
 
   useEffect(() => {
     if (s.start < DETAILS_SINCE) setDet(null); else loadDetails(config, a.id).then(setDet)
-    s.activities.filter((x) => x.source === 'garmin' && ['strength', 'wod', 'mobility', 'warmup'].includes(categorize(x, rules)))
+    s.activities.filter((x) => x.source === 'garmin' && ['strength', 'wod', 'mobility', 'warmup', 'quick'].includes(categorize(x, rules)))
       .forEach((x) => loadSets(config, x.id).then((r) => setSets((m) => ({ ...m, [String(x.id)]: r }))).catch(() => {}))
     if (s.category === 'run') loadLaps(config, a.id).then(setLaps).catch(() => setLaps([]))
     loadLibraryData(config).then((d) => setLib({ rev: buildReverse(d.lib, d.overrides as Overrides), fr: d.garminFr, hist: d.history })).catch(() => {})
@@ -78,6 +78,7 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
     return m
   }, [inPlan])
   const sum = (f: (x: Activity) => number | null | undefined) => s.activities.reduce((t, x) => t + (f(x) ?? 0), 0)
+  const quick = s.category === 'quick'
   const dist = sum((x) => x.distanceM)
   const vol = allBlocks.reduce((t, b) => t + volume(b.sets), 0)
 
@@ -128,8 +129,8 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   const strip: [string, string, string?][] = isTrack || s.category === 'run' || s.category === 'walk'
     ? [['Distance', dist ? dec(dist / 1000, 2) : '–', 'km'], ['Durée', clock(s.durationS)], ['Allure moyenne', dist ? pace(s.durationS / (dist / 1000)) : '–', '/km'], ['FC moyenne', String(a.avgHR ?? '–'), 'bpm'],
       ['Dénivelé', a.elevationGainM != null ? `+${Math.round(a.elevationGainM)}` : '–', a.elevLossM != null ? `/ −${Math.round(a.elevLossM)} m` : 'm'], ['Pas', a.steps ? fmtNum(a.steps) : '–', a.avgCadence ? `· ${Math.round(a.avgCadence)} pas/min` : ''], ['Calories', String(Math.round(sum((x) => x.calories))), 'kcal']]
-    : [['Durée', clock(s.durationS)], ['Temps actif', a.movingS ? clock(sum((x) => x.movingS ?? x.durationS)) : '–'], ['FC moyenne', String(a.avgHR ?? '–'), 'bpm'], ['Charge', String(Math.round(s.load) || '–')],
-      ['Séries', String(a.sets ?? (allBlocks.reduce((p, b) => p + b.sets.length, 0) || '–')), a.reps ? `· ${a.reps} reps` : totReps ? `· ${totReps} reps` : ''], ['Calories', String(Math.round(sum((x) => x.calories))), 'kcal'],
+    : [['Durée', clock(s.durationS)], ['Temps actif', a.movingS ? clock(sum((x) => x.movingS ?? x.durationS)) : '–'], ['FC moyenne', String(quick ? Math.round(sum((x) => x.avgHR) / Math.max(1, s.activities.filter((x) => x.avgHR).length)) || '–' : a.avgHR ?? '–'), 'bpm'], ['Charge', String(Math.round(s.load) || '–')],
+      quick ? ['Passages', String(s.activities.length), `· ${Math.round(sum((x) => x.reps))} reps`] : ['Séries', String(a.sets ?? (allBlocks.reduce((p, b) => p + b.sets.length, 0) || '–')), a.reps ? `· ${a.reps} reps` : totReps ? `· ${totReps} reps` : ''], ['Calories', String(Math.round(sum((x) => x.calories))), 'kcal'],
       a.tempMin != null ? ['Température', `${Math.round(a.tempMin)}-${Math.round(a.tempMax ?? a.tempMin)}`, '°C'] : ['Volume', vol ? `${dec(vol / 1000)}` : '–', vol ? 't' : '']]
 
   // muscles (pondérés par le nombre de séries)

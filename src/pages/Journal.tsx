@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { addDays, isoDay, mondayOf, parseDay, sessionsOf, type Activity, type AppData, type Session } from '../lib/data'
+import { addDays, isoDay, mondayOf, parseDay, quickByDay, quickText, sessionsOf, type Activity, type AppData, type Session } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { buildCalendar, loadState, PLANS, type Instance } from '../lib/plans'
 import { loadDetails } from '../lib/sessions'
@@ -23,17 +23,17 @@ const dec = (n: number, d = 1) => n.toFixed(d).replace('.', ',').replace(/,0$/, 
 /** Les courbes des séances sont synchronisées depuis cette date (garmin_sync.py, DETAILS_SINCE). */
 export const DETAILS_SINCE = '2026-09-01'
 
-type Period = '7' | '4' | '3' | '6' | '1'
-const PERIODS: [Period, string, number][] = [['7', '7 jours', 7], ['4', '4 semaines', 28], ['3', '3 mois', 91], ['6', '6 mois', 182], ['1', '1 an', 365]]
-type Filter = 'tout' | 'Muscu' | 'WOD' | 'Course' | 'Mobilité' | 'Marche · Willow'
+type Period = 'w' | 'pw' | '7' | '4' | '3' | '6' | '1'
+const PERIODS: [Period, string, number][] = [['w', 'Semaine en cours', 7], ['pw', 'Semaine précédente', 7], ['7', '7 jours', 7], ['4', '4 semaines', 28], ['3', '3 mois', 91], ['6', '6 mois', 182], ['1', '1 an', 365]]
+type Filter = 'tout' | 'Muscu' | 'WOD' | 'Course' | 'Mobilité' | 'Marche · Willow' | 'Quickies'
 
 export const actOf = (s: Session) => CAT_ACT[s.category] ?? 'Muscu'
 export const mainAct = (s: Session) => s.activities.find((a) => a.load || a.avgHR) ?? s.activities[0]
-export const sessTitle = (s: Session) => (s.category === 'walk' ? 'Marche avec Willow' : s.activities.filter((a) => !/échauffement|warm/i.test(a.name)).map((a) => a.name).join(' + ') || s.activities[0].name)
+export const sessTitle = (s: Session) => (s.category === 'walk' ? 'Marche avec Willow' : s.category === 'quick' ? 'Quickies' : s.activities.filter((a) => !/échauffement|warm/i.test(a.name)).map((a) => a.name).join(' + ') || s.activities[0].name)
 
 export function Journal({ config, data, initial }: { config: RepoConfig; data: AppData; initial?: string }) {
   const rules = data.profile?.activityRules
-  const all = useMemo(() => sessionsOf(data.activities, rules).filter((s) => s.category !== 'warmup' && s.category !== 'quick' && s.category !== 'other').sort((a, b) => b.start.localeCompare(a.start)), [data, rules])
+  const all = useMemo(() => quickByDay(sessionsOf(data.activities, rules).filter((s) => s.category !== 'warmup' && s.category !== 'other')).sort((a, b) => b.start.localeCompare(a.start)), [data, rules])
   const [plan, setPlan] = useState<Instance[]>([])
   useEffect(() => {
     loadState(config).then((r) => {
@@ -56,11 +56,12 @@ function Overview({ config, data, all, plan }: { config: RepoConfig; data: AppDa
   const [allOpen, setAllOpen] = useState(false)
   const [allF, setAllF] = useState<Filter>('tout')
   const [modal, setModal] = useState<string | null>(null)
-  const days = PERIODS.find((p) => p[0] === period)![2]
+  const days = PERIODS.find((p) => p[0] === period)?.[2] ?? 91
   const today = new Date()
-  const from = isoDay(addDays(today, -days + 1))
-  const inP = all.filter((s) => s.start.slice(0, 10) >= from)
-  const train = inP.filter((s) => s.category !== 'walk')
+  const isW = period === 'w' || period === 'pw', mon1 = addDays(mondayOf(today), period === 'pw' ? -7 : 0)
+  const from = isoDay(isW ? mon1 : addDays(today, -days + 1)), to = isoDay(isW ? addDays(mon1, 6) : today)
+  const inP = all.filter((s) => s.start.slice(0, 10) >= from && s.start.slice(0, 10) <= to)
+  const train = inP.filter((s) => s.category !== 'walk' && s.category !== 'quick')
   const list = inP.filter((s) => filter === 'tout' || actOf(s) === filter)
   const setP = (p: Period) => { setPeriod(p); try { localStorage.setItem('hf.journal.p', p) } catch { /* stockage indisponible */ } }
 
@@ -68,13 +69,15 @@ function Overview({ config, data, all, plan }: { config: RepoConfig; data: AppDa
   const buckets = useMemo(() => {
     type B = { label: string; cur: boolean; m: Record<string, number> }
     const out: B[] = []
-    if (period === '7') for (let k = 6; k >= 0; k--) { const d = isoDay(addDays(today, -k)); out.push({ label: JOURS[parseDay(d).getDay()], cur: k === 0, m: {} }) }
+    if (isW) for (let k = 0; k < 7; k++) { const d = addDays(mon1, k); out.push({ label: JOURS[d.getDay()], cur: isoDay(d) === isoDay(today), m: {} }) }
+    else if (period === '7') for (let k = 6; k >= 0; k--) { const d = isoDay(addDays(today, -k)); out.push({ label: JOURS[parseDay(d).getDay()], cur: k === 0, m: {} }) }
     else if (period === '1') for (let k = 11; k >= 0; k--) { const d = new Date(today.getFullYear(), today.getMonth() - k, 1); out.push({ label: MOIS[d.getMonth()], cur: k === 0, m: {} }) }
     else { const n = period === '4' ? 4 : period === '6' ? 26 : 13; const mon = mondayOf(today); for (let k = n - 1; k >= 0; k--) { const d = addDays(mon, -7 * k); out.push({ label: `${d.getDate()}/${d.getMonth() + 1}`, cur: k === 0, m: {} }) } }
     for (const s of inP) {
       const d = parseDay(s.start)
       let i: number
-      if (period === '7') i = 6 - Math.round((parseDay(isoDay(today)).getTime() - d.getTime()) / 86400000)
+      if (isW) i = Math.round((d.getTime() - mon1.getTime()) / 86400000)
+      else if (period === '7') i = 6 - Math.round((parseDay(isoDay(today)).getTime() - d.getTime()) / 86400000)
       else if (period === '1') i = 11 - ((today.getFullYear() - d.getFullYear()) * 12 + today.getMonth() - d.getMonth())
       else i = out.length - 1 - Math.round((mondayOf(today).getTime() - mondayOf(d).getTime()) / (7 * 86400000))
       if (i < 0 || i >= out.length) continue
@@ -93,13 +96,13 @@ function Overview({ config, data, all, plan }: { config: RepoConfig; data: AppDa
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v)
   }, [data, days]) // eslint-disable-line react-hooks/exhaustive-deps
   const lb = data.status.loadBalance
-  const pastPlan = plan.filter((x) => x.date <= isoDay(today) && x.date >= from)
+  const pastPlan = plan.filter((x) => x.date <= isoDay(today) && x.date <= to && x.date >= from)
   const planDone = pastPlan.filter((x) => x.activity)
-  const zones = [0, 1, 2, 3, 4].map((i) => train.reduce((t, s) => t + s.activities.reduce((u, a) => u + (a.hrZonesS?.[i] ?? 0), 0), 0))
+  const zones = [0, 1, 2, 3, 4].map((i) => inP.filter((s) => s.category !== 'walk').reduce((t, s) => t + s.activities.reduce((u, a) => u + (a.hrZonesS?.[i] ?? 0), 0), 0))
   const zt = zones.reduce((a, b) => a + b, 0) || 1
   const effects = Object.entries(train.reduce((m, s) => { const k = mainAct(s).teLabel ?? 'UNKNOWN'; m[k] = (m[k] ?? 0) + 1; return m }, {} as Record<string, number>)).sort((a, b) => b[1] - a[1])
   const hrMax = data.profile?.athlete.hrMax ?? 186
-  const plabel = PERIODS.find((p) => p[0] === period)![1]
+  const plabel = isW ? (period === 'w' ? 'semaine en cours' : 'semaine précédente') : PERIODS.find((p) => p[0] === period)?.[1] ?? '3 mois'
 
   return (
     <div className="jr-page">
@@ -113,7 +116,7 @@ function Overview({ config, data, all, plan }: { config: RepoConfig; data: AppDa
       <div className="jr-top">
         <NotchCard notch="tr" knob={{ label: 'Détail du volume', color: 'var(--or2)', onClick: () => setModal('vol') }} inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <Title icon="chart" color="var(--or2)">Volume d'entraînement</Title>
-          <div className="jr-big"><b>{fmtMin(totMin)}</b><span>sur {plabel}{period !== '7' ? ` · ${fmtMin(totMin / (period === '1' ? 12 : weeks))} par ${period === '1' ? 'mois' : 'semaine'}` : ''}</span></div>
+          <div className="jr-big"><b>{fmtMin(totMin)}</b><span>{isW ? (period === 'w' ? 'cette semaine' : 'la semaine précédente') : `sur ${plabel}`}{period !== '7' && !isW ? ` · ${fmtMin(totMin / (period === '1' ? 12 : weeks))} par ${period === '1' ? 'mois' : 'semaine'}` : ''}</span></div>
           <VolumeChart buckets={buckets} />
           <Legend items={ACT} />
         </NotchCard>
@@ -240,7 +243,7 @@ function Row({ s, config, i }: { s: Session; config: RepoConfig; i: number }) {
   const ref = useRef<HTMLAnchorElement>(null)
   // courbe chargée seulement quand la ligne devient visible (et seulement pour les séances qui ont des détails synchronisés)
   useEffect(() => {
-    if (!ref.current || s.start < DETAILS_SINCE) return
+    if (!ref.current || s.start < DETAILS_SINCE || s.category === 'quick') return
     let on = true
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return
@@ -249,11 +252,11 @@ function Row({ s, config, i }: { s: Session; config: RepoConfig; i: number }) {
     }, { rootMargin: '200px' })
     io.observe(ref.current)
     return () => { on = false; io.disconnect() }
-  }, [config, a.id, s.start])
+  }, [config, a.id, s.start, s.category])
   const d = parseDay(s.start)
   const [l] = te(a)
-  const sub = s.category === 'walk' ? (a.distanceM ? `${dec(a.distanceM / 1000, 2)} km` : 'Marche') : k + (s.activities.length > 1 ? ` · ${s.activities.length} blocs` : '')
-  const hrAvg = s.activities.find((x) => x.avgHR)?.avgHR
+  const sub = s.category === 'walk' ? (a.distanceM ? `${dec(a.distanceM / 1000, 2)} km` : 'Marche') : s.category === 'quick' ? `${s.activities.length} passage${s.activities.length > 1 ? 's' : ''} : ${quickText(s.activities)}` : k + (s.activities.length > 1 ? ` · ${s.activities.length} blocs` : '')
+  const hrL = s.activities.filter((x) => x.avgHR), hrAvg = s.category === 'quick' && hrL.length ? Math.round(hrL.reduce((t, x) => t + x.avgHR!, 0) / hrL.length) : hrL[0]?.avgHR
   return (
     <a ref={ref} className="jr-row" href={`#seances/${a.id}`} style={{ animationDelay: `${Math.min(i, 14) * 30}ms` }}>
       <span className="jr-date"><b>{d.getDate()} {MOIS[d.getMonth()]}</b><small>{JOURS[d.getDay()]} {s.start.slice(11, 16)}</small></span>
@@ -271,7 +274,7 @@ function Row({ s, config, i }: { s: Session; config: RepoConfig; i: number }) {
 type Bucket = { label: string; cur: boolean; m: Record<string, number> }
 function VolumeChart({ buckets }: { buckets: Bucket[] }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
-  return <div ref={ref} style={{ flex: 1, minHeight: 0 }}>{w > 0 && h > 0 && <VolumeSvg buckets={buckets} W={w} H={h} />}</div>
+  return <div ref={ref} style={{ flex: 1, minHeight: 90 }}>{w > 0 && h > 0 && <VolumeSvg buckets={buckets} W={w} H={h} />}</div>
 }
 
 function VolumeSvg({ buckets, W, H }: { buckets: Bucket[]; W: number; H: number }) {
@@ -294,7 +297,7 @@ function VolumeSvg({ buckets, W, H }: { buckets: Bucket[]; W: number; H: number 
               return <rect key={k} className="hf-grow" x={x} y={y} width={bw} height={Math.max(h - 2, 1)} rx={4} fill={c} style={{ animationDelay: `${200 + i * 35}ms` }}><title>{`${k} : ${fmtMin(v)}`}</title></rect>
             })}
             {tot > 0 && buckets.length <= 13 && <text x={x + bw / 2} y={y - 6} textAnchor="middle" fontSize="11" fill="var(--muted)">{tot >= 60 ? `${dec(tot / 60)} h` : `${Math.round(tot)}'`}</text>}
-            {(b.cur || (i % Math.ceil(buckets.length / 13) === 0 && buckets.length - 1 - i >= Math.ceil(buckets.length / 13) / 2)) && <text x={x + bw / 2} y={H - 3} textAnchor="middle" fontSize="11" fontWeight={b.cur ? 600 : 400} fill={b.cur ? 'var(--text)' : 'var(--muted)'}>{b.label}</text>}
+            {(b.cur || buckets.length < 8 || (i % Math.ceil(buckets.length / 13) === 0 && buckets.length - 1 - i >= Math.ceil(buckets.length / 13) / 2)) && <text x={x + bw / 2} y={H - 3} textAnchor="middle" fontSize="11" fontWeight={b.cur ? 600 : 400} fill={b.cur ? 'var(--text)' : 'var(--muted)'}>{b.label}</text>}
           </g>
         )
       })}
@@ -357,4 +360,4 @@ export function Spark({ vals, h, col, w, fill }: { vals: number[]; h: number; co
   )
 }
 
-export const iconOf = (k: string): IconName => (k === 'Course' ? 'step' : k === 'Mobilité' ? 'yoga' : k === 'Marche · Willow' ? 'paw' : k === 'WOD' ? 'bolt' : 'dumb')
+export const iconOf = (k: string): IconName => (k === 'Course' ? 'step' : k === 'Mobilité' ? 'yoga' : k === 'Marche · Willow' ? 'paw' : k === 'WOD' || k === 'Quickies' ? 'bolt' : 'dumb')

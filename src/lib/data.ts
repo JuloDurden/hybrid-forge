@@ -223,7 +223,7 @@ export function categorize(a: Activity, rules: Profile['activityRules'] = DEFAUL
   const name = ` ${(a.name || '').toLowerCase()} `
   const has = (ps: string[]) => ps.some((p) => name.includes(p))
   if (WALK_TYPES.has(a.type)) return 'walk'
-  if (name.includes('reps du jour') || name.trimStart().startsWith('reps ·')) return 'quick' // Quickies (reps du jour) : comptent dans la charge et les stats, pas dans le plan ni les anneaux
+  if (name.includes('reps du jour') || /^\s*(reps|quickie) ·/.test(name)) return 'quick' // Quickies : comptent partout (journal, activités, charge, stats), sauf comme séance du plan
   if (RUN_TYPES.has(a.type)) return has(rules.wodNamePatterns) ? 'wod' : 'run'
   if (MOBILITY_TYPES.has(a.type)) return 'mobility'
   if (a.type === 'hiit') return 'wod'
@@ -317,6 +317,25 @@ export function sessionsOf(acts: Activity[], rules?: Profile['activityRules']): 
     lastEnd = t + (a.durationS || 0) * 1000
   }
   return sessions
+}
+
+/** Les quickies durent une minute : une seule ligne par jour, avec tous ses passages. */
+export function quickByDay(list: Session[]): Session[] {
+  const out: Session[] = [], day = new Map<string, Session>()
+  for (const s of [...list].sort((a, b) => a.start.localeCompare(b.start))) {
+    const d = s.start.slice(0, 10), g = s.category === 'quick' ? day.get(d) : undefined
+    if (g) { g.activities.push(...s.activities); g.durationS += s.durationS; g.load += s.load; continue }
+    const n = s.category === 'quick' ? { ...s, activities: [...s.activities] } : s
+    if (s.category === 'quick') day.set(d, n)
+    out.push(n)
+  }
+  return out
+}
+/** « Pompes 60, Squats 20 » d'après le nom et les reps des passages (sans reps relevées : juste le mouvement). */
+export function quickText(acts: Activity[]): string {
+  const m = new Map<string, number>()
+  for (const a of acts) { const k = /·\s*(.+)$/.exec(a.name ?? '')?.[1].trim() ?? 'Divers'; m.set(k, (m.get(k) ?? 0) + (a.reps ?? 0)) }
+  return [...m].map(([k, n]) => (n ? `${k} ${n}` : k)).join(', ')
 }
 
 export const RING_TARGETS: Record<'run' | 'strength' | 'wod' | 'mobility', number> = {

@@ -108,7 +108,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const [reps, setReps] = useState<RepsFile>(EMPTY_REPS)
   const [watch, setWatch] = useState<Record<string, Record<string, number>>>({})
   useEffect(() => { loadReps(config).then((r) => { const f = { ...EMPTY_REPS, ...r.data }; setReps(f); return loadWatchReps(config, data, isoDay(addDays(new Date(), -2)), f).then(setWatch) }).catch(() => {}) }, [config, data])
-  const quick = Object.entries(combine(reps, watch).log[today] ?? {}).filter(([m]) => m !== 'autres').sort((a, b) => b[1] - a[1])[0]
+  const quick = Object.entries(combine(reps, watch).log[today] ?? {}).filter(([m]) => m !== 'autres').sort((a, b) => b[1] - a[1])
 
   // ----- séance choisie : celle du jour, sinon la prochaine
   const [pickId, setPickId] = useState<string | null>(null)
@@ -263,7 +263,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const w965 = x.activity || ctx.st.sendMode === 'off' ? null : x.date > today ? ((ctx.st.sendMode ?? 'day') === 'day' ? 'Part sur la 965 la veille au soir' : 'Part sur la 965 le dimanche d\'avant') : x.date === today ? 'Déjà sur ta 965' : null
   const go1 = resumable ? 'Reprendre' : saved?.done || x.activity ? 'Refaire' : 'Commencer'
   const strip = <Strip list={ctx.all} cur={cur} today={today} onPick={(u) => { setPickId(u); setPart(null) }} />
-  const qk = quick && <span className="sd-qk"><Ic n="bolt" s={15} c="var(--or2)" />{cap(quick[0])} {quick[1]} sur {targetOn(reps, today, quick[0])}</span>
+  const qk = quick.length > 0 && <span className="sd-qk"><Ic n="bolt" s={15} c="var(--or2)" />{quick.length === 1 ? `${cap(quick[0][0])} ${quick[0][1]} sur ${targetOn(reps, today, quick[0][0])}` : quick.slice(0, 3).map(([m, n]) => `${cap(m)} ${n}/${targetOn(reps, today, m)}`).join(', ')}</span>
 
   return (
     <div className={cls('mb-root', 'sd', `mb-${L0.kind}`, !desk && 'mb-dev', port && 'mb-port', run ? 'mb-play' : 'mb-pick', run?.done && 'mb-over', run && !R.ht.height && 'sd-noht', L0.H > H && 'mb-scroll')}>

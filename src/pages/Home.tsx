@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { recoveryLabel, addDays, categorize, isoDay, mondayOf, parseDay, type Activity, type AppData, type Category } from '../lib/data'
+import { quickText, recoveryLabel, addDays, categorize, isoDay, mondayOf, parseDay, type Activity, type AppData, type Category } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { combine, daySuccess, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, streak, targetOn, type RepsFile } from '../lib/reps'
 import { doneFor, fmtDone, sessionImage, sessionParts } from '../lib/sessionModel'
@@ -10,9 +10,9 @@ import { RepsCard } from '../components/RepsCard'
 import { Dot, fmtMin, fmtNum, Gauge, Ic, Legend, MCard, Modal, MRow, NotchCard, RingG, shapePath, Stat, Title, useSize } from '../components/ui'
 
 // ---------- Couleurs ----------
-export const ACT: [string, string][] = [['Muscu', '#ED4F01'], ['WOD', '#F472B6'], ['Course', '#60A5FA'], ['Mobilité', '#A78BFA'], ['Marche · Willow', '#5EEAD4']]
+export const ACT: [string, string][] = [['Muscu', '#ED4F01'], ['WOD', '#F472B6'], ['Course', '#60A5FA'], ['Mobilité', '#A78BFA'], ['Marche · Willow', '#5EEAD4'], ['Quickies', 'var(--qck)']]
 export const ACT_COL = Object.fromEntries(ACT) as Record<string, string>
-export const CAT_ACT: Partial<Record<Category, string>> = { strength: 'Muscu', wod: 'WOD', run: 'Course', mobility: 'Mobilité', warmup: 'Mobilité', walk: 'Marche · Willow' }
+export const CAT_ACT: Partial<Record<Category, string>> = { strength: 'Muscu', wod: 'WOD', run: 'Course', mobility: 'Mobilité', warmup: 'Mobilité', walk: 'Marche · Willow', quick: 'Quickies' }
 export const KIND_ACT: Record<Kind, string> = { strength: 'Muscu', pull: 'Muscu', wod: 'WOD', run: 'Course', long: 'Course', mobility: 'Mobilité', rehab: 'Mobilité' }
 const ACC = { sleep: '#93C5FD', forme: '#FF8B2B', pas: '#5EEAD4', stress: '#FBBF24', recup: '#C8F26A', energie: '#FB7185', seance: '#FF8B2B', act: '#F5F5F4' }
 const STAGE = { awake: ['Éveil', '#F87171'], rem: ['Paradoxal', '#A78BFA'], light: ['Léger', '#60A5FA'], deep: ['Profond', '#4F46E5'] } as const
@@ -189,7 +189,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
         <span style={{ fontSize: 46, fontWeight: 600, lineHeight: 1 }}>{fmtMin(week.total)}<span style={{ fontSize: 15, fontWeight: 400, color: 'var(--muted)' }}> cette semaine</span></span>
         {ctx.plan && ctx.cal && <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}><span style={{ padding: '5px 11px', borderRadius: 999, background: 'var(--surface-2)' }}>{ctx.plan.name.split(':')[0]} · S{ctx.cal.cur + 1} / {ctx.cal.weeks.length}</span><span style={{ color: 'var(--muted)' }}>{ctx.cal.weeks[ctx.cal.cur].inst.filter((x) => x.activity).length} / {ctx.cal.weeks[ctx.cal.cur].inst.length} séances</span></div>}
         <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end' }}><div style={{ width: '100%' }}><WeekBars w={week} today={today} h={Math.max(80, 200 * (sy || 1))} /></div></div>
-        <div style={{ marginRight: 50 }}><Legend items={ACT.filter(([a]) => a !== 'Course' || week.byType[a])} /></div>
+        <div style={{ marginRight: 50 }}><Legend items={ACT.filter(([a]) => week.byType[a] || Object.values(week.plan).some((p) => p.some(([t]) => t === a)))} /></div>
       </NotchCard>
     ),
     sleep: (
@@ -356,6 +356,7 @@ function HomeModals({ config, modal, close, data, today, week, qToday, qStreak, 
   const peak = (intra.stress ?? []).reduce<{ t: string; v: number } | null>((m, x) => (!m || x.v > m.v ? x : m), null)
   const mon = mondayOf(parseDay(today))
   const qWeek = Array.from({ length: 7 }, (_, k) => isoDay(addDays(mon, k))).map((d, k) => ({ d: 'LMMJVSD'[k], v: Object.values(both.log[d] ?? {}).reduce((a, b) => a + b, 0), ok: daySuccess(both, d) }))
+  const qActs = data.activities.filter((a) => a.start.startsWith(today) && categorize(a, data.profile?.activityRules) === 'quick')
   const walkAct = (a: Activity) => categorize(a, data.profile?.activityRules) === 'walk'
   return (
     <>
@@ -363,7 +364,8 @@ function HomeModals({ config, modal, close, data, today, week, qToday, qStreak, 
         <MCard><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><span style={{ fontSize: 15, fontWeight: 600 }}>Cette semaine</span><span className="pill">{fmtMin(week.total)}</span></div><WeekBars w={week} today={today} h={220} scale={1.7} /><Legend items={ACT} /></MCard>
         <MCard><span className="hf-lab">Temps par activité</span>{ACT.map(([a, c]) => <MRow key={a} a={<><Dot c={c} />{a}</>} b={week.byType[a] ? fmtMin(week.byType[a]) : '–'} />)}</MCard>
         <MCard><span className="hf-lab">Aujourd'hui</span>
-          {data.activities.filter((a) => a.start.startsWith(today) && !/^\s*reps ·/i.test(a.name)).map((a) => <MRow key={a.id} a={<><Ic n={walkAct(a) ? 'paw' : 'bolt'} s={15} c={walkAct(a) ? '#5EEAD4' : '#ED4F01'} />{walkAct(a) ? 'Marche avec Willow' : a.name}</>} b={fmtMin((a.durationS ?? 0) / 60)} />)}
+          {data.activities.filter((a) => a.start.startsWith(today) && categorize(a, data.profile?.activityRules) !== 'quick').map((a) => <MRow key={a.id} a={<><Ic n={walkAct(a) ? 'paw' : 'bolt'} s={15} c={walkAct(a) ? '#5EEAD4' : '#ED4F01'} />{walkAct(a) ? 'Marche avec Willow' : a.name}</>} b={fmtMin((a.durationS ?? 0) / 60)} />)}
+          {qActs.length > 0 && <MRow a={<><Ic n="bolt" s={15} c="var(--qck)" />Quickies</>} b={fmtMin(qActs.reduce((t, a) => t + (a.durationS ?? 0), 0) / 60)} n={quickText(qActs)} />}
           {inst && !inst.activity && <MRow a={<><Ic n="bolt" s={15} c="#ED4F01" />{inst.t.title}</>} b="prévue" c="var(--muted)" n={`${inst.min} min`} />}
         </MCard>
       </Modal>

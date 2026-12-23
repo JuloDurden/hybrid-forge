@@ -7,7 +7,7 @@ type Pt = [number, number]
 type Block = [number, number, string, string, string, number]
 /** x, y, rayon, couleur, texte, jour */
 export type Dot = [number, number, number, string, string, number]
-export type Per = '4s' | '3m' | '6m' | '1a' | '2a' | 'all'
+export type Per = 'sc' | 'sp' | '4s' | '3m' | '6m' | '1a' | '2a' | 'all'
 export type Tab = 'r' | 'f' | 'q' | 'c'
 /** jour, heure, reps, mouvement */
 export type Pass = [number, number, number, string]
@@ -52,7 +52,8 @@ const TRK: string[] = ['strength', 'wod', 'run', 'mobility', 'other'], CATN: Rec
 const CC: Record<string, string> = { strength: 'str', wod: 'wod', run: 'run', mobility: 'mob', other: 'oth', quick: 'qck', walk: 'wlk' };
 const day = (i: number): Num =>  DB.cat[i] || {}, trained = (i: number) => TRK.some((k) => day(i)[k]);
 // une période en mois démarre le 1er du mois, pour que les calendriers soient entiers
-const range = (p: Per): [number, number] => { const d = dt(NOW), y = d.getUTCFullYear(), m = d.getUTCMonth(); if (p === '4s') return [mon0(NOW) - 21, NOW]; const n = ({ '3m': 3, '6m': 6, '1a': 12, '2a': 24 } as Record<string, number>)[p]; return [n ? Math.max(0, ix(y, m - n + 1, 1)) : 0, NOW]; };
+const range = (p: Per): [number, number] => { const d = dt(NOW), y = d.getUTCFullYear(), m = d.getUTCMonth(); if (p === 'sc') return [mon0(NOW), NOW]; if (p === 'sp') return [Math.max(0, mon0(NOW) - 7), Math.max(0, mon0(NOW) - 1)]; if (p === '4s') return [mon0(NOW) - 21, NOW]; const n = ({ '3m': 3, '6m': 6, '1a': 12, '2a': 24 } as Record<string, number>)[p]; return [n ? Math.max(0, ix(y, m - n + 1, 1)) : 0, NOW]; };
+const wkP = (p: Per) => p === 'sc' || p === 'sp';
 const days = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const { PX0, PX1, PY0, PY1 } = G;
 const xs = (a: number, b: number) => (i: number) => PX0 + G.pad + (i - a) / Math.max(1, b - a) * (PX1 - PX0 - 2 * G.pad);
@@ -61,6 +62,7 @@ function thin(o: Tick[]) { if (o.length < 2 || !G.mt) return o; const k = Math.c
 const xticks = (a: number, b: number, X: Fn) => thin(xticks0(a, b, X));
 function xticks0(a: number, b: number, X: Fn) {
   const n = b - a, o: Tick[] = [];
+  if (n < 7) { days(a, b).forEach((i) => o.push([X(i), JC[wd(i)] + ' ' + dt(i).getUTCDate()])); return o; }
   if (n < 45) { for (let i = mon0(a) < a ? mon0(a) + 7 : a; i <= b; i += 7) o.push([X(i), dd(i)]); return o; }
   const d = dt(a), k = n < 400 ? 1 : n < 760 ? 3 : 4; let y = d.getUTCFullYear(), m = d.getUTCMonth() + (d.getUTCDate() > 1 ? 1 : 0); if (k > 1) while (m % k) m++;
   for (let i; (i = ix(y, m, 1)) <= b; m += k) { const q = dt(i); o.push([X(i), MO[q.getUTCMonth()] + (k > 1 && (!q.getUTCMonth() || !o.length) ? ' ' + q.getUTCFullYear() : '')]); } return o.slice(0, 12);
@@ -99,6 +101,10 @@ function sameHeart(R: Run[]) { let best = null as null | SameHeart; [0, 1].forEa
 const NX = Math.max(460, DB.q.length + 20, ...Object.values(DB.mv).map((m) => m.s.reduce((t, x) => t + x[1].length, 20))), ND = DB.n, NP = ND + NX;
 function calendar(a: number, b: number, per: Per): { o: [number, number, number, number][]; bl: Block[]; hd: [number, number, string][] } {
   const o: [number, number, number, number][] = [], bl: Block[] = [];
+  if (wkP(per)) { // une semaine : sept grands jours sur une ligne, ceux à venir restent vides
+    const [cx, cy, cw, ch] = G.cal, ph = G.dev === 'ph', x0 = G.wide ? 28 : cx, w = G.wide ? cw - 28 : cw, P = Math.min(w / 7, ch * .62), y = cy + ch * (G.wide ? .56 : .5), sx = x0 + (w - 7 * P) / 2 + P / 2; days(a, b).forEach((i) => o.push([i, sx + (i - a) * P, y, P * .4]));
+    return { o, bl, hd: JC.map((l, c) => [sx + c * P, y - P * .4 - 40, ph ? l[0].toUpperCase() : `${l} ${dt(a + c).getUTCDate()}`]) };
+  }
   if (!G.wide) {
     const [cx, cy, cw, ch] = G.cal, ph = G.dev === 'ph';
     if (per === '4s') { const lw = ph ? 62 : 150, P = Math.min((cw - lw) / 7, (ch - 18) / 4), x0 = cx + lw + P / 2, y0 = cy + 18 + P / 2 + (ch - 18 - 4 * P) * .4; days(a, a + 27).forEach((i) => { const c = (i - a) % 7, r = Math.floor((i - a) / 7); if (i <= b) o.push([i, x0 + c * P, y0 + r * P, P * .37]); }); for (let r = 0; r < 4; r++) { const w = days(a + r * 7, Math.min(b, a + r * 7 + 6)); bl.push([cx, y0 - 16 + r * P, ph ? dd(a + r * 7) : 'du ' + dd(a + r * 7), pl(w.filter(trained).length, 'jour'), '', lw]); } return { o, bl, hd: JC.map((l, c) => [x0 + c * P, y0 - P / 2 - 22, ph ? l[0].toUpperCase() : l]) }; }
@@ -121,7 +127,7 @@ function calendar(a: number, b: number, per: Per): { o: [number, number, number,
   return { o, bl, hd: [] };
 }
 function scene(s: Sel): Scene {
-  const pts: Dot[] = new Array(NP).fill(null), [a, b] = range(s.per), used = new Set<number>(), X = xs(a, b); let ex = ND;
+  const pts: Dot[] = new Array(NP).fill(null), [a, b] = range(s.per), used = new Set<number>(), xe = s.per === 'sc' ? a + 6 : b, X = xs(a, xe); let ex = ND;
   const put = (i: number, x: number, y: number, r: number, k: string, t: string) => { let id = i; if (used.has(i)) { if (ex >= NP) return; id = ex++; } used.add(i); pts[id] = [x, y, r, k, t, i]; };
   const R: Scene = { pts, xt: [], yt: [], line: '', bl: [], hd: [], bars: {} };
   if (s.v === 'r') {
@@ -131,9 +137,9 @@ function scene(s: Sel): Scene {
   }
   if (s.v === 'f') {
     const F = force(s.f, s.per), P = F.m.pull; if (F.S.length) {
-      const vs = F.S.flatMap((x) => x[1].map((y) => P ? y[0] : y[1])).concat(F.ln.map((x) => x[1])); let lo = Math.min(...vs), hi = Math.max(...vs); const p = (hi - lo) * .12 || 2; lo -= p; hi += p; const Y = (v: number) => PY1 - (v - lo) / (hi - lo) * (PY1 - PY0), gp = Math.min(9, Math.max(3, (PX1 - PX0) / (b - a) * .8));
+      const vs = F.S.flatMap((x) => x[1].map((y) => P ? y[0] : y[1])).concat(F.ln.map((x) => x[1])); let lo = Math.min(...vs), hi = Math.max(...vs); const p = (hi - lo) * .12 || 2; lo -= p; hi += p; const Y = (v: number) => PY1 - (v - lo) / (hi - lo) * (PY1 - PY0), gp = Math.min(9, Math.max(3, (PX1 - PX0) / Math.max(1, b - a) * .8));
       F.S.forEach(([i, L]) => { const mx = Math.max(...L.map((x) => P ? x[0] : x[1])); L.forEach((x, j) => put(i, X(i) + (j - (L.length - 1) / 2) * gp, Y(P ? x[0] : x[1]), G.k * (4.5 + Math.min(16, x[0]) / 16 * 5), (P ? x[0] : x[1]) === mx ? 'str' : 'std', x[0] + ' reps' + (P ? '' : ' à ' + f1(x[1]) + ' kg'))); });
-      R.yt = ticks(lo, hi).map((t): Tick => [Y(t), f1(t)]); R.xt = xticks(a, b, X); R.line = F.ln.map(([i, v], j) => (j && i - F.ln[j - 1][0] <= 45 ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+      R.yt = ticks(lo, hi).map((t): Tick => [Y(t), f1(t)]); R.xt = xticks(a, xe, X); R.line = F.ln.map(([i, v], j) => (j && i - F.ln[j - 1][0] <= 45 ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
     } else R.empty = true;
   }
   if (s.v === 'c') {
@@ -141,7 +147,7 @@ function scene(s: Sel): Scene {
       const vs = L.map(M.g), so = [...vs].sort((p, q) => p - q), lo0 = so[Math.floor(so.length * .01)], hi0 = so[Math.ceil(so.length * .985) - 1] ?? so[so.length - 1]; const p = (hi0 - lo0) * .08 || 5, lo = lo0 - p, hi = hi0 + p, cl = (v: number) => Math.max(lo, Math.min(hi, v)), Y = (v: number) => M.rev ? PY0 + (cl(v) - lo) / (hi - lo) * (PY1 - PY0) : PY1 - (cl(v) - lo) / (hi - lo) * (PY1 - PY0);
       const hs = L.map((r) => r[3]), h0 = Math.min(...hs) - 3, h1 = Math.max(...hs) + 3, XH = (h: number) => PX0 + 10 + (h - h0) / (h1 - h0) * (PX1 - PX0 - 20);
       L.forEach((r, j) => put(r[0], x2 ? XH(r[3]) : X(r[0]), Y(M.g(r)), G.k * ((L.length > 120 ? 4 : 5) + Math.min(90, r[1]) / 90 * (L.length > 120 ? 5 : 6)), x2 ? ['rud', 'run', 'rul'][Math.min(2, Math.floor(j / L.length * 3))] : r[4] ? 'qck' : 'run', pc(RM.pc.g(r)) + ' /km, ' + Math.round(r[3]) + ' bpm, ' + Math.round(r[1]) + ' min' + (r[4] ? ', dehors' : ', tapis')));
-      R.yt = (M.rev ? [270, 300, 330, 360, 390, 420, 450, 480, 540].filter((t) => t >= lo && t <= hi).slice(-6) : ticks(lo, hi)).map((t): Tick => [Y(t), M.f(t)]); R.xt = x2 ? thin(ticks(h0, h1, 5).map((h): Tick => [XH(h), h + ' bpm'])) : xticks(a, b, X);
+      R.yt = (M.rev ? [270, 300, 330, 360, 390, 420, 450, 480, 540].filter((t) => t >= lo && t <= hi).slice(-6) : ticks(lo, hi)).map((t): Tick => [Y(t), M.f(t)]); R.xt = x2 ? thin(ticks(h0, h1, 5).map((h): Tick => [XH(h), h + ' bpm'])) : xticks(a, xe, X);
       if (!x2) { const w = L.length > 60 ? 4 : 2; R.line = L.map((r, j) => [r[0], med(L.slice(Math.max(0, j - w), j + w + 1).map(M.g))]).map(([i, v], j) => (j && i - L[j - 1][0] <= 35 ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(''); }
       const last = L[L.length - 1][0]; if (!x2 && NOW - last > 28) R.pz = [X(last) + 14, PX1, dd(last)];
     } else R.empty = true;
@@ -149,10 +155,10 @@ function scene(s: Sel): Scene {
   if (s.v === 'q') {
     const Q = qstats(s), Y = (h: number) => G.qy + (h - 6) / 18 * G.qh, wkm = b - a > 45, by = G.by, bh = G.bh; if (Object.keys(Q.T).length) {
       Q.L.forEach((q) => put(q[0], X(q[0]), Y(Math.max(6, q[1])), G.k * ((wkm ? 3 : 4.5) + Math.min(60, q[2]) / 60 * (wkm ? 6 : 8)), 'q_' + q[3], q[2] + ' ' + nameQ(q[3]).toLowerCase() + ' à ' + Math.floor(q[1]) + ':' + String(Math.round(q[1] % 1 * 60) % 60).padStart(2, '0')));
-      const U = wkm ? Q.wk : days(a, b).filter((i) => Q.T[i]), val = (i: number) => wkm ? Q.W[i] : Q.T[i], goal = Q.gk == null ? 0 : goalOn(b, Q.gk) * (wkm ? WG : 1), mx = Math.max(goal * 1.15, 1, ...U.map(val)), bw = Math.min(28, (PX1 - PX0 - 2 * G.pad) / (b - a) * (wkm ? 7 : 1) * .66), K: Record<string, string[]> = {};
+      const U = wkm ? Q.wk : days(a, b).filter((i) => Q.T[i]), val = (i: number) => wkm ? Q.W[i] : Q.T[i], goal = Q.gk == null ? 0 : goalOn(b, Q.gk) * (wkm ? WG : 1), mx = Math.max(goal * 1.15, 1, ...U.map(val)), bw = Math.min(28, (PX1 - PX0 - 2 * G.pad) / Math.max(1, xe - a) * (wkm ? 7 : 1) * .66), K: Record<string, string[]> = {};
       const rect = (k: string, x: number, y: number, h: number) => { const r = Math.min(5, h / 2, bw / 2); (K[k] = K[k] || []).push(`M${(x - bw / 2 + r).toFixed(1)} ${y.toFixed(1)}h${(bw - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${r}v${(h - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 -${r} ${r}h-${(bw - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 -${r} -${r}v-${(h - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 ${r} -${r}Z`); };
       U.forEach((u) => { const D = wkm ? days(u, Math.min(b, u + 6)) : [u], x = wkm ? Math.min(PX1 - 12, Math.max(PX0 + 12, X(u + 3))) : X(u); let y = by; [...DB.moves.map((m) => m[0]), 'sess'].forEach((k) => { const v = sum(D.map((i) => k === 'sess' ? Q.S[i] || 0 : (Q.M[i] || {})[k] || 0)); if (!v) return; const h = Math.max(3, v / mx * bh - 2); y -= h + 2; rect(k, x, y, h); }); });
-      Object.keys(K).forEach((k) => { R.bars[k] = K[k].join(''); }); if (goal) { R.goalY = by - goal / mx * bh; R.goalT = goal; } R.xt = xticks(a, b, X); R.yt = [6, 12, 18, 24].map((h): Tick => [Y(h), h + ' h']); R.wkm = wkm;
+      Object.keys(K).forEach((k) => { R.bars[k] = K[k].join(''); }); if (goal) { R.goalY = by - goal / mx * bh; R.goalT = goal; } R.xt = xticks(a, xe, X); R.yt = [6, 12, 18, 24].map((h): Tick => [Y(h), h + ' h']); R.wkm = wkm;
     } else R.empty = true;
   }
   const y0 = s.v === 'r' ? G.H * .55 : G.H * .62; for (let i = 0; i < NP; i++) if (!pts[i]) { const d = i < ND ? i : (i * 7919) % ND; pts[i] = [Math.max(PX0, Math.min(PX1, X(d))), y0, 0, 'bg', '', d]; }
@@ -161,19 +167,20 @@ function scene(s: Sel): Scene {
 
 // ---------- Cartes : des règles, chacune parle seulement si les données le justifient ----------
 function cards(s: Sel): Card[] {
-  const [a, b] = range(s.per), D = days(a, b), n = D.length, o: Card[] = [], add = (score: number, i: string, c: string, t: string, x: string) => o.push({ score, i, c, t, x }), per = { '4s': 'en quatre semaines', '3m': 'depuis ' + dd(a), '6m': 'depuis ' + dd(a), '1a': 'cette année', '2a': 'en deux ans', all: 'depuis ' + dd(a) }[s.per].replace('depuis 1er', 'depuis le 1er').replace(/depuis (\d+ )/, 'depuis le $1');
+  const [a, b] = range(s.per), D = days(a, b), n = D.length, o: Card[] = [], add = (score: number, i: string, c: string, t: string, x: string) => o.push({ score, i, c, t, x }), per = { sc: 'cette semaine', sp: 'la semaine dernière', '4s': 'en quatre semaines', '3m': 'depuis ' + dd(a), '6m': 'depuis ' + dd(a), '1a': 'cette année', '2a': 'en deux ans', all: 'depuis ' + dd(a) }[s.per].replace('depuis 1er', 'depuis le 1er').replace(/depuis (\d+ )/, 'depuis le $1');
   if (s.v === 'r') {
     const tr = D.filter(trained), cur = days(NOW - 27, NOW).filter(trained).length, prev = days(NOW - 55, NOW - 28).filter(trained).length, w7 = [0, 0, 0, 0, 0, 0, 0], c7 = [0, 0, 0, 0, 0, 0, 0]; D.forEach((i) => { c7[wd(i)]++; if (trained(i)) w7[wd(i)]++; });
     if (cur >= 6 && cur >= prev * 1.4) add(n > 400 ? 57 : 90, 'cal', 'str', 'La reprise tient', `${cur} jours d’entraînement sur les 28 derniers, contre ${prev} sur les 28 d’avant. Garde ce rythme avant d’en ajouter.`);
     else if (cur <= prev * .6 && prev >= 6) add(90, 'cal', 'str', 'Tu as levé le pied', `${cur} jours d’entraînement sur les 28 derniers, contre ${prev} juste avant. Si c’est voulu, tout va bien. Sinon, commence par une séance courte.`);
     else if (cur) add(50, 'cal', 'str', 'Un rythme régulier', `${cur} jours sur les 28 derniers, ${prev} sur les 28 d’avant. C’est la constance qui fait progresser.`);
+    if (wkP(s.per)) { const q = a - 7, mn = (A: number[]) => sum(A.flatMap((i) => TRK.map((k) => day(i)[k] || 0))), pv = q >= 0 ? days(q, q + n - 1) : [], m1 = mn(D), m0 = mn(pv), w = s.per === 'sc'; if (pv.length) add(99, m1 >= m0 ? 'up' : 'chart', m1 >= m0 ? 'qck' : 'run', `${tr.length ? pl(tr.length, 'jour') : 'Aucun jour'} d’entraînement`, `${hmn(m1)} ${w ? 'depuis lundi' : 'sur la semaine'}, contre ${hmn(m0)} et ${pl(pv.filter(trained).length, 'jour')} ${w ? (n < 7 ? 'la semaine dernière au même stade' : 'la semaine dernière') : 'celle d’avant'}.`); }
     const hi = w7.indexOf(Math.max(...w7)), lo = w7.indexOf(Math.min(...w7)); if (tr.length >= 12 && w7[hi] >= w7[lo] * 1.6) add(60, 'clk', 'mob', `Le ${JL[hi]}, tu y vas`, `${w7[hi]} ${JL[hi]}s sur ${c7[hi]} avec une séance, contre ${w7[lo]} ${JL[lo]}s. Si une séance saute souvent, place-la plutôt un ${JL[hi]}.`);
     const wa = D.filter((i) => day(i).walk).length; if (wa / n > .6) add(55, 'paw', 'wlk', 'Willow, ton socle', `${wa} jours de marche sur ${n}. Même quand l’entraînement s’arrête, vous sortez.`);
     if (a >= 365 || s.per === '1a') { const ya = Math.max(0, a - 365), yb = b - 365, y = days(ya, yb).filter(trained).length; if (yb - ya > n * .8 && y >= 8) add(75, 'chart', 'run', y > tr.length ? 'Moins que l’an dernier' : 'Plus que l’an dernier', `${tr.length} jours d’entraînement sur la période, contre ${y} à la même époque un an plus tôt.`); }
     const mc: Record<string, [number, number]> = {}; D.forEach((i) => { const d = dt(i), k = d.getUTCFullYear() * 12 + d.getUTCMonth(); (mc[k] = mc[k] || [0, 0])[1]++; if (trained(i)) mc[k][0]++; }); const bm = Object.keys(mc).filter((k) => mc[k][1] > 27).sort((x, y) => mc[y][0] / mc[y][1] - mc[x][0] / mc[x][1])[0], bk = Number(bm);
     if (bm && mc[bm][0] / mc[bm][1] > .8) add(88, 'star', 'wod', mc[bm][0] === mc[bm][1] ? 'Un mois sans un jour de repos' : 'Ton mois le plus plein', `${ML[bk % 12][0].toUpperCase() + ML[bk % 12].slice(1)} ${Math.floor(bk / 12)} : ${mc[bm][0]} jours d’entraînement sur ${mc[bm][1]}. Impressionnant, mais tes muscles progressent aussi les jours sans rien.`);
     let g = 0, ge = 0, c = 0; D.forEach((i) => { c = trained(i) ? 0 : c + 1; if (c > g) { g = c; ge = i; } }); if (g >= 14) add(g > 30 ? 65 : 45, 'pause', 'oth', `Ta plus longue coupure : ${g} jours`, `Du ${dd(ge - g + 1)} au ${dd(ge).replace(/\.$/, '')}. ${ge < NOW - 7 ? 'Tu es revenu, c’est ce qui compte.' : 'Reprends en douceur, à moitié charge.'}`);
-    const T = TRK.map((k): [string, number] => [k, sum(D.map((i) => day(i)[k] || 0))]).sort((x, y) => y[1] - x[1]), tt = sum(T.map((x) => x[1])); if (tt && T[0][1] / tt > .42) add(58, 'chart', CC[T[0][0]], `${CATN[T[0][0]]} en tête`, `${Math.round(T[0][1] / tt * 100)} % de ton temps d’entraînement ${per}, devant ${CATN[T[1][0]].toLowerCase().replace('wod', 'les WOD')} (${Math.round(T[1][1] / tt * 100)} %).`);
+    const T = TRK.map((k): [string, number] => [k, sum(D.map((i) => day(i)[k] || 0))]).sort((x, y) => y[1] - x[1]), tt = sum(T.map((x) => x[1])); if (tt && T[0][1] / tt > .42) add(58, 'chart', CC[T[0][0]], `${CATN[T[0][0]]} en tête`, `${Math.round(T[0][1] / tt * 100)} % de ton temps d’entraînement ${per}${T[1][1] / tt >= .01 ? `, devant ${CATN[T[1][0]].toLowerCase().replace('wod', 'les WOD')} (${Math.round(T[1][1] / tt * 100)} %)` : ''}.`);
   }
   if (s.v === 'f') {
     const F = force(s.f, s.per), L = F.last, wk = F.ln.length > 1 ? Math.round((F.ln[F.ln.length - 1][0] - F.ln[0][0]) / 7) : 0, P = F.m.pull;
@@ -189,7 +196,12 @@ function cards(s: Sel): Card[] {
     if (P) add(75, 'flag', 'mob', 'Vers la première traction stricte', 'Quand tu tiens 3 séries de 8 à l’élastique, passe à un élastique plus fin. Les négatives lentes font le reste.');
   }
   if (s.v === 'q') {
-    const Q = qstats(s), L = Q.L, ks = Q.ks, one = ks.size < 2, gl = goalOn(b, Q.gk ?? ''); if (L.length > 9) {
+    const Q = qstats(s), L = Q.L, ks = Q.ks, one = ks.size < 2, gl = goalOn(b, Q.gk ?? '');
+    if (wkP(s.per) && a >= 7) { const w = s.per === 'sc', inW = (i: number) => i >= a - 7 && i <= b - 7, mine = (k: string) => s.q === 'all' || s.q === k
+      const pv = sum(DB.q.filter((q) => inW(q[0]) && mine(q[3])).map((q) => q[2])) + sum([...DB.man, ...DB.sq].filter((q) => inW(q[0]) && mine(q[2])).map((q) => q[1])), np = DB.q.filter((q) => inW(q[0]) && mine(q[3])).length
+      if (Q.tot || pv) add(99, Q.tot >= pv ? 'up' : 'chart', Q.tot >= pv ? 'qck' : 'run', `${nf(Q.tot)} reps ${w ? 'depuis lundi' : 'la semaine dernière'}`, `En ${pl(L.length, 'passage')}, contre ${nf(pv)} reps en ${pl(np, 'passage')} ${w ? (b - a < 6 ? 'la semaine dernière au même stade' : 'la semaine dernière') : 'la semaine d’avant'}.`)
+      if (Q.goal.length) add(70, 'flag', 'str', `${pl(Q.ok.length, 'jour réussi', 'jours réussis')} sur ${Q.goal.length}`, 'La journée est réussie dès qu’un mouvement atteint son objectif. Aujourd’hui compte une fois la journée finie.') }
+    if (L.length > 9) {
       const k = Math.max(4, Math.floor(L.length / 5)), z0 = avg(L.slice(0, k).map((q) => q[2])), z1 = avg(L.slice(-k).map((q) => q[2])); if (one && z1 > z0 * 1.25) add(80, 'up', 'qck', z1 > z0 * 1.8 ? 'Tes passages ont doublé' : 'Des passages plus longs', `De ${Math.round(z0)} à ${Math.round(z1)} reps d’un coup ${per}. Il te faut ${pl(Math.ceil(gl / z1), 'passage')} pour atteindre ${gl}, au lieu de ${Math.ceil(gl / z0)}.`);
       const gd = Q.goal, mo = gd.filter((i) => L.some((q) => q[0] === i && q[1] < 12)), no = gd.filter((i) => !mo.includes(i)), r = (A: number[]) => A.filter((i) => Q.ok.includes(i)).length; if (mo.length > 5 && no.length > 2 && r(mo) / mo.length > r(no) / no.length + .1) add(60, 'clk', 'run', 'Commencer le matin semble aider', `Avec un passage avant midi, tu atteins ton objectif ${r(mo)} jours sur ${mo.length}. Sans lui, ${r(no)} sur ${no.length}.${no.length < 10 ? ' Encore peu de jours, à suivre.' : ''}`);
       const st = sum(Object.values(Q.S)), sv = Object.keys(Q.S).filter((i) => Q.won(+i) && !Q.won(+i, false)).length; if (st > 50) add(45, 'dumb', 'str', 'Les séances comptent aussi', `${nf(st)} ${one ? (nameQ(L[0][3])).toLowerCase() : 'reps'} viennent de tes WOD et séances du plan. ${sv ? `Sans elles, ${pl(sv, 'journée serait restée', 'journées seraient restées')} sous l’objectif.` : ''}`);
@@ -207,6 +219,6 @@ function cards(s: Sel): Card[] {
   }
   return o.sort((x, y) => y.score - x.score).slice(0, 3).map((q) => ({ ...q, t: q.t.replace(/\.$/, ''), x: q.x.replace(/\.\.(?!\.)/g, '.') }));
 }
-return { NOW, YN, NP, JC, ML, TRK, CATN, RM, dt, wd, dd, mon0, sum, avg, nf, f1, hmn, hr, pc, pl, days, day, trained, range, qstats, quick, force, runs, sameHeart, scene, cards, nameQ, goalOn }
+return { NOW, YN, NP, JC, ML, TRK, CATN, RM, dt, wd, dd, mon0, sum, avg, nf, f1, hmn, hr, pc, pl, days, day, trained, wkP, range, qstats, quick, force, runs, sameHeart, scene, cards, nameQ, goalOn }
 }
 export type Stats = ReturnType<typeof makeStats>

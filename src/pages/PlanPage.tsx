@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { addDays, categorize, isoDay, parseDay, type AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
-import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, targetOn, type RepsFile } from '../lib/reps'
+import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, targetOn, type RepsFile } from '../lib/reps'
 import { doneCount, doneFor, fmtDone, sessionImage, sessionParts, type SItem } from '../lib/sessionModel'
 import { usePlan, type PlanCtx } from '../lib/usePlan'
 import type { Instance } from '../lib/plans'
@@ -52,7 +52,13 @@ function useQuick(config: RepoConfig, data: AppData) {
   const both = combine(f, watch)
   // le mouvement le plus avancé du jour face à son propre objectif
   const lead = (d: string): [string, number] => Object.entries(both.log[d] ?? {}).filter(([k, v]) => k !== 'autres' && v > 0).sort(([a, x], [b, y]) => y / targetOn(f, d, b) - x / targetOn(f, d, a))[0] ?? [(f.watchMoves ?? ['pompes'])[0] ?? 'pompes', 0]
-  return { f, both, n: (d: string) => lead(d)[1], target: (d: string) => targetOn(f, d, lead(d)[0]), off: (d: string) => isOff(f, d) }
+  // tous les quickies d'un jour : ceux qui ont été faits, plus ceux de la montre pour aujourd'hui et la suite
+  const today = isoDay(new Date())
+  const moves = (d: string) => {
+    const l = both.log[d] ?? {}, ks = [...new Set([...(d >= today ? f.watchMoves ?? [] : []), ...Object.keys(l).filter((k) => l[k] > 0)])].filter((k) => k !== 'autres')
+    return (ks.length ? ks : [lead(d)[0]]).map((k) => ({ k, label: REP_MOVES.find((m) => m.id === k)?.label ?? k, n: l[k] ?? 0, t: targetOn(f, d, k) }))
+  }
+  return { f, both, moves, n: (d: string) => lead(d)[1], target: (d: string) => targetOn(f, d, lead(d)[0]), off: (d: string) => isOff(f, d) }
 }
 
 function Overview({ ctx, config, data }: { ctx: PlanCtx; config: RepoConfig; data: AppData }) {
@@ -214,7 +220,7 @@ function WeekBoard({ ctx, w, wk, go, q, sel, pick, phase, data }: { ctx: PlanCtx
         {days.map((d, k) => {
           const ss = w.inst.filter((x) => x.date === d)
           const shown = open[d] ? ss : ss.slice(0, 1)
-          const qn = q.n(d), wk_ = walk(d)
+          const wk_ = walk(d)
           return (
             <div key={d} className={`wk-day${d === today ? ' today' : ''}`}>
               <span style={{ fontSize: 13, fontWeight: 600, color: d === today ? 'var(--or2)' : 'var(--muted)' }}>{jour(d)}</span>
@@ -223,8 +229,8 @@ function WeekBoard({ ctx, w, wk, go, q, sel, pick, phase, data }: { ctx: PlanCtx
               {!ss.length && <span style={{ fontSize: 12, color: 'var(--muted)', padding: 12, borderRadius: 18, border: '1px dashed var(--border)', textAlign: 'center' }}>Repos</span>}
               <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {q.off(d) ? <span style={{ padding: '9px 10px', borderRadius: 14, border: '1px dashed var(--border)', fontSize: 12, color: 'var(--muted)', display: 'flex', gap: 6, alignItems: 'center' }}><Ic n="bolt" s={13} />Quickies off</span>
-                  : d > today ? <span style={{ padding: '9px 10px', borderRadius: 14, border: '1px dashed rgba(237,79,1,0.45)', fontSize: 12, color: 'var(--muted)', display: 'flex', gap: 6, alignItems: 'center' }}><Ic n="bolt" s={13} c="var(--or2)" />Objectif {q.target(d)}</span>
-                  : <div style={{ padding: '9px 10px', borderRadius: 14, background: 'rgba(237,79,1,0.12)', display: 'flex', flexDirection: 'column', gap: 6 }}><span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--or2)' }}><Ic n="bolt" s={13} c="var(--or2)" /><span style={{ flex: 1 }}>Quickies</span><b style={{ fontSize: 14, color: 'var(--text)' }}>{qn}</b></span><span style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}><span className="hf-growx" style={{ display: 'block', height: '100%', width: `${Math.min(100, (qn / q.target(d)) * 100)}%`, borderRadius: 3, background: qn >= q.target(d) ? '#C8F26A' : '#ED4F01' }} /></span></div>}
+                  : d > today ? <span style={{ padding: '9px 10px', borderRadius: 14, border: '1px dashed rgba(237,79,1,0.45)', fontSize: 12, color: 'var(--muted)', display: 'flex', gap: 6, alignItems: 'center' }}><Ic n="bolt" s={13} c="var(--or2)" /><span>{q.moves(d).map((m) => `${m.label} ${m.t}`).join(', ')}</span></span>
+                  : <div className="wk-qk"><span className="h" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--or2)' }}><Ic n="bolt" s={13} c="var(--or2)" /><span>Quickies</span></span>{q.moves(d).map((m) => <span key={m.k} style={{ display: 'grid', gap: 5 }}><span style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 12, color: 'var(--muted)' }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span><span style={{ whiteSpace: 'nowrap' }}><b style={{ fontSize: 14, color: 'var(--text)' }}>{m.n}</b><span className="o"> / {m.t}</span></span></span><span style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}><span className="hf-growx" style={{ display: 'block', height: '100%', width: `${Math.min(100, (m.n / m.t) * 100)}%`, borderRadius: 3, background: m.n >= m.t ? 'var(--qck)' : '#ED4F01' }} /></span></span>)}</div>}
                 {wk_ > 0 && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#5EEAD4', padding: '8px 10px', borderRadius: 12, background: 'rgba(94,234,212,0.12)' }}><Ic n="paw" s={13} c="#5EEAD4" />{wk_}'</span>}
               </div>
               {k === -1 && null}
