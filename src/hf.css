@@ -1657,3 +1657,5 @@ svg .hf-grow, svg .hf-growx { transform-box: fill-box; }
 .hf-b-foot .wc-dock { bottom:104px } .hf-b-phone .wc-dock { bottom:84px } .hf-b-foot ~ .bib-toast,.hf-b-foot .bib-toast,.hf-b-foot .mb-toast { bottom:112px } .hf-b-phone .mb-toast { bottom:92px }
 .hf-b-foot .wc-dock { position:sticky;bottom:104px;z-index:7 } .hf-b-foot .hs-hero { flex-direction:column-reverse;padding:22px 24px;gap:18px;height:auto!important } .hf-b-foot .hs-hero .rt { padding:0;align-items:flex-start } .hf-b-foot .hs-hero h2 { font-size:26px }
 .hf-b-foot .c-act .hf-legend { display:none } .hf-b-foot .jr-top > :nth-child(1),.hf-b-foot .jr-side > :nth-child(1) { height:262px!important }
+/* le menu du profil passe devant toutes les pages (un nom de transition crée un calque : il lui faut son rang) */
+.hf-top { position:relative;z-index:20 } .hf-b .hf-top { z-index:20 }
