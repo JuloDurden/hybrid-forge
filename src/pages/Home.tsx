@@ -84,7 +84,7 @@ function QuickRings({ list }: { list: { k: string; label: string; n: number; t: 
         </svg>
         <span><b style={{ fontSize: ((L.length < 3 ? 30 : 25) * size) / S }}>{list.reduce((t, q) => t + q.n, 0)}</b>{size > 110 && <small>reps</small>}</span>
       </div></div>
-      <div className="qk-rows">{L.map((q, i) => <div key={q.k}><i style={{ background: QRING[i] }} /><span>{w > 0 && w < 200 ? q.label.split(' ')[0] : q.label}</span><b>{q.n}<small> / {q.t}</small></b>{q.n >= q.t && <Ic n="check" s={16} c="#fff" w={3} />}</div>)}</div>
+      <div className="qk-rows">{L.map((q, i) => <div key={q.k}><i style={{ background: QRING[i] }} /><span>{w > 0 && w < 200 ? q.label.split(' ')[0] : q.label}</span><b>{q.n}{!(w > 0 && w < 200 && q.n >= q.t) && <small> / {q.t}</small>}</b>{q.n >= q.t && <Ic n="check" s={16} c="#fff" w={3} />}</div>)}</div>
     </>
   )
 }
