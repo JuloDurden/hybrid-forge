@@ -22,10 +22,12 @@ const COL: [string, string][] = [
   ['rud', 'color-mix(in srgb,var(--k-run) 60%,#0B1E4A)'], ['run', 'var(--k-run)'], ['rul', 'color-mix(in srgb,var(--k-run) 45%,#fff)'], ['mob', 'var(--k-mob)'], ['oth', 'var(--k-oth)'], ['qck', 'var(--k-qck)'],
   ...Object.entries(QCOL).filter(([k]) => k !== 'all').map(([k, c]): [string, string] => ['q_' + k, c]),
 ]
-const HDR: Record<string, [string, string]> = { all: ['Ton année, jour par jour', 'Un point par jour. La couleur dit l’activité principale, la taille sa durée.'], strength: ['Muscu', 'Renforcement et séances du plan.'], run: ['Course', 'Toutes tes sorties, dehors et sur tapis.'], mobility: ['Mobilité', 'Mobilité, étirements, Pilates et échauffements.'], wod: ['WOD', 'AMRAP, EMOM et autres circuits.'], other: ['Rameur', 'Les séances de rameur.'], quick: ['Quickies', 'Les jours où tu as fait des passages.'], walk: ['Marche', 'Les sorties avec Willow et les autres marches.'] }
+const HDR: Record<string, [string, string]> = { all: ['Ton année, jour par jour', 'Un rond par jour, un cercle par activité. Le plus grand est celle qui a duré le plus longtemps.'], strength: ['Muscu', 'Renforcement et séances du plan.'], run: ['Course', 'Toutes tes sorties, dehors et sur tapis.'], mobility: ['Mobilité', 'Mobilité, étirements, Pilates et échauffements.'], wod: ['WOD', 'AMRAP, EMOM et autres circuits.'], other: ['Rameur', 'Les séances de rameur.'], quick: ['Quickies', 'Les jours où tu as fait des passages.'], walk: ['Marche', 'Les sorties avec Willow et les autres marches.'] }
 const CDS: Record<string, string> = { pc: 'Minutes par kilomètre. Plus le point est haut, plus tu cours vite.', ec: 'Mètres parcourus à chaque battement de cœur. Plus c’est haut, mieux ton cœur suit.', hr: 'Fréquence cardiaque moyenne de chaque sortie.', mn: 'Durée de chaque sortie, en minutes.', x: 'À droite ton cœur bat plus vite, en haut tu cours plus vite. Plus un point est clair, plus il est récent.' }
 const ICON: Record<string, IconName> = { cal: 'cal', clk: 'clock', paw: 'paw', chart: 'chart', star: 'star', yoga: 'yoga', dumb: 'dumb', heart: 'heart', pause: 'pause', up: 'up', flag: 'flag' }
 const START: Sel = { v: 'r', per: '1a', r: 'all', f: 'bench', q: 'all', c: 'pc' }
+// les étages : le premier porte toutes les couleurs, les suivants celles des activités empilées
+const LAY: [string, string, number][] = [0, 1, 2, 3, 4, 5, 6].flatMap((z) => COL.filter(([k]) => !z || ['wld', 'str', 'wod', 'run', 'mob', 'oth', 'qck'].includes(k)).map(([k, c]): [string, string, number] => [`${z}${k}`, c, z]))
 // espaces insécables devant les unités et la ponctuation double
 const nb = (t: string) => t.replace(/ (?=[:;!?%]|(?:kg|h|min|bpm|reps|km|jours?|semaines?)\b)/g, '\u00a0').replace(/(\d\u00a0h) (?=\d)/g, '$1\u00a0').replace(/ × /g, '\u00a0×\u00a0')
 const px = (x: number) => `${x.toFixed(1)}px`
@@ -53,15 +55,15 @@ function lerp(from: Dot[], to: Dot[], t: number): Dot[] {
   if (t >= 1) return to
   return to.map((b, i) => {
     const a = from[i] ?? b, q = Math.max(0, Math.min(1, (t - ((i * 37) % 100) / 100 * 0.3) / 0.7)), e = q < 0.5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2
-    return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[2] < 0.3 ? b[3] : b[2] < 0.3 || e < 0.5 ? a[3] : b[3], b[4], b[5]]
+    return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[2] < 0.3 ? b[3] : b[2] < 0.3 || e < 0.5 ? a[3] : b[3], b[4], b[5], b[6]]
   })
 }
 function Cloud({ pts, moving }: { pts: Dot[]; moving: { current: boolean } }) {
   const paths = useRef<Record<string, SVGPathElement | null>>({}), st = useRef({ from: pts, to: pts, t: 1 })
   const draw = useCallback(() => {
     const s = st.current, B: Record<string, string[]> = {}
-    for (const p of lerp(s.from, s.to, s.t)) { const r = p[2]; if (r < 0.3) continue; const R = r.toFixed(1), d = (2 * r).toFixed(1); (B[p[3]] ??= []).push(`M${(p[0] - r).toFixed(1)} ${p[1].toFixed(1)}a${R} ${R} 0 1 0 ${d} 0a${R} ${R} 0 1 0 -${d} 0`) }
-    COL.forEach(([k]) => paths.current[k]?.setAttribute('d', B[k]?.join('') || 'M0 0'))
+    for (const p of lerp(s.from, s.to, s.t)) { const r = p[2]; if (r < 0.3) continue; const R = r.toFixed(1), d = (2 * r).toFixed(1); (B[`${p[6] ?? 0}${p[3]}`] ??= []).push(`M${(p[0] - r).toFixed(1)} ${p[1].toFixed(1)}a${R} ${R} 0 1 0 ${d} 0a${R} ${R} 0 1 0 -${d} 0`) }
+    LAY.forEach(([k]) => paths.current[k]?.setAttribute('d', B[k]?.join('') || 'M0 0'))
   }, [])
   useLayoutEffect(() => {
     const s = st.current
@@ -73,7 +75,8 @@ function Cloud({ pts, moving }: { pts: Dot[]; moving: { current: boolean } }) {
     draw(); r = requestAnimationFrame(f)
     return () => cancelAnimationFrame(r)
   }, [pts, draw, moving])
-  return <>{COL.map(([k, c]) => <path key={k} ref={(el) => { paths.current[k] = el }} style={{ fill: c }} />)}</>
+  const sw = Math.min(1.5, pts.reduce((m, p) => Math.max(m, p[2]), 0) * 0.055)
+  return <>{LAY.map(([k, c, z]) => <path key={k} ref={(el) => { paths.current[k] = el }} style={z ? { fill: c, stroke: 'var(--c1)', strokeWidth: sw } : { fill: c }} />)}</>
 }
 
 // ---------- Petits morceaux ----------

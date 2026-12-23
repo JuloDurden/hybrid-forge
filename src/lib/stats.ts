@@ -6,7 +6,8 @@ type Tick = [number, string]
 type Pt = [number, number]
 type Block = [number, number, string, string, string, number]
 /** x, y, rayon, couleur, texte, jour */
-export type Dot = [number, number, number, string, string, number]
+/** x, y, rayon, couleur, texte, jour, étage : les activités d'un même jour s'empilent, la plus longue dessous */
+export type Dot = [number, number, number, string, string, number, number?]
 export type Per = 'sc' | 'sp' | '4s' | '3m' | '6m' | '1a' | '2a' | 'all'
 export type Tab = 'r' | 'f' | 'q' | 'c'
 /** jour, heure, reps, mouvement */
@@ -98,7 +99,7 @@ const runs = (per: Per) => { const [a, b] = range(per); return DB.runs.filter((r
 function sameHeart(R: Run[]) { let best = null as null | SameHeart; [0, 1].forEach((o) => { const L = R.filter((r) => r[4] === o); if (L.length < 8) return; const c = med(L.map((r) => r[3])), Z = L.filter((r) => Math.abs(r[3] - c) <= 7), n = Math.max(3, Math.floor(Z.length / 3)); if (Z.length < 6) return; const p = RM.pc.g, A = Z.slice(0, n), B = Z.slice(-n), x: SameHeart = { o, c: Math.round(avg(Z.map((r) => r[3]))), p0: avg(A.map(p)), p1: avg(B.map(p)), s0: span(A[0][0], A[n - 1][0]), s1: span(B[0][0], B[B.length - 1][0]), h0: span(A[0][0], A[n - 1][0], true), h1: span(B[0][0], B[B.length - 1][0], true), n: Z.length }; if (!best || x.n > best.n) best = x; }); return best; }
 
 // ---------- Scènes : où va chaque point ----------
-const NX = Math.max(460, DB.q.length + 20, ...Object.values(DB.mv).map((m) => m.s.reduce((t, x) => t + x[1].length, 20))), ND = DB.n, NP = ND + NX;
+const NX = Math.max(460, DB.cat.reduce((t, m) => t + Math.max(0, Object.keys(m).length - 1), 20), DB.q.length + 20, ...Object.values(DB.mv).map((m) => m.s.reduce((t, x) => t + x[1].length, 20))), ND = DB.n, NP = ND + NX;
 function calendar(a: number, b: number, per: Per): { o: [number, number, number, number][]; bl: Block[]; hd: [number, number, string][] } {
   const o: [number, number, number, number][] = [], bl: Block[] = [];
   if (wkP(per)) { // une semaine : sept grands jours sur une ligne, ceux à venir restent vides
@@ -128,12 +129,16 @@ function calendar(a: number, b: number, per: Per): { o: [number, number, number,
 }
 function scene(s: Sel): Scene {
   const pts: Dot[] = new Array(NP).fill(null), [a, b] = range(s.per), used = new Set<number>(), xe = s.per === 'sc' ? a + 6 : b, X = xs(a, xe); let ex = ND;
-  const put = (i: number, x: number, y: number, r: number, k: string, t: string) => { let id = i; if (used.has(i)) { if (ex >= NP) return; id = ex++; } used.add(i); pts[id] = [x, y, r, k, t, i]; };
+  const put = (i: number, x: number, y: number, r: number, k: string, t: string, z = 0) => { let id = i; if (used.has(i)) { if (ex >= NP) return; id = ex++; } used.add(i); pts[id] = [x, y, r, k, t, i, z]; };
   const R: Scene = { pts, xt: [], yt: [], line: '', bl: [], hd: [], bars: {} };
   if (s.v === 'r') {
     const C = calendar(a, b, s.per); R.bl = C.bl; R.hd = C.hd;
-    C.o.forEach(([i, x, y, rm]) => { const m = day(i), tr = TRK.filter((k) => m[k]).sort((p, q) => m[q] - m[p]); let k, r; if (s.r === 'all') { k = tr[0] || (m.quick ? 'quick' : m.walk ? 'walk' : ''); r = tr.length ? .62 + Math.min(1, m[tr[0]] / 75) * .38 : k === 'quick' ? .6 : k ? .44 : .34; } else { k = m[s.r] ? s.r : ''; r = k ? .62 + Math.min(1, m[k] / 75) * .38 : .3; }
-      put(i, x, y, rm * r, !k ? 'bg' : k === 'walk' && s.r === 'all' ? 'wld' : CC[k], Object.keys(m).map((q) => CATN[q].toLowerCase().replace('wod', 'WOD') + (q === 'quick' ? '' : ' ' + Math.round(m[q]) + ' min')).join(', ') || 'rien'); });
+    const say = (m: Num) => Object.keys(m).sort((p, q) => m[q] - m[p]).map((q) => CATN[q].toLowerCase().replace('wod', 'WOD') + (q === 'quick' ? '' : ' ' + Math.round(m[q]) + ' min')).join(', ');
+    C.o.forEach(([i, x, y, rm]) => { const m = day(i), L = Object.keys(m).filter((k) => m[k] && CC[k]).sort((p, q) => m[q] - m[p]);
+      // plusieurs activités : des cercles empilés, chacun assez large pour laisser voir celui du dessous
+      if (s.r === 'all' && L.length > 1) { const n = L.length, top = Math.max(.62 + Math.min(1, m[L[0]] / 75) * .38, .58 + n * .11), R0 = Math.min(1, top), gap = Math.min(.24, .72 / n); let r = R0; L.forEach((k, j) => { if (j) r = Math.min(r - gap * R0, Math.max(R0 * Math.sqrt(m[k] / m[L[0]]), R0 * (.26 + (n - 1 - j) * gap))); put(i, x, y, rm * r, k === 'walk' ? 'wld' : CC[k], say(m), j); }); return; }
+      const tr = TRK.filter((k) => m[k]).sort((p, q) => m[q] - m[p]); let k, r; if (s.r === 'all') { k = tr[0] || (m.quick ? 'quick' : m.walk ? 'walk' : ''); r = tr.length ? .62 + Math.min(1, m[tr[0]] / 75) * .38 : k === 'quick' ? .6 : k ? .44 : .34; } else { k = m[s.r] ? s.r : ''; r = k ? .62 + Math.min(1, m[k] / 75) * .38 : .3; }
+      put(i, x, y, rm * r, !k ? 'bg' : k === 'walk' && s.r === 'all' ? 'wld' : CC[k], say(m) || 'rien'); });
   }
   if (s.v === 'f') {
     const F = force(s.f, s.per), P = F.m.pull; if (F.S.length) {
