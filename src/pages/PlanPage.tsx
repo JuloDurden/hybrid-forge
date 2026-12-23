@@ -50,7 +50,9 @@ function useQuick(config: RepoConfig, data: AppData) {
   const [watch, setWatch] = useState<Record<string, Record<string, number>>>({})
   useEffect(() => { loadReps(config).then((r) => { const x = { ...EMPTY_REPS, ...r.data }; setF(x); return loadWatchReps(config, data, isoDay(addDays(new Date(), -70)), x).then(setWatch) }).catch(() => {}) }, [config, data])
   const both = combine(f, watch)
-  return { f, both, n: (d: string) => Math.max(0, ...Object.entries(both.log[d] ?? {}).filter(([k]) => k !== 'autres').map(([, v]) => v)), target: (d: string) => targetOn(f, d), off: (d: string) => isOff(f, d) }
+  // le mouvement le plus avancé du jour face à son propre objectif
+  const lead = (d: string): [string, number] => Object.entries(both.log[d] ?? {}).filter(([k, v]) => k !== 'autres' && v > 0).sort(([a, x], [b, y]) => y / targetOn(f, d, b) - x / targetOn(f, d, a))[0] ?? [(f.watchMoves ?? ['pompes'])[0] ?? 'pompes', 0]
+  return { f, both, n: (d: string) => lead(d)[1], target: (d: string) => targetOn(f, d, lead(d)[0]), off: (d: string) => isOff(f, d) }
 }
 
 function Overview({ ctx, config, data }: { ctx: PlanCtx; config: RepoConfig; data: AppData }) {
@@ -263,7 +265,7 @@ function Bilan({ w, today, q, pain }: { w: NonNullable<PlanCtx['cal']>['weeks'][
   const kc = done.reduce((a, x) => a + Math.round(x.activity!.calories ?? 0), 0)
   const days = Array.from({ length: 7 }, (_, k) => isoDay(addDays(parseDay(w.monday), k)))
   const qtot = days.reduce((a, d) => a + Object.entries(q.both.log[d] ?? {}).filter(([k]) => k !== 'autres').reduce((s, [, v]) => s + v, 0), 0)
-  const qGoal = days.filter((d) => !q.off(d)).length * q.target(w.monday)
+  const qDays = days.filter((d) => !q.off(d)).length, qOk = days.filter((d) => q.n(d) > 0 && q.n(d) >= q.target(d)).length
   const ps = Object.entries(pain).filter(([d]) => d >= w.monday && d <= w.end).map(([, v]) => v)
   const pmax = ps.length ? Math.max(...ps) : null
   const left = w.inst.filter((x) => x.status === 'today' || x.status === 'planned')
@@ -271,7 +273,7 @@ function Bilan({ w, today, q, pain }: { w: NonNullable<PlanCtx['cal']>['weeks'][
   if (w.end < today) { const ok = done.length >= need && (pmax == null || pmax <= w.week.criteria.pain); vt = ok ? 'Semaine validée' : 'Semaine à refaire'; vc = ok ? 'var(--lime)' : 'var(--or2)'; vx = `${done.length} séances sur ${need} demandées, douleur max ${pmax ?? '–'} sur 10. ${ok ? 'On passe à la suivante.' : 'Le plan propose de la refaire.'}` }
   else if (w.monday <= today) { vt = 'En cours'; vc = 'var(--or2)'; vx = `${done.length} séance${done.length > 1 ? 's' : ''} faite${done.length > 1 ? 's' : ''} sur ${need} demandées. Encore ${left.length} prévue${left.length > 1 ? 's' : ''} d'ici dimanche.` }
   else { vt = 'Prévisionnel'; vc = 'var(--muted)'; vx = `${w.inst.length} séances, ${pl} min. Le contenu peut encore s'ajuster.` }
-  const tiles: [string, string, string][] = [['Entraînement', done.length ? `${dn}'` : '–', `sur ${pl}' prévues`], ['Séances', `${done.length} / ${w.inst.length}`, `${need} demandées`], ['Marche · Willow', w.walkMin ? fmtMin(w.walkMin) : '–', 'cette semaine'], ['Quickies', qtot ? String(qtot) : '–', `objectif ${qGoal}`], ['FC moyenne', hr ? String(hr) : '–', kc ? `${kc} kcal` : 'en séance']]
+  const tiles: [string, string, string][] = [['Entraînement', done.length ? `${dn}'` : '–', `sur ${pl}' prévues`], ['Séances', `${done.length} / ${w.inst.length}`, `${need} demandées`], ['Marche · Willow', w.walkMin ? fmtMin(w.walkMin) : '–', 'cette semaine'], ['Quickies', qtot ? String(qtot) : '–', `reps, ${qOk} jour${qOk > 1 ? 's' : ''} réussi${qOk > 1 ? 's' : ''} sur ${qDays}`], ['FC moyenne', hr ? String(hr) : '–', kc ? `${kc} kcal` : 'en séance']]
   return (
     <>
       <Title icon="chart" color="var(--or2)">Bilan de la semaine {w.i + 1}</Title>

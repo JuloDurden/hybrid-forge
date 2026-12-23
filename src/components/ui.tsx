@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { calm } from '../lib/prefs'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 
 // ---------- Icônes (traits) ----------
@@ -174,7 +175,7 @@ function useCloseGhost(ref: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const el = ref.current
     return () => {
-      if (!el?.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      if (!el?.isConnected || calm()) return
       const g = el.cloneNode(true) as HTMLElement
       g.querySelectorAll('iframe, video').forEach((x) => { const d = document.createElement('div'); d.className = x.className; const r = el.querySelector(x.tagName)?.getBoundingClientRect(); d.style.height = `${r?.height ?? 0}px`; x.replaceWith(d) })
       g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'))
@@ -221,13 +222,21 @@ export const MRow = ({ a, b, c, n }: { a: ReactNode; b: ReactNode; c?: string; n
 export const Dot = ({ c, s = 10 }: { c: string; s?: number }) => <span style={{ width: s, height: s, borderRadius: 3, background: c, display: 'inline-block', flexShrink: 0 }} />
 
 // ---------- Thème ----------
+export type Theme = 'dark' | 'light' | 'auto'
+const TEVT = 'hf-theme', sysLight = () => !!window.matchMedia?.('(prefers-color-scheme: light)').matches
+const readTheme = (): Theme => { const t = localStorage.getItem('hf.theme'); return t === 'light' || t === 'auto' ? t : 'dark' }
+const shown = (t: Theme) => (t === 'auto' ? (sysLight() ? 'light' : 'dark') : t)
+export function setTheme(t: Theme) { localStorage.setItem('hf.theme', t); window.dispatchEvent(new Event(TEVT)) }
+/** Thème affiché, bascule clair/sombre, et choix enregistré (« auto » suit l'appareil). */
 export function useTheme() {
-  const [mode, setMode] = useState<'dark' | 'light'>(() => (localStorage.getItem('hf.theme') === 'light' ? 'light' : 'dark'))
+  const [choice, setChoice] = useState<Theme>(readTheme), [mode, setMode] = useState<'dark' | 'light'>(() => shown(readTheme()))
   useEffect(() => {
-    document.documentElement.classList.toggle('light', mode === 'light')
-    localStorage.setItem('hf.theme', mode)
-  }, [mode])
-  return [mode, () => setMode((m) => (m === 'dark' ? 'light' : 'dark'))] as const
+    const on = () => { const t = readTheme(); setChoice(t); setMode(shown(t)) }, q = window.matchMedia?.('(prefers-color-scheme: light)')
+    window.addEventListener(TEVT, on); q?.addEventListener('change', on)
+    return () => { window.removeEventListener(TEVT, on); q?.removeEventListener('change', on) }
+  }, [])
+  useEffect(() => { document.documentElement.classList.toggle('light', mode === 'light') }, [mode])
+  return [mode, () => setTheme(mode === 'dark' ? 'light' : 'dark'), choice] as const
 }
 
 export const fmtMin = (m: number) => { const r = Math.round(m); return r >= 60 ? `${Math.floor(r / 60)} h ${String(r % 60).padStart(2, '0')}` : `${r} min` }

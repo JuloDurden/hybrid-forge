@@ -27,10 +27,11 @@ export const KIND_COLOR: Record<Kind, string> = { run: 'var(--run)', long: 'var(
 
 // ---------- État (repo privé) ----------
 
-export type SendMode = 'day' | 'week'
+export type SendMode = 'day' | 'week' | 'off'
 export const SEND_MODES: { id: SendMode; label: string; hint: string }[] = [
   { id: 'day', label: 'Chaque jour', hint: 'la veille au soir, la séance du lendemain' },
   { id: 'week', label: 'Chaque semaine', hint: 'le dimanche, toute la semaine suivante' },
+  { id: 'off', label: 'Jamais', hint: 'rien ne part tout seul' },
 ]
 
 export interface Override {

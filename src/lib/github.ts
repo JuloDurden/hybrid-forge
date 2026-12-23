@@ -5,6 +5,7 @@ export interface RepoConfig {
   token: string
   owner: string
   repo: string
+  exp?: string // date d'expiration du jeton, notée dans les réglages
 }
 
 const KEY = 'hf.repo'
@@ -139,6 +140,20 @@ export async function readJsonWithSha<T>(c: RepoConfig, path: string, fallback: 
   if (!r.ok) throw new GitHubError(r.status, `Lecture ${path} : erreur ${r.status}`)
   const j = await r.json()
   return { data: JSON.parse(b64decodeUtf8(j.content)) as T, sha: j.sha }
+}
+
+const queue: Record<string, Promise<unknown>> = {}
+/** Modifie un fichier JSON à partir de sa version la plus récente ; les écritures d'un même fichier se suivent, avec un nouvel essai en cas de conflit. */
+export function patchJson<T>(c: RepoConfig, path: string, fallback: T, fn: (x: T) => T, message: string): Promise<T> {
+  const job = async () => {
+    for (let k = 0; ; k++) {
+      const cur = await readJsonWithSha<T>(c, path, fallback), next = fn(cur.data)
+      try { await writeJson(c, path, next, cur.sha, message); return next } catch (e) { if (k >= 3 || !(e instanceof GitHubError) || ![409, 422].includes(e.status)) throw e; await new Promise((ok) => setTimeout(ok, 700 * (k + 1))) }
+    }
+  }
+  const p = (queue[path] ?? Promise.resolve()).catch(() => {}).then(job)
+  queue[path] = p
+  return p
 }
 
 /** Écrit un JSON dans le repo (commit). Renvoie le nouveau sha. */

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import body from '../data/body.json'
 import { pad } from '../lib/data'
+import { pref } from '../lib/prefs'
 import { JOINTS } from './BodyPick'
 
 /** Pièces communes aux écrans « une séance dans un seul écran » : Mobilité et Séance du jour. */
@@ -109,6 +110,7 @@ export function Heat({ z, sel, onZone, tappable = () => true }: { z: Record<stri
 
 let audio: AudioContext | null = null
 export function beep(f = 880, d = 160) {
+  if (pref('nobeep')) return
   try {
     audio = audio ?? new AudioContext()
     const o = audio.createOscillator(), g = audio.createGain()

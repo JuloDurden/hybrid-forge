@@ -384,8 +384,8 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
           {(data.profile?.goals ?? []).map((x) => (
             <div key={x.id} className="card" style={{ gap: 6 }}>
               <span className="overline">{x.id === 'semi' ? 'Semi-marathon' : x.id === 'pullups' ? 'Tractions strictes' : 'Poids'}</span>
-              <strong style={{ fontSize: 20 }}>{x.id === 'semi' ? 'Moins de 2 h 00' : x.id === 'pullups' ? `${x.startValue ?? 0} → ${x.targetValue}` : `${x.startValue} → ${x.targetValue} kg`}</strong>
-              <span className="muted small">{x.id === 'semi' ? (x.target ? `Visé en ${x.target}` : 'Repoussé · date à fixer après la reprise') : `Actuel : ${x.currentValue ?? x.startValue}`}</span>
+              <strong style={{ fontSize: 20 }}>{x.id === 'semi' ? `Moins de ${Math.floor(x.targetValue / 3600)} h ${String(Math.round((x.targetValue % 3600) / 60)).padStart(2, '0')}` : x.id === 'pullups' ? `${x.startValue ?? 0} → ${x.targetValue}` : `${x.startValue} → ${x.targetValue} kg`}</strong>
+              <span className="muted small">{x.id === 'semi' ? (x.target ? `Visé en ${/^\d{4}-\d{2}/.test(x.target) ? fmtDate(x.target.slice(0, 7) + '-15', { month: 'long', year: 'numeric' }) : x.target}` : 'Repoussé · date à fixer après la reprise') : `Actuel : ${x.currentValue ?? x.startValue}`}</span>
             </div>
           ))}
         </div>
@@ -423,7 +423,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
                 </div>
               )
             })()}
-            {sess.inst && (sess.inst.status === 'planned' || sess.inst.status === 'today') && <span className="muted small">⌚ Arrive sur la 965 automatiquement {(st.sendMode ?? 'day') === 'day' ? 'la veille au soir' : 'le dimanche précédent'}, échauffement et retour au calme compris.</span>}
+            {sess.inst && (sess.inst.status === 'planned' || sess.inst.status === 'today') && st.sendMode !== 'off' && <span className="muted small">⌚ Arrive sur la 965 automatiquement {(st.sendMode ?? 'day') === 'day' ? 'la veille au soir' : 'le dimanche précédent'}, échauffement et retour au calme compris.</span>}
           </div>
         </div>
       )}

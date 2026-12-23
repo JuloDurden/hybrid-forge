@@ -4,10 +4,13 @@ import { categorize, type AppData } from './data'
 
 /** Défi quotidien : X répétitions de mouvements de base, découpées comme on veut dans la journée. */
 export interface RepsFile {
-  target: number // objectif par mouvement choisi dans la journée
+  target: number // objectif par défaut d'un mouvement
+  targets?: Record<string, number> // objectif propre à un mouvement (pompes 100, squats 40…)
   watchMoves?: string[] // mouvements disponibles sur la montre (un entraînement Garmin chacun)
   log: Record<string, Record<string, number>> // date -> mouvement -> reps
-  history?: { from: string; target: number }[]
+  history?: { from: string; target: number; move?: string }[] // objectifs datés : les jours passés gardent celui de l'époque
+  moves?: string[] // mouvements proposés dans l'app
+  countSessions?: boolean // compter les reps des séances muscu et WOD (oui par défaut)
   offDays?: number[] // jours de repos (0 = dimanche … 6 = samedi) : rien sur la montre, la série n'est pas cassée
 }
 export const REPS_PATH = 'data/daily/reps.json'
@@ -27,12 +30,22 @@ export const REP_MOVES: { id: string; label: string; note?: string }[] = [
   { id: 'autres', label: 'Autres' },
 ]
 
-export const dayTotal = (f: RepsFile, d: string) => Object.values(f.log[d] ?? {}).reduce((a, b) => a + b, 0)
-export const targetOn = (f: RepsFile, d: string) => [...(f.history ?? [])].sort((a, b) => a.from.localeCompare(b.from)).filter((h) => h.from <= d).pop()?.target ?? f.target
+export const MOVES0 = ['pompes', 'squats', 'fentes', 'pont', 'burpees']
+export const proposed = (f: RepsFile) => REP_MOVES.filter((m) => (f.moves ?? MOVES0).includes(m.id))
 
-/** Meilleur mouvement du jour (reps) : la journée est réussie dès qu'un mouvement atteint l'objectif. */
+export const dayTotal = (f: RepsFile, d: string) => Object.values(f.log[d] ?? {}).reduce((a, b) => a + b, 0)
+export function targetOn(f: RepsFile, d: string, move?: string): number {
+  const at = (m?: string) => (f.history ?? []).filter((h) => h.move === m && h.from <= d).sort((a, b) => a.from.localeCompare(b.from)).pop()?.target
+  return (move ? at(move) : undefined) ?? at() ?? f.target
+}
+/** Change l'objectif d'un mouvement à partir d'aujourd'hui. */
+export const withTarget = (f: RepsFile, move: string, target: number, today: string): RepsFile => ({ ...f, targets: { ...f.targets, [move]: target }, history: [...(f.history ?? []).filter((h) => !(h.move === move && h.from === today)), { from: today, target, move }] })
+/** Part de l'objectif atteinte par le meilleur mouvement du jour (1 = journée réussie). */
+export const dayPart = (f: RepsFile, d: string) => Math.max(0, ...Object.entries(f.log[d] ?? {}).map(([k, n]) => n / targetOn(f, d, k)))
+
+/** Meilleur mouvement du jour (reps) : la journée est réussie dès qu'un mouvement atteint le sien. */
 export const dayBest = (f: RepsFile, d: string) => Math.max(0, ...Object.values(f.log[d] ?? {}))
-export const daySuccess = (f: RepsFile, d: string) => dayBest(f, d) >= targetOn(f, d)
+export const daySuccess = (f: RepsFile, d: string) => dayPart(f, d) >= 1
 
 /** Série en cours : jours consécutifs à l'objectif (aujourd'hui compte s'il est atteint, sinon on part d'hier). */
 export function streak(f: RepsFile, today: Date) {
@@ -75,7 +88,7 @@ const add = (m: DayMoves, d: string, k: string, n: number) => { m[d] = { ...(m[d
 export async function loadWatchReps(c: RepoConfig, data: AppData, from: string, f?: RepsFile): Promise<DayMoves & { session?: DayMoves }> {
   const acts = data.activities.filter((a) => a.source === 'garmin' && a.start.slice(0, 10) >= from)
   const quick = acts.filter((a) => isRepsActivity(a.name))
-  const sess = acts.filter((a) => !isRepsActivity(a.name) && ['strength', 'wod'].includes(categorize(a, data.profile?.activityRules)))
+  const sess = f?.countSessions === false ? [] : acts.filter((a) => !isRepsActivity(a.name) && ['strength', 'wod'].includes(categorize(a, data.profile?.activityRules)))
   const load = (list: typeof acts) => Promise.all(list.map((a) => loadSets(c, a.id).then((sets) => ({ d: a.start.slice(0, 10), sets })).catch(() => ({ d: a.start.slice(0, 10), sets: [] }))))
   const [rq, rs] = await Promise.all([load(quick), load(sess)])
   const m: DayMoves = {}

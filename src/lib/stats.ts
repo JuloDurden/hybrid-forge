@@ -20,8 +20,8 @@ export interface StatsDB {
   d0: string; n: number // premier jour (index 0) et nombre de jours jusqu'à aujourd'hui
   cat: Num[]; wkm: number[] // par jour : minutes par catégorie, km de marche
   q: Pass[]; man: [number, number, string][]; sq: [number, number, string][] // passages de la montre, saisies à la main, reps faites en séance
-  qs: number; moves: [string, string][]; goals: [number, number][]; off: number[] // début de la vague en cours, mouvements, objectifs datés, jours de repos (0 = lundi)
-  runs: Run[]; mv: Record<string, Move>; planEnd: number | null; nextRun: number | null
+  qs: number; moves: [string, string][]; goals: Record<string, [number, number][]>; off: number[] // début de la vague en cours, mouvements, objectifs datés, jours de repos (0 = lundi)
+  runs: Run[]; mv: Record<string, Move>; dbMax: number; planEnd: number | null; nextRun: number | null
 }
 export interface Geo { dev: 'desk' | 'tab' | 'ph'; W: number; H: number; PX0: number; PX1: number; PY0: number; PY1: number; pad: number; k: number; mt: number; qy: number; qh: number; by: number; bh: number; cal: [number, number, number, number]; wide: boolean }
 export interface Sel { v: Tab; per: Per; r: string; f: string; q: string; c: string }
@@ -70,17 +70,17 @@ const span = (i: number, j: number, S?: boolean) => { const p = dt(i), q = dt(j)
 const e1 = (r: number, w: number) => r > 1 ? w * (1 + r / 30) : w;
 // ---------- Quickies ----------
 const quick = (s: Sel) => { const [a, b] = range(s.per), all = DB.q.filter((q) => q[0] >= a && q[0] <= b), L = s.q === 'all' ? all : all.filter((q) => q[3] === s.q); return { a, b, L, all }; };
-const isOff = (i: number) => DB.off.includes(wd(i)), goalOn = (i: number) => DB.goals.filter((g) => g[0] <= i).pop()?.[1] ?? DB.goals[0][1], WG = 7 - DB.off.length;
+const isOff = (i: number) => DB.off.includes(wd(i)), goalOn = (i: number, k = ''): number => { const at = (m: string) => (DB.goals[m] ?? []).filter((g) => g[0] <= i).pop()?.[1]; return (k ? at(k) : undefined) ?? at('') ?? 100; }, WG = 7 - DB.off.length;
 function qstats(s: Sel) {
   const { a, b, L, all } = quick(s), T: Num = {}, S: Num = {}, SM: Record<string, Num> = {}, M: Record<string, Num> = {}, mine = (k: string) => s.q === 'all' || s.q === k; L.forEach((q) => { T[q[0]] = (T[q[0]] || 0) + q[2]; (M[q[0]] = M[q[0]] || {})[q[3]] = ((M[q[0]] || {})[q[3]] || 0) + q[2]; });
   DB.man.forEach(([i, r, k]) => { if (i >= a && i <= b && mine(k)) { T[i] = (T[i] || 0) + r; (M[i] = M[i] || {})[k] = (M[i][k] || 0) + r; } });
   DB.sq.forEach(([i, r, k]) => { if (i >= a && i <= b && mine(k)) { S[i] = (S[i] || 0) + r; T[i] = (T[i] || 0) + r; (SM[i] = SM[i] || {})[k] = (SM[i][k] || 0) + r; } });
-  const best: Num = {}; Object.keys(T).forEach((i) => { best[+i] = Math.max(0, ...DB.moves.map(([k]) => (M[+i]?.[k] || 0) + (SM[+i]?.[k] || 0))); });
+  const won = (i: number, sess = true) => DB.moves.some(([k]) => { const n = (M[i]?.[k] || 0) + (sess ? SM[i]?.[k] || 0 : 0); return n > 0 && n >= goalOn(i, k); }), ks = new Set([M, SM].flatMap((o) => Object.values(o).flatMap((x) => Object.keys(x)))), gk = s.q !== 'all' ? s.q : ks.size === 1 ? [...ks][0] : ks.size ? null : '';
   const W: Num = {}; Object.keys(T).forEach((i) => { const w = mon0(+i); W[w] = (W[w] || 0) + T[+i]; }); const wk = Object.keys(W).map(Number).sort((x, y) => x - y), full = wk.filter((w) => w + 6 < NOW), bw = wk.reduce((x, w) => W[w] > (W[x] || 0) ? w : x, wk[0]);
   // jours visés : depuis le premier passage de chaque période active
-  const goal = days(a, b).filter((i) => i >= DB.qs && i < NOW && !isOff(i)), ok = goal.filter((i) => best[i] >= goalOn(i)); let c = 0, st = 0; days(Math.max(a, DB.qs), b).forEach((i) => { c = best[i] >= goalOn(i) ? c + 1 : isOff(i) || i === NOW ? c : 0; st = Math.max(st, c); });
+  const goal = days(a, b).filter((i) => i >= DB.qs && i < NOW && !isOff(i)), ok = goal.filter((i) => won(i)); let c = 0, st = 0; days(Math.max(a, DB.qs), b).forEach((i) => { c = won(i) ? c + 1 : isOff(i) || i === NOW ? c : 0; st = Math.max(st, c); });
   const di = Object.keys(T).map(Number), bd = di.reduce((x, i) => T[i] > (T[x] || 0) ? i : x, di[0]);
-  return { a, b, L, all, T, S, M, best, W, wk, full, bw, avgW: avg((full.length ? full : wk).map((w) => W[w])), goal, ok, st, bd, tot: sum(Object.values(T)), slot: [L.filter((q) => q[1] < 12).length, L.filter((q) => q[1] >= 12 && q[1] < 18).length, L.filter((q) => q[1] >= 18).length] };
+  return { a, b, L, all, T, S, M, won, ks, gk, W, wk, full, bw, avgW: avg((full.length ? full : wk).map((w) => W[w])), goal, ok, st, bd, tot: sum(Object.values(T)), slot: [L.filter((q) => q[1] < 12).length, L.filter((q) => q[1] >= 12 && q[1] < 18).length, L.filter((q) => q[1] >= 18).length] };
 }
 // ---------- Force ----------
 function force(k: string, per: Per) {
@@ -149,10 +149,10 @@ function scene(s: Sel): Scene {
   if (s.v === 'q') {
     const Q = qstats(s), Y = (h: number) => G.qy + (h - 6) / 18 * G.qh, wkm = b - a > 45, by = G.by, bh = G.bh; if (Object.keys(Q.T).length) {
       Q.L.forEach((q) => put(q[0], X(q[0]), Y(Math.max(6, q[1])), G.k * ((wkm ? 3 : 4.5) + Math.min(60, q[2]) / 60 * (wkm ? 6 : 8)), 'q_' + q[3], q[2] + ' ' + nameQ(q[3]).toLowerCase() + ' à ' + Math.floor(q[1]) + ':' + String(Math.round(q[1] % 1 * 60) % 60).padStart(2, '0')));
-      const U = wkm ? Q.wk : days(a, b).filter((i) => Q.T[i]), val = (i: number) => wkm ? Q.W[i] : Q.T[i], goal = goalOn(b) * (wkm ? WG : 1), mx = Math.max(goal * 1.15, ...U.map(val)), bw = Math.min(28, (PX1 - PX0 - 2 * G.pad) / (b - a) * (wkm ? 7 : 1) * .66), K: Record<string, string[]> = {};
+      const U = wkm ? Q.wk : days(a, b).filter((i) => Q.T[i]), val = (i: number) => wkm ? Q.W[i] : Q.T[i], goal = Q.gk == null ? 0 : goalOn(b, Q.gk) * (wkm ? WG : 1), mx = Math.max(goal * 1.15, 1, ...U.map(val)), bw = Math.min(28, (PX1 - PX0 - 2 * G.pad) / (b - a) * (wkm ? 7 : 1) * .66), K: Record<string, string[]> = {};
       const rect = (k: string, x: number, y: number, h: number) => { const r = Math.min(5, h / 2, bw / 2); (K[k] = K[k] || []).push(`M${(x - bw / 2 + r).toFixed(1)} ${y.toFixed(1)}h${(bw - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${r}v${(h - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 -${r} ${r}h-${(bw - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 -${r} -${r}v-${(h - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 ${r} -${r}Z`); };
       U.forEach((u) => { const D = wkm ? days(u, Math.min(b, u + 6)) : [u], x = wkm ? Math.min(PX1 - 12, Math.max(PX0 + 12, X(u + 3))) : X(u); let y = by; [...DB.moves.map((m) => m[0]), 'sess'].forEach((k) => { const v = sum(D.map((i) => k === 'sess' ? Q.S[i] || 0 : (Q.M[i] || {})[k] || 0)); if (!v) return; const h = Math.max(3, v / mx * bh - 2); y -= h + 2; rect(k, x, y, h); }); });
-      Object.keys(K).forEach((k) => { R.bars[k] = K[k].join(''); }); R.goalY = by - goal / mx * bh; R.goalT = goal; R.xt = xticks(a, b, X); R.yt = [6, 12, 18, 24].map((h): Tick => [Y(h), h + ' h']); R.wkm = wkm;
+      Object.keys(K).forEach((k) => { R.bars[k] = K[k].join(''); }); if (goal) { R.goalY = by - goal / mx * bh; R.goalT = goal; } R.xt = xticks(a, b, X); R.yt = [6, 12, 18, 24].map((h): Tick => [Y(h), h + ' h']); R.wkm = wkm;
     } else R.empty = true;
   }
   const y0 = s.v === 'r' ? G.H * .55 : G.H * .62; for (let i = 0; i < NP; i++) if (!pts[i]) { const d = i < ND ? i : (i * 7919) % ND; pts[i] = [Math.max(PX0, Math.min(PX1, X(d))), y0, 0, 'bg', '', d]; }
@@ -183,19 +183,19 @@ function cards(s: Sel): Card[] {
     if (L && NOW - L[0] > 40) add(85, 'cal', 'run', `Pas fait depuis le ${dl(L[0])}`, F.next ? `Ton plan le ramène le ${dd(F.next[0])}${F.next[1] ? `, à ${f1(F.next[1])} kg` : ''}. Rien à rattraper d’ici là.` : 'Il n’est pas dans ton plan en ce moment. Ses points t’attendent ici.');
     else if (F.next && F.next[0] > NOW) add(40, 'cal', 'run', `Prochaine fois : ${dl(F.next[0])}`, `Prévu à ${F.next[1] ? f1(F.next[1]) + ' kg' : 'la même difficulté'} dans ton plan.`);
     if (F.ln.length >= 3) { const d = F.ln[F.ln.length - 1][1] - F.ln[0][1], q = d / F.ln[0][1]; if (q > .05) add(80, 'up', 'qck', `${P ? '+' + f1(d) + ' rep' : '+' + Math.round(d) + ' kg'} sur la période`, `De ${f1(F.ln[0][1])} à ${f1(F.ln[F.ln.length - 1][1])} ${P ? 'reps par série' : 'kg de 1RM estimé'} en ${pl(wk || 1, 'semaine')} et ${F.ln.length} séances.`); else if (q > -.05) add(35, 'up', 'qck', 'Niveau stable', `Ton niveau bouge peu ${per} : ${F.S.length} séances autour de ${f1(avg(F.ln.map((x) => x[1])))} ${P ? 'reps' : 'kg estimés'}.`); }
-    if (F.m.db && L && Math.max(...L[1].map((x) => x[1])) >= 22) add(65, 'flag', 'qck', 'Tes haltères arrivent au bout', `Dernière séance à ${f1(Math.max(...L[1].map((x) => x[1])))} kg. Pour continuer à progresser : plus de reps, une descente en 3 secondes, ou la barre.`);
+    if (F.m.db && L && Math.max(...L[1].map((x) => x[1])) >= DB.dbMax - .5) add(65, 'flag', 'qck', 'Tes haltères arrivent au bout', `Dernière séance à ${f1(Math.max(...L[1].map((x) => x[1])))} kg. Pour continuer à progresser : plus de reps, une descente en 3 secondes, ou la barre.`);
     if (F.S.length) { const v = sum(F.S.flatMap((x) => x[1].map((y) => y[0] * (P ? 1 : y[1])))) * (F.m.db && !F.m.one ? 2 : 1); add(30, 'dumb', 'str', P ? `${nf(v)} tractions assistées` : `${f1(v / 1000)} ${v < 2000 ? 'tonne soulevée' : 'tonnes soulevées'}`, `${F.S.length} séances et ${sum(F.S.map((x) => x[1].length))} séries ${per}.`); }
     let bt = null as null | [number, number, number, number]; F.m.s.forEach((x) => x[1].forEach((y) => { const v = P ? y[0] : y[0] <= 16 ? e1(y[0], y[1]) : 0; if (!bt || v >= bt[0]) bt = [v, y[0], y[1], x[0]]; })); if (bt) add(25, 'star', 'str', P ? `Ta meilleure série : ${bt[1]} reps` : `Ta meilleure série : ${bt[1]} × ${f1(bt[2])} kg`, `Le ${dd(bt[3])}, toutes périodes confondues.`);
     if (P) add(75, 'flag', 'mob', 'Vers la première traction stricte', 'Quand tu tiens 3 séries de 8 à l’élastique, passe à un élastique plus fin. Les négatives lentes font le reste.');
   }
   if (s.v === 'q') {
-    const Q = qstats(s), L = Q.L, ks = new Set(L.map((q) => q[3])), one = ks.size < 2, gl = goalOn(b); if (L.length > 9) {
+    const Q = qstats(s), L = Q.L, ks = Q.ks, one = ks.size < 2, gl = goalOn(b, Q.gk ?? ''); if (L.length > 9) {
       const k = Math.max(4, Math.floor(L.length / 5)), z0 = avg(L.slice(0, k).map((q) => q[2])), z1 = avg(L.slice(-k).map((q) => q[2])); if (one && z1 > z0 * 1.25) add(80, 'up', 'qck', z1 > z0 * 1.8 ? 'Tes passages ont doublé' : 'Des passages plus longs', `De ${Math.round(z0)} à ${Math.round(z1)} reps d’un coup ${per}. Il te faut ${pl(Math.ceil(gl / z1), 'passage')} pour atteindre ${gl}, au lieu de ${Math.ceil(gl / z0)}.`);
       const gd = Q.goal, mo = gd.filter((i) => L.some((q) => q[0] === i && q[1] < 12)), no = gd.filter((i) => !mo.includes(i)), r = (A: number[]) => A.filter((i) => Q.ok.includes(i)).length; if (mo.length > 5 && no.length > 2 && r(mo) / mo.length > r(no) / no.length + .1) add(60, 'clk', 'run', 'Commencer le matin semble aider', `Avec un passage avant midi, tu atteins ton objectif ${r(mo)} jours sur ${mo.length}. Sans lui, ${r(no)} sur ${no.length}.${no.length < 10 ? ' Encore peu de jours, à suivre.' : ''}`);
-      const st = sum(Object.values(Q.S)), sv = Object.keys(Q.S).filter((i) => Q.best[+i] >= goalOn(+i) && Q.best[+i] - Q.S[+i] < goalOn(+i)).length; if (st > 50) add(45, 'dumb', 'str', 'Les séances comptent aussi', `${nf(st)} ${one ? (nameQ(L[0][3])).toLowerCase() : 'reps'} viennent de tes WOD et séances du plan. ${sv ? `Sans elles, ${pl(sv, 'journée serait restée', 'journées seraient restées')} sous l’objectif.` : ''}`);
+      const st = sum(Object.values(Q.S)), sv = Object.keys(Q.S).filter((i) => Q.won(+i) && !Q.won(+i, false)).length; if (st > 50) add(45, 'dumb', 'str', 'Les séances comptent aussi', `${nf(st)} ${one ? (nameQ(L[0][3])).toLowerCase() : 'reps'} viennent de tes WOD et séances du plan. ${sv ? `Sans elles, ${pl(sv, 'journée serait restée', 'journées seraient restées')} sous l’objectif.` : ''}`);
       if (Q.full.length > 1) add(50, 'star', 'mob', `Ta meilleure semaine : ${nf(Q.W[Q.bw])}`, `Celle du ${dd(Q.bw)}. En moyenne, tu en fais ${nf(Q.avgW)} par semaine active.`);
       const w = L.filter((q) => q[0] < DB.qs - 45), nw = L.filter((q) => q[0] >= DB.qs); if (one && w.length > 20 && nw.length) { const f = (A: Pass[]) => sum(A.map((q) => q[2])) / Math.max(1, (A[A.length - 1][0] - A[0][0] + 1) / 7); add(90, 'chart', 'qck', f(nw) > f(w) ? 'Mieux que ta première vague' : 'Sur les traces de ta première vague', `Entre le ${dd(w[0][0])} et le ${dd(w[w.length - 1][0])}, tu faisais ${nf(f(w))} ${nameQ(L[0][3]).toLowerCase()} par semaine. Aujourd’hui, ${nf(f(nw))}.`); }
-      if (ks.size > 1) add(85, 'yoga', 'mob', `${ks.size} mouvements différents`, `La journée est réussie dès qu’un mouvement atteint ${gl}. Varier ménage tes épaules.`);
+      if (ks.size > 1) add(85, 'yoga', 'mob', `${ks.size} mouvements différents`, `La journée est réussie dès qu’un mouvement atteint son objectif. Varier ménage tes épaules.`);
     }
   }
   if (s.v === 'c') {

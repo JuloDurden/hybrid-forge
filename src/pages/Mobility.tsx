@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RMouse, type PointerEvent as RPointer, type ReactNode } from 'react'
+import { calm as noMotion, pref } from '../lib/prefs'
 import { Ic, useTheme } from '../components/ui'
 import { beep, clock, cls, Heat, kindOf, layout, ls, lsSet, useCount, useViewport, ZM, zoneFr, type Mode } from '../components/stage'
 import { categorize, isoDay, logActivity, pad, parseDay, type Activity, type AppData } from '../lib/data'
@@ -178,7 +179,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
     const next = { ...E, dirty: true, items: [...E.items, it], sel: it.k }
     edRef.current = next; setPeek(id)
     const a = e.currentTarget.firstElementChild?.getBoundingClientRect(), b = film.current?.getBoundingClientRect()
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const calm = noMotion()
     if (!a || !b || calm || !root.current) { setEd(next); return }
     // la photo s'envole de la grille vers sa place dans la pellicule
     const c = scale(next.items), x = E.items.reduce((t, y) => t + weight(y), 0) * c, f = document.createElement('div')
@@ -286,7 +287,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
     if (!playing) return
     let lock: { release: () => Promise<void> } | null = null, off = false
     const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
-    const ask = () => { if (document.visibilityState === 'visible') nav.wakeLock?.request('screen').then((l) => { if (off) l.release().catch(() => {}); else lock = l }).catch(() => {}) }
+    const ask = () => { if (document.visibilityState === 'visible' && !pref('nowake')) nav.wakeLock?.request('screen').then((l) => { if (off) l.release().catch(() => {}); else lock = l }).catch(() => {}) }
     ask(); document.addEventListener('visibilitychange', ask); document.body.classList.add('mb-playing')
     return () => { off = true; document.removeEventListener('visibilitychange', ask); document.body.classList.remove('mb-playing'); lock?.release().catch(() => {}) }
   }, [playing])

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { calm } from '../lib/prefs'
 import { Fit } from '../components/HealthViz'
 import { Ic } from '../components/ui'
 import type { AppData } from '../lib/data'
@@ -80,7 +81,7 @@ function MetChart({ h, met, per, setPer }: { h: Health; met: MetKey; per: Per; s
   useEffect(() => {
     const from = cur.current, to = sc.px, t0 = performance.now()
     let r = 0
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { cur.current = to; setPx(to); return }
+    if (calm()) { cur.current = to; setPx(to); return }
     const f = (t: number) => {
       const k = Math.min(1, Math.max(0, (t - t0) / 650)), e = 1 - (1 - k) ** 3
       const nx = Object.fromEntries((Object.keys(to) as (keyof Px)[]).map((q) => [q, to[q].map((y, i) => from[q][i] + (y - from[q][i]) * e)])) as unknown as Px

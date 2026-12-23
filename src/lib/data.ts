@@ -1,5 +1,6 @@
 import { readJson, type RepoConfig } from './github'
 import type { MobLog } from './mobility'
+import { setGear, type Gear } from './prefs'
 
 // ---------- Types des fichiers du repo de données ----------
 
@@ -115,6 +116,7 @@ export interface Goal {
   startValue?: number
   targetValue: number
   currentValue?: number
+  postponed?: string
   milestone?: { label: string; date: string }
 }
 
@@ -127,7 +129,9 @@ export interface Macrocycle {
 }
 
 export interface Profile {
-  athlete: { firstName: string; hrMax: number }
+  athlete: { firstName: string; hrMax: number; birthYear?: number; heightCm?: number; weightKg?: number; photo?: string; stepsGoal?: number | null; stepsFrom?: string }
+  constraints?: { sessionsPerWeekMax: number; sessionMinutesMax: number; trainingDays: string[]; weeklyVolumeIncreaseMaxPct?: number; noHeavyLegsHoursBeforeLongRun?: number }
+  gear?: Gear
   goals: Goal[]
   macrocycles: Macrocycle[]
   activityRules: {
@@ -171,6 +175,10 @@ export async function loadAll(c: RepoConfig): Promise<AppData> {
     readJson<{ sessions: MobLog[] }>(c, 'data/mobility/log.json', { sessions: [] }).catch(() => ({ sessions: [] as MobLog[] })),
   ])
   const activities = withLog(acts, log.sessions)
+  setGear(profile?.gear)
+  // objectif de pas choisi dans les réglages : remplace celui de Garmin depuis cette date
+  const own = profile?.athlete.stepsGoal
+  if (own) for (const [d, x] of Object.entries(health)) if (d >= (profile!.athlete.stepsFrom ?? '')) x.stepsGoal = own
   // les entraînements « Reps · … » (défi quotidien) sont suivis dans leur carte, pas comme séances planifiées
   return { activities, health, status, calendar: calendar.filter((x) => !/^\s*reps ·|reps du jour/i.test(x.name ?? '')), profile, intraday }
 }

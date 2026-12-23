@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { wodDoable } from '../lib/prefs'
 import { BodyHeat } from '../components/BodyHeat'
 import { LibMoveInfo } from '../components/MoveInfo'
 import { Ic, Modal, type IconName } from '../components/ui'
@@ -191,7 +192,7 @@ export function WodCreator({ config, data }: { config: RepoConfig; data: AppData
   }
   const addMove = (key: string) => { const u = WMOVES[key].unit; patch({ moves: [...w.moves, { key, reps: u === 'm' ? 400 : u === 'cal' ? 15 : u === 's' ? 30 : w.scheme || fmt === 'tabata' ? null : 10 }] }) }
   const setMove = (i: number, p: Partial<WodMove>) => patch({ moves: w.moves.map((m, k) => (k === i ? { ...m, ...p } : m)) })
-  const suggest = SUGGEST.filter((k) => WMOVES[k] && !w.moves.some((m) => m.key === k) && !rm.some((r) => r.key === k))
+  const suggest = SUGGEST.filter((k) => WMOVES[k] && wodDoable(WMOVES[k]) && !w.moves.some((m) => m.key === k) && !rm.some((r) => r.key === k))
     .map((k, i) => { const z = Object.entries(WMOVES[k].mus ?? {}); return { k, s: z.reduce((t, [n, v]) => t + v * (heat[n] ?? 0), 0) / Math.max(1, z.reduce((t, [, v]) => t + v, 0)) + i * 0.001 } })
     .sort((a, b) => a.s - b.s).slice(0, 3).map((x) => x.k)
 
@@ -430,7 +431,7 @@ function Moves({ w, level, setMoves, setMove, onOpts }: { w: Wod; level: Level; 
 function AddMove({ onPick, suggest }: { onPick: (k: string) => void; suggest: string[] }) {
   const [q, setQ] = useState('')
   const [foc, setFoc] = useState(false)
-  const hits = q.trim().length < 2 ? [] : MOVE_OPTS.concat(Object.values(WMOVES).filter((m) => m.key !== 'rest' && !MOVE_OPTS.includes(m))).filter((m) => fold(`${m.fr} ${m.en} ${m.key}`).includes(fold(q.trim()))).slice(0, 6)
+  const hits = q.trim().length < 2 ? [] : MOVE_OPTS.concat(Object.values(WMOVES).filter((m) => m.key !== 'rest' && !MOVE_OPTS.includes(m))).filter((m) => fold(`${m.fr} ${m.en} ${m.key}`).includes(fold(q.trim()))).sort((a, b) => Number(wodDoable(b)) - Number(wodDoable(a))).slice(0, 6)
   const pick = (k: string) => { onPick(k); setQ('') }
   return (
     <div className={`wc-add${foc ? ' foc' : ''}`}>
@@ -439,7 +440,7 @@ function AddMove({ onPick, suggest }: { onPick: (k: string) => void; suggest: st
         onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) pick(hits[0].key); if (e.key === 'Escape') setQ('') }} />
       <div className="chips">{!q && suggest.map((k) => <button key={k} className="fc" onClick={() => pick(k)}>{WMOVES[k].fr}</button>)}</div>
       <div className={`res${q.trim().length >= 2 ? ' on' : ''}`}>
-        {hits.map((m) => <button key={m.key} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m.key)}>{m.img ? <img src={m.img} alt="" /> : <span className="ph"><Ic n="dumb" s={16} c="var(--muted)" /></span>}<span><b>{m.fr}</b><small>{m.en}{m.rx ? ` · RX ${fmtKg(m.rx)}` : ''}</small></span></button>)}
+        {hits.map((m) => <button key={m.key} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m.key)}>{m.img ? <img src={m.img} alt="" /> : <span className="ph"><Ic n="dumb" s={16} c="var(--muted)" /></span>}<span><b>{m.fr}</b><small>{wodDoable(m) ? '' : 'Pas dans ton matériel · '}{m.en}{m.rx ? ` · RX ${fmtKg(m.rx)}` : ''}</small></span></button>)}
         {q.trim().length >= 2 && !hits.length && <span className="muted small" style={{ padding: 12 }}>Aucun mouvement trouvé.</span>}
       </div>
     </div>

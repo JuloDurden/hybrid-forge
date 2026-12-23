@@ -1,3 +1,4 @@
+import { doable } from './prefs'
 import { readJson, readJsonWithSha, writeJson, type RepoConfig } from './github'
 
 export interface GarminRef {
@@ -90,7 +91,8 @@ export async function loadLibraryData(c: RepoConfig) {
     readJsonWithSha<Overrides>(c, OVERRIDES_PATH, EMPTY_OVERRIDES),
     readJsonWithSha<Movement[]>(c, CUSTOM_PATH, []),
   ])
-  const lib = [...custom.data, ...base]
+  // « mon matériel » suit les réglages
+  const lib = [...custom.data, ...base].map((m) => { const mine = doable(m); return mine === m.mine ? m : { ...m, mine } })
   return {
     lib, garmin, garminFr, history,
     overrides: { ...EMPTY_OVERRIDES, ...ov.data }, sha: ov.sha,

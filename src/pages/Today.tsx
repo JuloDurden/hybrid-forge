@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { pref } from '../lib/prefs'
 import { addDays, isoDay, parseDay, type AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { modelOf, topZones, type Model, type PItem, type Step, type Vis } from '../lib/play'
@@ -82,7 +83,7 @@ const RPE = [['Facile', 4], ['Juste bien', 6], ['Dur', 8]] as const
 
 function useWakeLock(on: boolean) {
   useEffect(() => {
-    if (!on) return
+    if (!on || pref('nowake')) return
     let lock: { release: () => Promise<void> } | null = null, off = false
     const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
     const ask = () => { if (document.visibilityState === 'visible') nav.wakeLock?.request('screen').then((l) => { if (off) l.release().catch(() => {}); else lock = l }).catch(() => {}) }
@@ -257,10 +258,10 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
 
   const lasts = model.parts.flatMap((q) => q.items).filter((y) => y.it.key).map((y) => ({ y, l: lastOf(y.it.key!) })).filter((o) => o.l).slice(0, H < 860 ? 2 : 4)
   const note = x.note ?? (x.adapted?.length ? 'Adaptée à la rééducation en cours.' : null)
-  const w965 = x.activity ? null : x.date > today ? ((ctx.st.sendMode ?? 'day') === 'day' ? 'Part sur la 965 la veille au soir' : 'Part sur la 965 le dimanche d\'avant') : x.date === today ? 'Déjà sur ta 965' : null
+  const w965 = x.activity || ctx.st.sendMode === 'off' ? null : x.date > today ? ((ctx.st.sendMode ?? 'day') === 'day' ? 'Part sur la 965 la veille au soir' : 'Part sur la 965 le dimanche d\'avant') : x.date === today ? 'Déjà sur ta 965' : null
   const go1 = resumable ? 'Reprendre' : saved?.done || x.activity ? 'Refaire' : 'Commencer'
   const strip = <Strip list={ctx.all} cur={cur} today={today} onPick={(u) => { setPickId(u); setPart(null) }} />
-  const qk = quick && <span className="sd-qk"><Ic n="bolt" s={15} c="var(--or2)" />{cap(quick[0])} {quick[1]} sur {targetOn(reps, today)}</span>
+  const qk = quick && <span className="sd-qk"><Ic n="bolt" s={15} c="var(--or2)" />{cap(quick[0])} {quick[1]} sur {targetOn(reps, today, quick[0])}</span>
 
   return (
     <div className={cls('mb-root', 'sd', `mb-${L0.kind}`, !desk && 'mb-dev', port && 'mb-port', run ? 'mb-play' : 'mb-pick', run?.done && 'mb-over', run && !R.ht.height && 'sd-noht', L0.H > H && 'mb-scroll')}>

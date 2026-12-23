@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { calm as noMotion } from '../lib/prefs'
 import type { AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { demoOf } from '../lib/play'
@@ -68,7 +69,7 @@ function Cloud({ pts, moving }: { pts: Dot[]; moving: { current: boolean } }) {
     if (s.to === pts) { draw(); return }
     s.from = lerp(s.from, s.to, s.t); s.to = pts; s.t = 0; moving.current = true
     let t0 = 0, r = 0
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const calm = noMotion()
     const f = (now: number) => { t0 = t0 || now; s.t = calm ? 1 : Math.min(1, (now - t0) / 1150); draw(); if (s.t < 1) r = requestAnimationFrame(f); else moving.current = false }
     draw(); r = requestAnimationFrame(f)
     return () => cancelAnimationFrame(r)
@@ -111,8 +112,8 @@ function texts(E: Engine, db: StatsDB, s: Sel, wkm?: boolean) {
       bigs = [...(d > 1 ? [[`${Math.round(l[1])} kg`, `1RM estimé, ${dd(l[0])}`], [`+${Math.round(d)} kg`, `depuis le ${dd(L[0][0])}`]] : [[`${x[0]} × ${f1(x[1])} kg`, `dernière séance, ${dd(l[0])}`]]) as [string, string][], [`${Math.round(Math.max(...L.map((y) => y[1])))} kg`, '1RM estimé, au plus haut']]
     }
   } else if (s.v === 'q') {
-    const ks = new Set(Q.all.map((q) => q[3])), n = s.q !== 'all' ? E.nameQ(s.q).toLowerCase() : ks.size === 1 ? E.nameQ([...ks][0]).toLowerCase() : 'reps', g = E.goalOn(NOW)
-    title = s.q === 'all' ? 'Chaque passage, à son heure' : E.nameQ(s.q); sub = wkm ? `En haut, l’heure de chaque passage. En bas, le total de la semaine face à ${7 - db.off.length} jours à ${g}.` : 'En haut, l’heure de chaque passage. En bas, le total du jour face à l’objectif.'
+    const ks = Q.ks, n = s.q !== 'all' ? E.nameQ(s.q).toLowerCase() : ks.size === 1 ? E.nameQ([...ks][0]).toLowerCase() : 'reps', g = Q.gk == null ? null : E.goalOn(NOW, Q.gk)
+    title = s.q === 'all' ? 'Chaque passage, à son heure' : E.nameQ(s.q); sub = `En haut, l’heure de chaque passage. En bas, le total ${wkm ? 'de la semaine' : 'du jour'}${g == null ? ', tous mouvements confondus.' : wkm ? ` face à ${7 - db.off.length} jours à ${g}.` : ' face à l’objectif.'}`
     if (Q.tot) bigs = [[nf(Q.tot), `${n} sur la période`], [String(Q.L.length), Q.L.length > 1 ? 'passages' : 'passage']]
   } else {
     const Z = E.sameHeart(R), n = RM[s.c === 'x' ? 'pc' : s.c]; title = s.c === 'x' ? 'Allure à cœur égal' : n.n; sub = CDS[s.c]

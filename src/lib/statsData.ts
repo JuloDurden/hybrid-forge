@@ -1,8 +1,9 @@
 import { categorize, isoDay, type AppData } from './data'
+import { currentGear } from './prefs'
 import { readJson, type RepoConfig } from './github'
 import type { ExerciseHistory } from './library'
 import { calendars, EMPTY, instanceJob, loadState, type Instance, type PlanState } from './plans'
-import { EMPTY_REPS, loadReps, moveOfGarmin, offDaysOf, REP_MOVES, type RepsFile } from './reps'
+import { EMPTY_REPS, loadReps, moveOfGarmin, offDaysOf, proposed, REP_MOVES, type RepsFile } from './reps'
 import type { Lift, Move, Pass, Run, StatsDB } from './stats'
 
 /** Prépare les données de la page Statistiques : un index par jour depuis la première activité. */
@@ -65,16 +66,18 @@ export function buildStatsDB(data: AppData, x: StatsExtra, now = new Date()): St
   const sq: StatsDB['sq'] = []
   for (const [key, h] of Object.entries(x.hist)) {
     const [c, e] = key.split('/'), k = moveOfGarmin(c, e)
-    if (k === 'autres' || first[k] == null) continue
+    if (x.reps.countSessions === false || k === 'autres' || first[k] == null) continue
     for (const s of h.sessions) {
       const i = ix(s.date), r = s.sets.reduce((t, y) => t + (y[0] ?? 0), 0)
       if (r && i >= first[k] && i < n && ['strength', 'wod'].includes(kind.get(String(s.activityId)) ?? '')) sq.push([i, r, k])
     }
   }
   const used = new Set([...q.map((p) => p[3]), ...man.map((p) => p[2])])
-  const moves = ['pompes', 'squats', 'pont', 'fentes', 'burpees', 'situps', 'autres'].filter((k) => !['situps', 'autres'].includes(k) || used.has(k)).map((k): [string, string] => [k, REP_MOVES.find((m) => m.id === k)!.label])
-  const hs = [...(x.reps.history ?? [])].sort((a, b) => a.from.localeCompare(b.from)).map((h): [number, number] => [ix(h.from), h.target])
-  const goals: [number, number][] = hs.length ? hs : [[0, x.reps.target]]
+  const moves = ['pompes', 'squats', 'pont', 'fentes', 'burpees', 'situps', 'autres'].filter((k) => used.has(k) || proposed(x.reps).some((m) => m.id === k)).map((k): [string, string] => [k, REP_MOVES.find((m) => m.id === k)!.label])
+  // objectifs datés : le général, puis ceux propres à un mouvement
+  const dated = (m?: string) => (x.reps.history ?? []).filter((h) => h.move === m).sort((a, b) => a.from.localeCompare(b.from)).map((h): [number, number] => [ix(h.from), h.target])
+  const goals: StatsDB['goals'] = { '': [[-1e6, x.reps.target], ...dated()] }
+  for (const m of REP_MOVES) { const g = dated(m.id); if (g.length) goals[m.id] = g }
 
   // ---- plan : prochaine fois de chaque mouvement, fin du plan, retour de la course
   let inst: Instance[] = [], planEnd: number | null = null
@@ -102,5 +105,5 @@ export function buildStatsDB(data: AppData, x: StatsExtra, now = new Date()): St
     const nx = coming.find((y) => l.keys.includes(y[0]))
     mv[l.id] = { n: l.n, vis: l.vis, db: l.db, one: l.one, pull: l.pull, s: [...by.values()].sort((a, b) => a[0] - b[0]), next: nx ? [nx[2], nx[1]] : null }
   }
-  return { d0, n, cat, wkm, q, man, sq, qs, moves, goals, off: offDaysOf(x.reps).map((d) => (d + 6) % 7), runs, mv, planEnd, nextRun: run ? ix(run.date) : null }
+  return { d0, n, cat, wkm, q, man, sq, qs, moves, goals, off: offDaysOf(x.reps).map((d) => (d + 6) % 7), runs, mv, dbMax: currentGear().dbMax, planEnd, nextRun: run ? ix(run.date) : null }
 }

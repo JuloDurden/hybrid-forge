@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { AdviceViz, DoctorSummary } from '../components/HealthViz'
 import { Ic, Modal, type IconName } from '../components/ui'
 import type { AppData } from '../lib/data'
-import { readJson, readJsonWithSha, writeJson, type RepoConfig } from '../lib/github'
+import { readJsonWithSha, writeJson, type RepoConfig } from '../lib/github'
 import { advise, buildHealth, DEFAULT_FOLLOW, FOLLOW_PATH, PERIODS, track, type Act, type Advice, type Fig, type Follow, type P } from '../lib/health'
 import { applyLight } from '../lib/plans'
 import { loadFeel, type Feel } from '../lib/sessions'
@@ -162,10 +162,4 @@ function AdviceCard({ c, i, h, data, followed, onAct, wait }: { c: Advice; i: nu
       </div>
     </section>
   )
-}
-
-/** Pesées : celles de Garmin et celles saisies dans l'app. */
-export async function loadWeights(c: RepoConfig) {
-  const [g, m] = await Promise.all([readJson<Record<string, { kg: number }>>(c, 'data/health/weight.json', {}), readJsonWithSha<Record<string, { kg: number }>>(c, 'data/health/weight_manual.json', {})])
-  return { all: Object.entries({ ...g, ...m.data }).map(([d, x]) => ({ d, kg: x.kg })).sort((a, b) => a.d.localeCompare(b.d)), manual: m.data, sha: m.sha }
 }

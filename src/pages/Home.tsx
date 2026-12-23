@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { recoveryLabel, addDays, categorize, isoDay, mondayOf, parseDay, type Activity, type AppData, type Category } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
-import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, streak, targetOn, type RepsFile } from '../lib/reps'
+import { combine, daySuccess, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, streak, targetOn, type RepsFile } from '../lib/reps'
 import { doneFor, fmtDone, sessionImage, sessionParts } from '../lib/sessionModel'
 import { usePlan, type PlanCtx } from '../lib/usePlan'
 import type { Instance, Kind } from '../lib/plans'
@@ -153,9 +153,8 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
   const [watch, setWatch] = useState<Record<string, Record<string, number>>>({})
   useEffect(() => { loadReps(config).then((r) => { const f = { ...EMPTY_REPS, ...r.data }; setReps(f); return loadWatchReps(config, data, isoDay(addDays(new Date(), -30)), f).then(setWatch) }).catch(() => {}) }, [config, data])
   const both = combine(reps, watch)
-  const target = targetOn(reps, today)
   const qMoves = [...new Set([...(reps.watchMoves ?? []), ...Object.keys(both.log[today] ?? {})])].filter((k) => k !== 'autres')
-  const qToday = qMoves.map((k) => ({ k, label: REP_MOVES.find((m) => m.id === k)?.label ?? k, n: both.log[today]?.[k] ?? 0, s: (watch as { session?: Record<string, Record<string, number>> }).session?.[today]?.[k] ?? 0 }))
+  const qToday = qMoves.map((k) => ({ k, label: REP_MOVES.find((m) => m.id === k)?.label ?? k, t: targetOn(reps, today, k), n: both.log[today]?.[k] ?? 0, s: (watch as { session?: Record<string, Record<string, number>> }).session?.[today]?.[k] ?? 0 }))
   const qStreak = streak(both, new Date())
   const offToday = isOff(reps, today)
 
@@ -225,7 +224,8 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
             {qToday.slice(0, 3).map((q) => (
               <div key={q.k} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <RingG pct={q.n / target} size={qToday.length > 1 ? 80 : 110} color="#FFFFFF" track="rgba(0,0,0,0.25)" label={`${q.label} ${q.n} sur ${target}`}><span style={{ fontSize: qToday.length > 1 ? 20 : 30, fontWeight: 600, lineHeight: 1 }}>{q.n}</span><span style={{ fontSize: 11, opacity: 0.85 }}>/ {target}</span></RingG>
+                <RingG pct={q.n / q.t} size={qToday.length > 1 ? 80 : 110} color="#FFFFFF" track="rgba(0,0,0,0.25)" label={`${q.label} ${q.n} sur ${q.t}`}><span style={{ fontSize: qToday.length > 1 ? 20 : 30, fontWeight: 600, lineHeight: 1 }}>{q.n}</span><span style={{ fontSize: 11, opacity: 0.85 }}>/ {q.t}</span></RingG>
+                {qToday.length > 1 && <span style={{ fontSize: 14, fontWeight: 600 }}>{q.label}</span>}
                 {qToday.length === 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ fontSize: 17, fontWeight: 600 }}>{q.label}</span><span style={{ fontSize: 12, opacity: 0.85 }}>{q.s ? `dont ${q.s} en séance` : 'via la 965'}</span></div>}
               </div>
             ))}
@@ -339,13 +339,13 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
           </div>
         )}
       </div>
-      <HomeModals config={config} modal={modal} close={close} data={data} today={today} week={week} qToday={qToday} target={target} qStreak={qStreak} reps={reps} both={both} weekInt={weekInt} inst={inst} walksToday={walksToday} />
+      <HomeModals config={config} modal={modal} close={close} data={data} today={today} week={week} qToday={qToday} qStreak={qStreak} reps={reps} both={both} weekInt={weekInt} inst={inst} walksToday={walksToday} />
     </>
   )
 }
 
-function HomeModals({ config, modal, close, data, today, week, qToday, target, qStreak, both, weekInt, inst, walksToday }: {
-  config: RepoConfig; modal: ModalKey; close: () => void; data: AppData; today: string; week: ReturnType<typeof useWeek>; qToday: { k: string; label: string; n: number; s: number }[]; target: number; qStreak: number; reps: RepsFile; both: RepsFile; weekInt: number; inst?: Instance; walksToday: number
+function HomeModals({ config, modal, close, data, today, week, qToday, qStreak, both, weekInt, inst, walksToday }: {
+  config: RepoConfig; modal: ModalKey; close: () => void; data: AppData; today: string; week: ReturnType<typeof useWeek>; qToday: { k: string; label: string; n: number; s: number; t: number }[]; qStreak: number; reps: RepsFile; both: RepsFile; weekInt: number; inst?: Instance; walksToday: number
 }) {
   const hd = data.health[today] ?? {}
   const intra = data.intraday?.date === today ? data.intraday : {}
@@ -355,7 +355,7 @@ function HomeModals({ config, modal, close, data, today, week, qToday, target, q
   const nowH = new Date().getHours()
   const peak = (intra.stress ?? []).reduce<{ t: string; v: number } | null>((m, x) => (!m || x.v > m.v ? x : m), null)
   const mon = mondayOf(parseDay(today))
-  const qWeek = Array.from({ length: 7 }, (_, k) => isoDay(addDays(mon, k))).map((d, k) => ({ d: 'LMMJVSD'[k], v: Object.values(both.log[d] ?? {}).reduce((a, b) => a + b, 0) }))
+  const qWeek = Array.from({ length: 7 }, (_, k) => isoDay(addDays(mon, k))).map((d, k) => ({ d: 'LMMJVSD'[k], v: Object.values(both.log[d] ?? {}).reduce((a, b) => a + b, 0), ok: daySuccess(both, d) }))
   const walkAct = (a: Activity) => categorize(a, data.profile?.activityRules) === 'walk'
   return (
     <>
@@ -408,10 +408,10 @@ function HomeModals({ config, modal, close, data, today, week, qToday, target, q
       </Modal>
       <Modal open={modal === 'quick'} onClose={close} title="Quickies" icon="bolt" color={ACC.forme}>
         {qToday.map((q) => (
-          <MCard key={q.k}><div style={{ display: 'flex', alignItems: 'center', gap: 16 }}><RingG pct={q.n / target} size={110} color="#ED4F01" label={`${q.label} ${q.n} sur ${target}`}><span style={{ fontSize: 28, fontWeight: 600, lineHeight: 1 }}>{q.n}</span><span className="small muted">/ {target}</span></RingG><div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ fontSize: 20, fontWeight: 600 }}>{q.label}</span><span className="small muted">{q.s ? `dont ${q.s} faites en séance` : 'Comptées par la 965'}</span></div></div></MCard>
+          <MCard key={q.k}><div style={{ display: 'flex', alignItems: 'center', gap: 16 }}><RingG pct={q.n / q.t} size={110} color="#ED4F01" label={`${q.label} ${q.n} sur ${q.t}`}><span style={{ fontSize: 28, fontWeight: 600, lineHeight: 1 }}>{q.n}</span><span className="small muted">/ {q.t}</span></RingG><div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ fontSize: 20, fontWeight: 600 }}>{q.label}</span><span className="small muted">{q.s ? `dont ${q.s} faites en séance` : 'Comptées par la 965'}</span></div></div></MCard>
         ))}
-        <MCard><span className="hf-lab">Cette semaine</span><div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', height: 130 }}>{qWeek.map((x, k) => <div key={k} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}><span className="small muted">{x.v || ''}</span><span className="hf-grow" style={{ width: '100%', height: Math.max(6, Math.min(100, x.v * 0.6)), borderRadius: 6, background: x.v >= target ? '#ED4F01' : x.v ? '#FF8B2B' : 'var(--surface-2)' }} /><span className="small muted">{x.d}</span></div>)}</div></MCard>
-        <MCard><span className="hf-lab">Suivi</span><MRow a="Série en cours" b={`${qStreak} jour${qStreak > 1 ? 's' : ''}`} c="var(--lime)" /><MRow a="Objectif par mouvement" b={target} /></MCard>
+        <MCard><span className="hf-lab">Cette semaine</span><div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', height: 130 }}>{qWeek.map((x, k) => <div key={k} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}><span className="small muted">{x.v || ''}</span><span className="hf-grow" style={{ width: '100%', height: Math.max(6, Math.min(100, x.v * 0.6)), borderRadius: 6, background: x.ok ? '#ED4F01' : x.v ? '#FF8B2B' : 'var(--surface-2)' }} /><span className="small muted">{x.d}</span></div>)}</div></MCard>
+        <MCard><span className="hf-lab">Suivi</span><MRow a="Série en cours" b={`${qStreak} jour${qStreak > 1 ? 's' : ''}`} c="var(--lime)" />{qToday.map((q) => <MRow key={q.k} a={`Objectif, ${q.label.toLowerCase()}`} b={q.t} />)}</MCard>
         <div className="hf-old" style={{ padding: 0 }}><RepsCard config={config} data={data} /></div>
       </Modal>
       <Modal open={modal === 'energie'} onClose={close} title="Énergie" icon="flame" color={ACC.energie}>

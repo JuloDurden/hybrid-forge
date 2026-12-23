@@ -19,7 +19,7 @@ const TOOLS: { to: string; label: string; icon: IconName }[] = [
 
 export type SyncState = { state: 'idle' | 'run' | 'ok' | 'err'; msg?: string }
 
-export function Layout({ route, syncedAt, onSync, sync = { state: 'idle' }, children }: { route: string; syncedAt?: string; onSync?: () => void; sync?: SyncState; children: ReactNode }) {
+export function Layout({ route, syncedAt, onSync, sync = { state: 'idle' }, who, children }: { route: string; syncedAt?: string; onSync?: () => void; sync?: SyncState; who?: ReactNode; children: ReactNode }) {
   const [mode, toggle] = useTheme()
   return (
     <div className="hf-shell">
@@ -47,7 +47,7 @@ export function Layout({ route, syncedAt, onSync, sync = { state: 'idle' }, chil
           <button className="hf-toggle" onClick={toggle} aria-label={mode === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}>
             <span className="k"><Ic n={mode === 'dark' ? 'moon' : 'sun'} s={14} c="#fff" /></span>
           </button>
-          <span className="hf-avatar" aria-hidden="true">J</span>
+          {who ?? <span className="hf-avatar" aria-hidden="true">J</span>}
         </header>
         {children}
       </div>
