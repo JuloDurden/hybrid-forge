@@ -44,8 +44,8 @@ export function Journal({ config, data, initial }: { config: RepoConfig; data: A
   }, [config, data])
 
   if (initial) {
-    const s = all.find((x) => x.activities.some((a) => String(a.id) === initial))
-    if (s) return <SessionStats key={initial} config={config} data={data} s={s} all={all} plan={plan} />
+    const [aid, focus] = initial.split('~'), s = all.find((x) => x.activities.some((a) => String(a.id) === aid))
+    if (s) return <SessionStats key={initial} config={config} data={data} s={s} all={all} plan={plan} focus={focus} />
   }
   return <Overview config={config} data={data} all={all} plan={plan} />
 }
@@ -243,19 +243,20 @@ function Row({ s, config, i }: { s: Session; config: RepoConfig; i: number }) {
   const ref = useRef<HTMLAnchorElement>(null)
   // courbe chargée seulement quand la ligne devient visible (et seulement pour les séances qui ont des détails synchronisés)
   useEffect(() => {
-    if (!ref.current || s.start < DETAILS_SINCE || s.category === 'quick') return
+    if (!ref.current || s.start < DETAILS_SINCE) return
     let on = true
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return
       io.disconnect()
-      loadDetails(config, a.id).then((d) => on && setHr((d?.series.hr ?? []).filter((x): x is number => !!x)))
+      // les passages d'une journée de quickies se suivent sur une même courbe
+      Promise.all((s.category === 'quick' ? s.activities : [a]).map((x) => loadDetails(config, x.id))).then((L) => on && setHr(L.flatMap((d) => (d?.series.hr ?? []).filter((x): x is number => !!x))))
     }, { rootMargin: '200px' })
     io.observe(ref.current)
     return () => { on = false; io.disconnect() }
-  }, [config, a.id, s.start, s.category])
+  }, [config, a, s])
   const d = parseDay(s.start)
   const [l] = te(a)
-  const sub = s.category === 'walk' ? (a.distanceM ? `${dec(a.distanceM / 1000, 2)} km` : 'Marche') : s.category === 'quick' ? `${s.activities.length} passage${s.activities.length > 1 ? 's' : ''} : ${quickText(s.activities)}` : k + (s.activities.length > 1 ? ` · ${s.activities.length} blocs` : '')
+  const sub = s.category === 'walk' ? (a.distanceM ? `${dec(a.distanceM / 1000, 2)} km` : 'Marche') : s.category === 'quick' ? quickText(s.activities) : k + (s.activities.length > 1 ? ` · ${s.activities.length} blocs` : '')
   const hrL = s.activities.filter((x) => x.avgHR), hrAvg = s.category === 'quick' && hrL.length ? Math.round(hrL.reduce((t, x) => t + x.avgHR!, 0) / hrL.length) : hrL[0]?.avgHR
   return (
     <a ref={ref} className="jr-row" href={`#seances/${a.id}`} style={{ animationDelay: `${Math.min(i, 14) * 30}ms` }}>

@@ -14,7 +14,7 @@ import { maxLoads } from './prefs'
 export type Rule = 'sync' | 'watch' | 'fcmax' | 'loads' | 'gear' | 'acts' | 'health' | 'weight' | 'week' | 'healthfit' | 'token'
 export const RULES: Record<Rule, string> = { sync: 'Synchro', watch: 'Envoi à la montre', fcmax: 'FC max', loads: 'Charges et reps', gear: 'Matériel', acts: 'Activités', health: 'Santé', weight: 'Poids', week: 'Semaine d’entraînement', healthfit: 'HealthFit', token: 'Jeton' }
 export interface Suspect { activityId: number; key: string; date: string; from: number; to: number; what: 'kg' | 'reps' }
-export interface Alert { id: string; rule: Rule; t: string; x: string; href: string; fix?: Suspect }
+export interface Alert { id: string; rule: Rule; t: string; x: string; href: string; fix?: Suspect; sec?: string } // sec : rubrique des réglages concernée
 type Hist = Record<string, ExerciseHistory>
 type Job = { key: string; hash: string; date: string; job?: { name?: string } }
 export interface AlertInput { data: AppData; hist: Hist; weights: { d: string; kg: number }[]; plan: PlanState; schedule: { mode?: string; jobs?: Job[] }; sent: Record<string, { hash: string; date: string }>; runFailed: boolean; names?: Record<string, string>; tokenExp?: string; now?: Date }
@@ -56,7 +56,8 @@ export function suspects(hist: Hist, now = new Date()): Suspect[] {
 }
 
 export function buildAlerts(x: AlertInput): Alert[] {
-  const now = x.now ?? new Date(), today = isoDay(now), h = now.getHours(), { data } = x, out: Alert[] = [], add = (rule: Rule, id: string, t: string, txt: string, href: string, fix?: Suspect) => out.push({ rule, id: `${rule}:${id}`, t, x: txt, href, fix })
+  const now = x.now ?? new Date(), today = isoDay(now), h = now.getHours(), { data } = x, out: Alert[] = [], add = (rule: Rule, id: string, t: string, txt: string, href: string, fix?: Suspect, sec?: string) => out.push({ rule, id: `${rule}:${id}`, t, x: txt, href, fix, sec })
+  const at_ = (id: number, key: string) => `#seances/${id}~${key}` // ouvre la séance, sur la série concernée
   const acts = data.activities.filter((a) => a.source !== 'app'), since = (n: number) => isoDay(addDays(now, -n)), ath = data.profile?.athlete, cons = data.profile?.constraints
 
   // ---- synchro
@@ -79,13 +80,13 @@ export function buildAlerts(x: AlertInput): Alert[] {
   if (pk && ath?.hrMax && pk.maxHR! > ath.hrMax) add('fcmax', String(pk.maxHR), `FC max : ${Math.round(pk.maxHR!)} relevée, ${ath.hrMax} réglée`, `« ${pk.name} », le ${day(pk.start.slice(0, 10))}. Tes zones partent de cette valeur.`, '#reglages/prof')
 
   // ---- charges et reps
-  for (const s of suspects(x.hist, now).slice(0, 8)) add('loads', `${s.activityId}-${s.key}-${s.from}`, s.what === 'kg' ? `Charge douteuse : ${f1(s.from)} kg` : `Reps douteuses : ${s.from}`, `${x.names?.[s.key] ?? lift(s.key)}, le ${day(s.date)}. ${s.what === 'kg' ? `D’habitude autour de ${f1(s.to)} kg.` : `Les autres séries tournent autour de ${s.to}.`}`, '#reglages/don', s)
+  for (const s of suspects(x.hist, now).slice(0, 8)) add('loads', `${s.activityId}-${s.key}-${s.from}`, s.what === 'kg' ? `Charge douteuse : ${f1(s.from)} kg` : `Reps douteuses : ${s.from}`, `${x.names?.[s.key] ?? lift(s.key)}, le ${day(s.date)}. ${s.what === 'kg' ? `D’habitude autour de ${f1(s.to)} kg.` : `Les autres séries tournent autour de ${s.to}.`}`, at_(s.activityId, s.key), s, 'don')
 
   // ---- charges au-delà de ce que le matériel permet
   const g = maxLoads(), over = (rx: RegExp, max: number, id: string, t: string) => {
-    const b = { kg: 0, d: '' }
-    if (max) for (const [k, e] of Object.entries(x.hist)) if (rx.test(k)) for (const s of e.sessions) if (s.date >= since(365)) for (const y of s.sets) if (y[1] && y[1] <= max * 1.35 && y[1] > b.kg) { b.kg = y[1]; b.d = s.date }
-    if (b.kg > max) add('gear', `${id}-${b.kg}`, `${t} : ${f1(b.kg)} kg notés, ${f1(max)} possibles`, `Le ${day(b.d)}. Il manque un poids dans ton inventaire, ou la série est à corriger.`, '#reglages/mat')
+    const b = { kg: 0, d: '', a: 0, k: '' }
+    if (max) for (const [k, e] of Object.entries(x.hist)) if (rx.test(k)) for (const s of e.sessions) if (s.date >= since(365)) for (const y of s.sets) if (y[1] && y[1] <= max * 1.35 && y[1] > b.kg) { b.kg = y[1]; b.d = s.date; b.a = s.activityId; b.k = k }
+    if (b.kg > max) add('gear', `${id}-${b.kg}`, `${t} : ${f1(b.kg)} kg notés, ${f1(max)} possibles`, `${x.names?.[b.k] ?? lift(b.k)}, le ${day(b.d)}. Corrige la série, ou ajoute le poids manquant dans Réglages, Matériel.`, at_(b.a, b.k), undefined, 'mat')
   }
   over(/DUMBB?ELL/, g.db, 'db', 'Haltères')
   over(/BARBELL|DEADLIFT$|BACK_SQUAT|MILITARY_PRESS/, g.bar, 'bar', 'Barre')

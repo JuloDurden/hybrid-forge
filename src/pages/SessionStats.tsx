@@ -29,9 +29,27 @@ const clock = (s: number) => { s = Math.round(s); return s >= 3600 ? `${Math.flo
 const pace = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 const dec = (n: number, d = 1) => n.toFixed(d).replace('.', ',')
 
-export function SessionStats({ config, data, s, all, plan }: { config: RepoConfig; data: AppData; s: Session; all: Session[]; plan: Instance[] }) {
+/** Met bout à bout les courbes des passages d'une journée de quickies. */
+function chain(L: (Details | null)[]): Details | null {
+  const ok = L.filter((d): d is Details => !!d?.series?.t?.length)
+  if (!ok.length) return null
+  const out: Record<string, (number | null)[]> = {}
+  let off = 0
+  for (const d of ok) {
+    const t = d.series.t as number[], n = t.length
+    for (const k of new Set([...Object.keys(out), ...Object.keys(d.series)])) { const v = (d.series as Record<string, (number | null)[] | undefined>)[k]; out[k] = [...(out[k] ?? Array(out.t?.length ?? 0).fill(null)), ...(k === 't' ? t.map((x) => x + off) : v ?? Array(n).fill(null))] }
+    off = (out.t[out.t.length - 1] ?? 0) + 5
+  }
+  return { ...ok[0], series: out as Details['series'] }
+}
+
+export function SessionStats({ config, data, s, all, plan, focus }: { config: RepoConfig; data: AppData; s: Session; all: Session[]; plan: Instance[]; focus?: string }) {
   const rules = data.profile?.activityRules
-  const a = mainAct(s)
+  // une journée de quickies se lit comme une seule séance : moyenne, maximum et zones de tous ses passages
+  const a = useMemo(() => {
+    const m = mainAct(s), L = s.activities.filter((x) => x.avgHR)
+    return s.category !== 'quick' || !L.length ? m : { ...m, avgHR: Math.round(L.reduce((t, x) => t + x.avgHR!, 0) / L.length), maxHR: Math.max(...L.map((x) => x.maxHR ?? 0)), hrZonesS: [0, 1, 2, 3, 4].map((i) => L.reduce((t, x) => t + (x.hrZonesS?.[i] ?? 0), 0)) }
+  }, [s])
   const k = actOf(s)
   const col = ACT_COL[k]
   const hrMax = data.profile?.athlete.hrMax ?? 186
@@ -52,7 +70,7 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   const [note, setNote] = useState('')
 
   useEffect(() => {
-    if (s.start < DETAILS_SINCE) setDet(null); else loadDetails(config, a.id).then(setDet)
+    if (s.start < DETAILS_SINCE) setDet(null); else if (s.category === 'quick') Promise.all(s.activities.map((x) => loadDetails(config, x.id))).then((L) => setDet(chain(L))); else loadDetails(config, a.id).then(setDet)
     s.activities.filter((x) => x.source === 'garmin' && ['strength', 'wod', 'mobility', 'warmup', 'quick'].includes(categorize(x, rules)))
       .forEach((x) => loadSets(config, x.id).then((r) => setSets((m) => ({ ...m, [String(x.id)]: r }))).catch(() => {}))
     if (s.category === 'run') loadLaps(config, a.id).then(setLaps).catch(() => setLaps([]))
@@ -67,6 +85,9 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   }
 
   const allBlocks: Block[] = s.activities.flatMap((x) => blocks(sets[String(x.id)] ?? []).map((b) => ({ ...b, act: x })))
+  // arrivée depuis une alerte : la série à vérifier s'ouvre toute seule, une fois
+  const opened = useRef(false), hit = focus ? allBlocks.find((b) => b.key === focus) : null
+  useEffect(() => { if (hit && !opened.current) { opened.current = true; setFixB(hit) } }) // eslint-disable-line react-hooks/exhaustive-deps
   const nameOf = (key: string) => lib?.rev.get(key)?.name ?? lib?.fr[key] ?? (key === 'INCONNU' ? 'Exercice non identifié' : key.split('/')[1] === key.split('/')[0] ? CAT_FR[key.split('/')[0]] ?? key.split('/')[0].toLowerCase().replace(/_/g, ' ') : key.split('/')[1].toLowerCase().replace(/_/g, ' '))
   const inPlan = plan.find((x) => s.activities.some((y) => y.id === x.activity?.id))
   const isTrack = !!det?.track?.length
@@ -129,8 +150,8 @@ export function SessionStats({ config, data, s, all, plan }: { config: RepoConfi
   const strip: [string, string, string?][] = isTrack || s.category === 'run' || s.category === 'walk'
     ? [['Distance', dist ? dec(dist / 1000, 2) : '–', 'km'], ['Durée', clock(s.durationS)], ['Allure moyenne', dist ? pace(s.durationS / (dist / 1000)) : '–', '/km'], ['FC moyenne', String(a.avgHR ?? '–'), 'bpm'],
       ['Dénivelé', a.elevationGainM != null ? `+${Math.round(a.elevationGainM)}` : '–', a.elevLossM != null ? `/ −${Math.round(a.elevLossM)} m` : 'm'], ['Pas', a.steps ? fmtNum(a.steps) : '–', a.avgCadence ? `· ${Math.round(a.avgCadence)} pas/min` : ''], ['Calories', String(Math.round(sum((x) => x.calories))), 'kcal']]
-    : [['Durée', clock(s.durationS)], ['Temps actif', a.movingS ? clock(sum((x) => x.movingS ?? x.durationS)) : '–'], ['FC moyenne', String(quick ? Math.round(sum((x) => x.avgHR) / Math.max(1, s.activities.filter((x) => x.avgHR).length)) || '–' : a.avgHR ?? '–'), 'bpm'], ['Charge', String(Math.round(s.load) || '–')],
-      quick ? ['Passages', String(s.activities.length), `· ${Math.round(sum((x) => x.reps))} reps`] : ['Séries', String(a.sets ?? (allBlocks.reduce((p, b) => p + b.sets.length, 0) || '–')), a.reps ? `· ${a.reps} reps` : totReps ? `· ${totReps} reps` : ''], ['Calories', String(Math.round(sum((x) => x.calories))), 'kcal'],
+    : [['Durée', clock(s.durationS)], ['Temps actif', a.movingS ? clock(sum((x) => x.movingS ?? x.durationS)) : '–'], ['FC moyenne', String(a.avgHR ?? '–'), 'bpm'], ['Charge', String(Math.round(s.load) || '–')],
+      quick ? ['Reps', String(Math.round(sum((x) => x.reps)))] : ['Séries', String(a.sets ?? (allBlocks.reduce((p, b) => p + b.sets.length, 0) || '–')), a.reps ? `· ${a.reps} reps` : totReps ? `· ${totReps} reps` : ''], ['Calories', String(Math.round(sum((x) => x.calories))), 'kcal'],
       a.tempMin != null ? ['Température', `${Math.round(a.tempMin)}-${Math.round(a.tempMax ?? a.tempMin)}`, '°C'] : ['Volume', vol ? `${dec(vol / 1000)}` : '–', vol ? 't' : '']]
 
   // muscles (pondérés par le nombre de séries)

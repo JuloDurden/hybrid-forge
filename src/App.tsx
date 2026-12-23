@@ -96,7 +96,7 @@ export default function App() {
   } else if (effectiveRoute === 'stats') {
     content = <Stats config={config!} data={data} />
   } else if (effectiveRoute === 'seances') {
-    content = <Journal key={param ?? ''} config={config!} data={data} initial={param} />
+    content = <Journal key={param ?? ''} config={config!} data={data} initial={route.slice(8) || undefined} />
   } else if (effectiveRoute === 'plan') {
     content = <PlanPage key={param ?? ''} config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'wod') {

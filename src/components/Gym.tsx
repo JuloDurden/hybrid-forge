@@ -33,9 +33,12 @@ const ROOM: { k: string; n: string; x: string; use: string; g: string[] }[] = [
   { k: 'ball', n: 'Balle de massage', x: '', use: 'Points de tension : pied, fessier, épaule', g: ['balle'] },
   { k: 'swiss', n: 'Swiss ball', x: '', use: 'Gainage, ischios', g: ['swiss'] },
   { k: 'sand', n: 'Sandbag', x: '', use: 'Portés, cleans', g: ['sac'] },
+  { k: 'row', n: 'Rameur', x: 'À air, avec écran', use: 'Échauffement, intervalles, WOD', g: ['rameur'] },
+  { k: 'sled', n: 'Traîneau', x: 'À pousser ou à tirer, chargé de disques', use: 'Poussées, tirages, jambes sans impact', g: ['sled'] },
+  { k: 'grimp', n: 'Corde à grimper', x: 'Accrochée en hauteur', use: 'Montées de corde, tirage', g: ['grimpe'] },
+  { k: 'mach', n: 'Machine guidée', x: 'Développé assis, à pile de poids', use: 'Mouvements guidés, charge réglée à la goupille', g: ['machine'] },
   { k: 'rings', n: 'Anneaux', x: 'Accrochés au rack', use: 'Dips, rowing, muscle-up', g: ['anneaux'] },
 ]
-const PLAIN = ['machine', 'grimpe', 'sled', 'rameur'] // rien à montrer en 3D
 const SWATCH: [string, string][] = [[BLACK, 'noir'], ['#D7322F', 'rouge'], ['#2F6BDB', 'bleu'], ['#F2C230', 'jaune'], ['#34A853', 'vert'], ['#F4F4F2', 'blanc'], ['#7d8187', 'gris'], ['#4b4e53', 'fonte'], ['#7C3AED', 'violet'], ['#E2541B', 'orange']]
 const SUBS: [Sub, string][] = [['bar', 'Barre'], ['ez', 'Barre EZ'], ['db', 'Haltères'], ['kb', 'Kettlebells']]
 
@@ -136,8 +139,7 @@ function Room({ gear, set, lib, can, dark, open }: { gear: Gear; set: (q: Partia
       <button className="rg-bt" onClick={() => { own(r.g, false); setSel(null) }}>Je ne l’ai plus</button>
     </> : <>
       <div className="gy-n big"><b>{can.toLocaleString('fr-FR')}</b></div><div className="gy-g"><h3>mouvements faisables chez toi</h3><p>{state === 'ko' ? 'Retire ou ajoute un appareil avec les boutons.' : 'Touche un appareil pour tourner autour.'}{missing.length ? ' À côté, ce que tu n’as pas.' : ''}</p></div>
-      <div className="gy-ms">{state === 'ko' && ROOM.filter(has).map((q) => <button key={q.k} className="gy-tx on" onClick={() => own(q.g, false)}>{q.n}</button>)}{missing.map((q) => <button key={q.k} className="gy-th" aria-label={`Ajouter : ${q.n}`} onClick={() => { own(q.g, true); setSel(q.k) }}><i style={img(`room${q.k}`)} />{q.n}</button>)}
-        {PLAIN.map((id) => { const on = gear.own.includes(id); return <button key={id} className={cls('gy-tx', on && 'on')} aria-pressed={on} onClick={() => own([id], !on)}>{GEAR.find((g) => g.id === id)!.n}</button> })}</div>
+      <div className="gy-ms">{state === 'ko' && ROOM.filter(has).map((q) => <button key={q.k} className="gy-tx on" onClick={() => own(q.g, false)}>{q.n}</button>)}{missing.map((q) => <button key={q.k} className="gy-th" aria-label={`Ajouter : ${q.n}`} onClick={() => { own(q.g, true); setSel(q.k) }}><i style={img(`room${q.k}`)} />{q.n}</button>)}</div>
     </>}</div>
   </section>
 }

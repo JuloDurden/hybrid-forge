@@ -343,12 +343,12 @@ function Board({ config, data, sub, input, onWeigh, alerts, dismissed, onDismiss
     <div className="rg">
       <div className="rg-top"><h1 className="rg-h1">Réglages</h1><span className={cls('rg-nt', note && 'on', note && !['run', 'ok'].includes(note) && 'ko')} role="status">{note === 'run' ? 'Enregistrement…' : note === 'ok' ? <><Ic n="check" s={16} />Enregistré</> : note}</span></div>
       <div className="rg-gr">
-        <nav className="rg-ls" aria-label="Rubriques" ref={strip}><span className="rg-bk" style={{ transform: `translateY(${pos * 82}px)` }} />{SECS.map(([k, l]) => <a key={k} href={`#reglages/${k}`} className={cls(k === sec && 'on')} aria-current={k === sec ? 'page' : undefined}><span><Tr d={PATHS[k]} /></span><div><b>{l}</b><small>{val[k]}</small></div>{(alerts ?? []).some((a) => a.href === `#reglages/${k}`) && <i aria-label="à regarder" />}</a>)}</nav>
+        <nav className="rg-ls" aria-label="Rubriques" ref={strip}><span className="rg-bk" style={{ transform: `translateY(${pos * 82}px)` }} />{SECS.map(([k, l]) => <a key={k} href={`#reglages/${k}`} className={cls(k === sec && 'on')} aria-current={k === sec ? 'page' : undefined}><span><Tr d={PATHS[k]} /></span><div><b>{l}</b><small>{val[k]}</small></div>{(alerts ?? []).some((a) => a.sec === k || a.href === `#reglages/${k}`) && <i aria-label="à regarder" />}</a>)}</nav>
         <div className="rg-pn" key={sec} style={{ '--d': dir } as CSSProperties}>{panel()}</div>
         <aside className="rg-rt">
           <div className="mb-sdh"><Ic n="heart" s={16} />État de l’app</div>
           <h2>{!alerts ? 'Vérification…' : n ? `${pl(n, 'point')} à regarder` : 'Tout va bien'}</h2>
-          {(alerts ?? []).map((a) => <div className="rg-al" key={a.id}><i /><div><b>{a.t}</b><small>{a.x}</small><div>{a.href !== `#reglages/${sec}` && <a href={a.href}>Voir</a>}<button onClick={() => onDismiss(a.id)}>C’est normal</button></div></div></div>)}
+          {(alerts ?? []).map((a) => <div className="rg-al" key={a.id}><i /><div><b>{a.t}</b><small>{a.x}</small><div>{a.href !== `#reglages/${sec}` && <a href={a.href}>{a.href.startsWith('#seances/') ? 'Voir la séance' : 'Voir'}</a>}<button onClick={() => onDismiss(a.id)}>C’est normal</button></div></div></div>)}
           {alerts && <p className="rg-ok"><Ic n="check" s={15} />{n ? 'Rien d’autre à signaler : ' : ''}{calmRules.map((r) => RULES[r]).join(', ')}.</p>}
           {nd > 0 && <button className="rg-lk" onClick={onRestore}>Revoir {nd > 1 ? `les ${nd} points écartés` : 'le point écarté'}</button>}
           <div className="mb-sdh rg-mt2"><Ic n="star" s={16} />Ce que ça change</div>
