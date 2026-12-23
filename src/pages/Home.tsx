@@ -70,6 +70,25 @@ function WeekBars({ w, today, h = 200, scale = 1.5 }: { w: ReturnType<typeof use
   )
 }
 
+/** Un anneau par quickie, chacun face à son objectif ; le total de la journée au centre. */
+const QRING = ['#FFFFFF', '#FFD08A', '#4A1500']
+function QuickRings({ list }: { list: { k: string; label: string; n: number; t: number }[] }) {
+  // trois anneaux au plus : au-delà, les plus avancés
+  const L = list.length > 3 ? [...list].sort((a, b) => b.n / b.t - a.n / a.t).slice(0, 3) : list, S = 156, sw = [16, 16, 15, 13][L.length]
+  const [ref, { w, h }] = useSize<HTMLDivElement>(), size = Math.max(84, Math.min(S, w || S, h || S))
+  return (
+    <>
+      <div ref={ref} className="qk-ring"><div style={{ width: size, height: size }}>
+        <svg width={size} height={size} viewBox={`0 0 ${S} ${S}`} role="img" aria-label={L.map((q) => `${q.label} ${q.n} sur ${q.t}`).join(', ')}>
+          {L.map((q, i) => { const r = S / 2 - sw / 2 - 1 - i * (sw + 4), c = 2 * Math.PI * r; return <g key={q.k} fill="none" strokeWidth={sw}><circle cx={S / 2} cy={S / 2} r={r} stroke="rgba(60,16,0,.26)" />{q.n > 0 && <circle className="v" cx={S / 2} cy={S / 2} r={r} stroke={QRING[i]} strokeLinecap="round" strokeDasharray={`${c * Math.min(1, q.n / q.t)} ${c}`} transform={`rotate(-90 ${S / 2} ${S / 2})`} style={{ ['--c' as string]: c, animationDelay: `${0.15 + i * 0.14}s` }} />}</g> })}
+        </svg>
+        <span><b style={{ fontSize: ((L.length < 3 ? 30 : 25) * size) / S }}>{list.reduce((t, q) => t + q.n, 0)}</b>{size > 110 && <small>reps</small>}</span>
+      </div></div>
+      <div className="qk-rows">{L.map((q, i) => <div key={q.k}><i style={{ background: QRING[i] }} /><span>{w > 0 && w < 200 ? q.label.split(' ')[0] : q.label}</span><b>{q.n}<small> / {q.t}</small></b>{q.n >= q.t && <Ic n="check" s={16} c="#fff" w={3} />}</div>)}</div>
+    </>
+  )
+}
+
 function Hypno({ lv, h, sw = 6 }: { lv: { s: string; e: string; l: keyof typeof STAGE; m: number }[]; h: number; sw?: number }) {
   const W = 300
   const rows: (keyof typeof STAGE)[] = ['awake', 'rem', 'light', 'deep']
@@ -221,17 +240,8 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
       <NotchCard notch="br" bg="var(--grad)" className="ondark" knob={{ label: 'Détail des quickies', color: '#FFFFFF', fg: '#ED4F01', onClick: () => setModal('quick') }} inner={{ padding: '22px 20px 24px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14, color: '#F9F9F9' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Ic n="bolt" s={18} c="#fff" /><strong style={{ fontSize: 16, flex: 1 }}>Quickies</strong>{qStreak > 0 && <span style={{ fontSize: 12, padding: '4px 10px', borderRadius: 999, background: 'rgba(0,0,0,0.22)' }}>série {qStreak} j</span>}</div>
         {offToday && !qToday.some((q) => q.n) ? <span style={{ fontSize: 15 }}>Jour off : récupération, ta série continue.</span> : (
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            {qToday.slice(0, 3).map((q) => (
-              <div key={q.k} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <RingG pct={q.n / q.t} size={qToday.length > 1 ? 80 : 110} color="#FFFFFF" track="rgba(0,0,0,0.25)" label={`${q.label} ${q.n} sur ${q.t}`}><span style={{ fontSize: qToday.length > 1 ? 20 : 30, fontWeight: 600, lineHeight: 1 }}>{q.n}</span><span style={{ fontSize: 11, opacity: 0.85 }}>/ {q.t}</span></RingG>
-                {qToday.length > 1 && <span style={{ fontSize: 14, fontWeight: 600 }}>{q.label}</span>}
-                {qToday.length === 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ fontSize: 17, fontWeight: 600 }}>{q.label}</span><span style={{ fontSize: 12, opacity: 0.85 }}>{q.s ? `dont ${q.s} en séance` : 'via la 965'}</span></div>}
-              </div>
-            ))}
-          </div>
+          <QuickRings list={qToday} />
         )}
-        <span style={{ fontSize: 12, opacity: 0.9, paddingTop: 10, marginRight: 56, borderTop: '1px solid rgba(255,255,255,0.2)', lineHeight: 1.35 }}>Comptés par la 965, plus les mêmes mouvements faits en séance.</span>
       </NotchCard>
     ),
     stress: (
