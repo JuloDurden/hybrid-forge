@@ -1,5 +1,5 @@
 import { categorize, isoDay, type AppData } from './data'
-import { currentGear } from './prefs'
+import { maxLoads } from './prefs'
 import { readJson, type RepoConfig } from './github'
 import type { ExerciseHistory } from './library'
 import { calendars, EMPTY, instanceJob, loadState, type Instance, type PlanState } from './plans'
@@ -105,5 +105,5 @@ export function buildStatsDB(data: AppData, x: StatsExtra, now = new Date()): St
     const nx = coming.find((y) => l.keys.includes(y[0]))
     mv[l.id] = { n: l.n, vis: l.vis, db: l.db, one: l.one, pull: l.pull, s: [...by.values()].sort((a, b) => a[0] - b[0]), next: nx ? [nx[2], nx[1]] : null }
   }
-  return { d0, n, cat, wkm, q, man, sq, qs, moves, goals, off: offDaysOf(x.reps).map((d) => (d + 6) % 7), runs, mv, dbMax: currentGear().dbMax, planEnd, nextRun: run ? ix(run.date) : null }
+  return { d0, n, cat, wkm, q, man, sq, qs, moves, goals, off: offDaysOf(x.reps).map((d) => (d + 6) % 7), runs, mv, dbMax: maxLoads().pair, planEnd, nextRun: run ? ix(run.date) : null }
 }

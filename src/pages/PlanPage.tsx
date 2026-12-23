@@ -325,7 +325,7 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
               <button className={`mv-row${open[it.id] ? ' on' : ''}`} onClick={() => setOpen({ ...open, [it.id]: !open[it.id] })} aria-expanded={!!open[it.id]}>
                 <span style={{ width: 24, height: 24, borderRadius: 12, background: ok === true ? 'var(--lime)' : ok === false ? '#FF8B2B' : 'var(--surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic n={ok === true ? 'check' : ok === false ? 'warn' : 'dash'} s={14} c={ok == null ? 'var(--muted)' : DARK} w={2.6} /></span>
                 <span style={{ fontWeight: 600, fontSize: 14 }}>{it.name}</span>
-                <span className="muted" style={{ fontSize: 14 }}>{it.dose}{it.load ? ` · ${it.load}` : ''}</span>
+                <span className="muted" style={{ fontSize: 14 }}>{it.dose}{it.load ? ` · ${it.load}` : ''}{it.mount ? ` (${it.mount})` : ''}</span>
                 <span style={{ fontWeight: 600, fontSize: 14, color: ok === false ? 'var(--or2)' : txt === 'non relevé' ? 'var(--muted)' : 'var(--text)' }}>{txt ?? ''}</span>
                 <span className="ch" style={{ display: 'flex' }}><Ic n="chev" s={16} c="var(--muted)" /></span>
               </button>

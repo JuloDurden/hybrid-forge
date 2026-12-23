@@ -1,5 +1,6 @@
 import raw from '../data/wods.json'
 import { readJsonWithSha, writeJson, type RepoConfig } from './github'
+import { snapLoad } from './prefs'
 import { fitToDuration, PROTOCOLS, TRANSITION_S } from './mobility'
 
 // ---------- Types ----------
@@ -108,7 +109,7 @@ export function resolveMove(m: WodMove, level: Level, schemeReps: number | null)
       load = rx != null && mine != null ? Math.min(rx, mine) : (mine ?? rx)
     }
   }
-  return { key: def.key, def, amount, load, swapped, note: m.note }
+  return { key: def.key, def, amount, load: snapLoad(def.key, def.load, load), swapped, note: m.note }
 }
 
 /** Tous les mouvements concrets d'un tour (ou du tour i pour un schéma 21-15-9). */
@@ -338,7 +339,7 @@ export function skillSteps(w: Wod): GStep[] {
   if (!w.skill) return []
   const d = WMOVES[w.skill.key]
   if (!d) return []
-  const r: ResolvedMove = { key: d.key, def: d, amount: w.skill.reps, load: w.skill.load ?? null }
+  const r: ResolvedMove = { key: d.key, def: d, amount: w.skill.reps, load: snapLoad(d.key, d.load, w.skill.load ?? null) }
   return [{ t: 'rep', n: w.skill.sets, steps: [{ ...exStep(r), note: `Skill · ${exStep(r).note}` }, { t: 'rest', sec: 90 }] }]
 }
 

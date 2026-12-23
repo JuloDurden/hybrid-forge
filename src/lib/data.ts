@@ -131,7 +131,7 @@ export interface Macrocycle {
 export interface Profile {
   athlete: { firstName: string; hrMax: number; birthYear?: number; heightCm?: number; weightKg?: number; photo?: string; stepsGoal?: number | null; stepsFrom?: string }
   constraints?: { sessionsPerWeekMax: number; sessionMinutesMax: number; trainingDays: string[]; weeklyVolumeIncreaseMaxPct?: number; noHeavyLegsHoursBeforeLongRun?: number }
-  gear?: Gear
+  gear?: Partial<Gear>
   goals: Goal[]
   macrocycles: Macrocycle[]
   activityRules: {

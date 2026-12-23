@@ -4,7 +4,7 @@ import { loadWeights } from './weights'
 import { readJson, readJsonWithSha, writeJson, type RepoConfig } from './github'
 import type { ExerciseHistory } from './library'
 import { calendars, EMPTY, type PlanState } from './plans'
-import { currentGear } from './prefs'
+import { maxLoads } from './prefs'
 
 /**
  * Ce qui sort du lot, relu à chaque chargement des données (donc après chaque synchro).
@@ -81,10 +81,14 @@ export function buildAlerts(x: AlertInput): Alert[] {
   // ---- charges et reps
   for (const s of suspects(x.hist, now).slice(0, 8)) add('loads', `${s.activityId}-${s.key}-${s.from}`, s.what === 'kg' ? `Charge douteuse : ${f1(s.from)} kg` : `Reps douteuses : ${s.from}`, `${x.names?.[s.key] ?? lift(s.key)}, le ${day(s.date)}. ${s.what === 'kg' ? `D’habitude autour de ${f1(s.to)} kg.` : `Les autres séries tournent autour de ${s.to}.`}`, '#reglages/don', s)
 
-  // ---- haltères au-delà du maximum déclaré
-  const g = currentGear(), big = { kg: 0, d: '' }
-  for (const [k, e] of Object.entries(x.hist)) if (/DUMBB?ELL/.test(k)) for (const s of e.sessions) if (s.date >= since(365)) for (const y of s.sets) if (y[1] && y[1] <= g.dbMax * 1.35 && y[1] > big.kg) { big.kg = y[1]; big.d = s.date }
-  if (big.kg > g.dbMax) add('gear', `db-${big.kg}`, `Haltères : ${f1(g.dbMax)} kg déclarés, ${f1(big.kg)} soulevés`, `Le ${day(big.d)}. Ajuste ta charge maximale, ou corrige la série.`, '#reglages/mat')
+  // ---- charges au-delà de ce que le matériel permet
+  const g = maxLoads(), over = (rx: RegExp, max: number, id: string, t: string) => {
+    const b = { kg: 0, d: '' }
+    if (max) for (const [k, e] of Object.entries(x.hist)) if (rx.test(k)) for (const s of e.sessions) if (s.date >= since(365)) for (const y of s.sets) if (y[1] && y[1] <= max * 1.35 && y[1] > b.kg) { b.kg = y[1]; b.d = s.date }
+    if (b.kg > max) add('gear', `${id}-${b.kg}`, `${t} : ${f1(b.kg)} kg notés, ${f1(max)} possibles`, `Le ${day(b.d)}. Il manque un poids dans ton inventaire, ou la série est à corriger.`, '#reglages/mat')
+  }
+  over(/DUMBB?ELL/, g.db, 'db', 'Haltères')
+  over(/BARBELL|DEADLIFT$|BACK_SQUAT|MILITARY_PRESS/, g.bar, 'bar', 'Barre')
 
   // ---- activités
   const near = acts.filter((a) => a.start.slice(0, 10) >= since(45)).sort((a, b) => a.start.localeCompare(b.start)), t0 = (a: Activity) => Date.parse(a.start.replace(' ', 'T'))

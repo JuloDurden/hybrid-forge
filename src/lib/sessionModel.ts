@@ -1,4 +1,5 @@
 import { fitToDuration, MOVES, PROTOCOLS, type MobMove } from './mobility'
+import { mountOf } from './prefs'
 import type { SessionT } from './plans'
 import type { SetRow } from './sessions'
 import CUES from '../data/cues.json'
@@ -6,7 +7,7 @@ import { coolExclude, estimate, fmtKg, formatLine, mainMoves, roundMoves, UNIT_F
 
 export interface SItem {
   id: string; part: string; name: string; dose: string; extra?: string
-  key?: string; sets?: number; amount?: string; load?: string | null; rest?: number
+  key?: string; sets?: number; amount?: string; load?: string | null; mount?: string | null; rest?: number
   libId?: string | null; garmin?: string | null; how?: string[]; mob?: MobMove; mobId?: string; sides?: boolean; yt?: string | null
 }
 export interface SPart { key: 'mob' | 'warm' | 'main' | 'cool' | 'run'; title: string; color: string; icon: 'yoga' | 'dumb' | 'moon' | 'bolt'; sub: string; items: SItem[] }
@@ -44,7 +45,7 @@ export function sessionParts(t: SessionT, mobilityOverride?: boolean): SPart[] {
       const load = r.load ? fmtKg(r.load) : null
       return {
         id: `main-${i}`, part: 'main', name: r.def.fr, dose, key: r.def.key, sets: w.format === 'sets' ? m.sets ?? 3 : undefined, amount, load,
-        rest: w.format === 'sets' ? w.rest ?? 90 : undefined, extra: m.note, libId: r.def.lib, garmin: r.def.garmin,
+        mount: mountOf(r.def.key, r.def.load, r.load), rest: w.format === 'sets' ? w.rest ?? 90 : undefined, extra: m.note, libId: r.def.lib, garmin: r.def.garmin,
         how: (CUES as Record<string, string[]>)[r.def.key] ?? r.def.how ?? MOVES[r.def.mob ?? m.key]?.how, mobId: r.def.mob, yt: r.def.yt,
       }
     })

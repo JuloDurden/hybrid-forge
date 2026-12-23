@@ -1,3 +1,5 @@
+import { mountFor } from './loads'
+import { currentGear } from './prefs'
 import { gearOf, MOVES, thumbOf, bigOf } from './mobility'
 import { ZM } from '../components/stage'
 import type { Instance } from './plans'
@@ -68,7 +70,7 @@ function materials(parts: SPart[]): string[] {
     const k = it.key ?? '', d = WMOVES[k]
     if (it.mob) { mat = true; gearOf(it.mob).forEach((g) => out.add(g === 'élastique' ? 'Élastique' : g[0].toUpperCase() + g.slice(1))); continue }
     if (p.key === 'run') { out.add('Chaussures de course'); continue }
-    if (k === 'goblet-squat') add(/^16\b/.test(it.load ?? '') ? 'Kettlebell' : 'Haltère', it.load)
+    if (k === 'goblet-squat') add(mountFor(currentGear().inv, k, d.load, parseFloat((it.load ?? '0').replace(',', '.')))?.kind === 'kb' ? 'Kettlebell' : 'Haltère', it.load)
     else if (d?.load === 'kb') add('Kettlebell', it.load)
     else if (d?.load === 'db' && it.load) add('Haltères', it.load)
     else if (d?.load === 'bar' || k === 'rollout') add('Barre', it.load)

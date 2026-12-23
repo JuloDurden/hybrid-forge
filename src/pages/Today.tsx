@@ -240,7 +240,9 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const title = s === 'break' ? (cool ? 'Bien joué, on redescend' : 'Prépare la suite') : c.it.name
   const load = c.it.load ? `à ${c.it.load}` : ''
   const line = s === 'break' ? `Ensuite : ${P.title}` : s === 'time' ? (P.key === 'run' ? c.dose : st!.side || '') : tm || s === 'loop' ? `${amt(c)} ${c.unit} ${load}`.trim() : c.it.load ?? (c.unit === 'reps' && !/élastique|coquillage/i.test(c.it.name) ? 'Au poids du corps' : '')
-  const how = s === 'break' ? (cool ? ['Range le matériel.', 'Déroule ton tapis.', 'Marche un peu, laisse le cœur redescendre.'] : M.mat.filter((t) => t !== 'Tapis').map((t) => `${t} à portée de main`)) : [...(c.it.how ?? []).slice(0, desk ? 4 : 3), ...(c.it.extra ? [c.it.extra] : [])]
+  const mounts = M.parts.flatMap((p) => p.items).filter((q, i, A) => q.it.mount && A.findIndex((z) => z.it.key === q.it.key && z.it.mount === q.it.mount) === i).map((q) => ({ n: q.it.name, t: q.it.mount! })).slice(0, 4)
+  const mount = s !== 'break' && s !== 'time' ? c.it.mount : null
+  const how = s === 'break' ? (cool ? ['Range le matériel.', 'Déroule ton tapis.', 'Marche un peu, laisse le cœur redescendre.'] : M.mat.filter((t) => t !== 'Tapis').map((t) => `${t} à portée de main`).concat([...new Set(P.items.filter((q) => q.it.mount && q.it.mount !== 'barre à vide').map((q) => `${q.it.name} : ${q.it.mount}`))].slice(0, 3))) : [...(c.it.how ?? []).slice(0, desk ? 4 : 3), ...(c.it.extra ? [c.it.extra] : [])]
   const l0 = c.it.key ? lastOf(c.it.key) : null
   const nl = (n: string) => n[0].toLowerCase() + n.slice(1)
   const after = P.items[(mi + 1) % len], lastTap = !!lp?.taps && loopN + 1 >= lp.taps
@@ -319,14 +321,14 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
               )
             })}
           </div>
-          <div className="mb-inf mb-swp" key={`inf-${cur}-${pi}-${ci}`}><span className="mb-tile" style={{ '--k': P.color } as CSSProperties}><Ic n="yoga" s={20} c="var(--k)" /></span><div><b>{c.it.name}</b><p>{c.it.mob?.why ?? c.it.how?.[0] ?? c.dose}</p></div></div>
+          <div className="mb-inf mb-swp" key={`inf-${cur}-${pi}-${ci}`}><span className="mb-tile" style={{ '--k': P.color } as CSSProperties}><Ic n="yoga" s={20} c="var(--k)" /></span><div><b>{c.it.name}</b><p>{c.it.mount ? `${c.it.load} : ${c.it.mount}` : c.it.mob?.why ?? c.it.how?.[0] ?? c.dose}</p></div></div>
         </section>
 
         {desk ? (
           <section className="mb-ms mb-rgt" style={R.rgt}>
             <div className="mb-sdh"><Ic n="yoga" s={16} /><span>Ce que ça travaille</span></div><div style={{ height: Math.round(Math.min(300, (L0.H - 176) * 0.36)) + 6, flexShrink: 0 }} />
             <span className="mb-hint">{P.title} : surtout {topZ}.</span>
-            <div className="mb-sdh" style={{ marginTop: 14 }}><Ic n="dumb" s={16} /><span>À préparer</span></div>{mat}
+            <div className="mb-sdh" style={{ marginTop: 14 }}><Ic n="dumb" s={16} /><span>À préparer</span></div>{mat}{mounts.length > 0 && <div className="sd-ml">{mounts.map((q) => <p key={q.n}><b>{q.n}</b> {q.t}</p>)}</div>}
             {!!lasts.length && <><div className="mb-sdh" style={{ marginTop: 14 }}><Ic n="clock" s={16} /><span>La dernière fois</span></div>
               <div className="sd-last">{lasts.map(({ y, l }) => <div key={y.it.id}><span>{y.it.name}</span><b>{l!.txt}</b><small>{l!.date}</small></div>)}</div></>}
           </section>
@@ -342,7 +344,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
                   <g className={cls('sd-rx', tm && 'on')} fill="none" strokeWidth="16" transform="rotate(-90 132 132)"><circle cx="132" cy="132" r="118" stroke="var(--c2)" /><circle className={cls('mb-rg', (!tm || el === 0) && 'q')} cx="132" cy="132" r="118" stroke={tm?.kind === 'rest' || tm?.kind === 'up' ? 'var(--am)' : 'var(--k)'} strokeLinecap="round" strokeDasharray={CI} strokeDashoffset={!tm ? 0 : tm.kind === 'up' ? CI * (1 - Math.min(1, (el + 1) / 300)) : left === 0 ? CI : CI * (el === 0 ? 0 : 1 - (left - 1) / tm.total)} /></g>
                 </svg>
                 <div className="mb-num" role={tm ? 'timer' : undefined}><b style={{ fontSize: bf }}>{big}</b><small>{small}</small></div></div>
-                <div className="mb-swp mb-pnm" key={`${run.k}-${loopN}`}><span className="mb-tag2" style={{ color: s === 'break' ? 'var(--am)' : 'var(--k)' }}>{over}</span><h3>{title}</h3><span className="mb-side1">{line}</span></div></div>
+                <div className="mb-swp mb-pnm" key={`${run.k}-${loopN}`}><span className="mb-tag2" style={{ color: s === 'break' ? 'var(--am)' : 'var(--k)' }}>{over}</span><h3>{title}</h3><span className="mb-side1">{line}{mount && <small className="sd-mt">{mount}</small>}</span></div></div>
               <div className="sd-mid"><ol className="mb-swp" key={`h${run.k}-${loopN}`}>{how.map((h, i) => <li key={i}><i>{i + 1}</i><p>{h}</p></li>)}</ol>
                 {l0 && (s === 'set' || s === 'loop') && <span className="sd-ltm"><Ic n="clock" s={15} />Dernière fois, le {l0.date} : {l0.txt}</span>}</div>
               <div className="sd-bot">

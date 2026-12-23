@@ -4,10 +4,14 @@ import { hrPeaks, lift, RULES, suspects, syncRuns, type Alert, type AlertInput, 
 import { addDays, isoDay, parseDay, relativeTime, type Activity, type AppData, type Goal, type Profile } from '../lib/data'
 import { checkAccess, clearConfig, connectLink, DEFAULT_REPO, patchJson, readJson, saveConfig, type RepoConfig } from '../lib/github'
 import { useMovementLang } from '../lib/lang'
-import { SCHEDULE_PATH, STATE_PATH, EMPTY, type PlanState, type SendMode } from '../lib/plans'
-import { doable, GEAR, GEAR0, pref, setGear, setPref, setStartPage, startPage, type Gear, type Pref } from '../lib/prefs'
+import { calendars, SCHEDULE_PATH, STATE_PATH, EMPTY, type PlanState, type SendMode } from '../lib/plans'
+import { doable, fullGear, pref, setGear, setPref, setStartPage, startPage, type Gear, type Pref } from '../lib/prefs'
 import { EMPTY_REPS, loadReps, MOVES0, offDaysOf, REP_MOVES, REPS_PATH, targetOn, withTarget, type RepsFile } from '../lib/reps'
 import { loadCorrections, saveFixes, type SetRow } from '../lib/sessions'
+import { Gym, type PlanLoad } from '../components/Gym'
+import { mountFor } from '../lib/loads'
+import { sessionParts } from '../lib/sessionModel'
+import { WMOVES } from '../lib/wod'
 import { saveWeight } from '../lib/weights'
 import type { SyncState } from '../components/Layout'
 import { Face } from '../components/Avatar'
@@ -24,7 +28,7 @@ const EFFECT: Record<Sec, [string, string][]> = {
   prof: [['Aujourd’hui', 'prénom et photo'], ['Journal', 'bornes des zones cardiaques'], ['Santé', 'courbe de poids et objectif de pas']],
   obj: [['Plan', 'tes objectifs'], ['Statistiques', 'objectif tractions'], ['État de l’app', 'semaine trop chargée, séance trop longue, volume de course']],
   qck: [['Aujourd’hui', 'compteur du jour et jours réussis'], ['Statistiques', 'ligne d’objectif et mouvements'], ['Montre', 'un quickie prêt à lancer par mouvement choisi']],
-  mat: [['Bibliothèque', 'le filtre « Mon matériel »'], ['Créateur de WOD', 'suggestions faisables chez toi'], ['Statistiques', 'la carte « Tes haltères arrivent au bout »']],
+  mat: [['Séance du jour', 'quels disques mettre, mouvement par mouvement'], ['Plan, WOD et montre', 'seulement des charges que tu peux monter'], ['Bibliothèque', 'le filtre « Mon matériel »'], ['État de l’app', 'signale une série plus lourde que ton matériel']],
   aff: [['Cet appareil seulement', 'tes autres écrans gardent leurs propres choix']],
   syn: [['Toutes les pages', 'elles lisent la dernière synchro'], ['Montre', 'séances à venir dans le calendrier Garmin']],
   app: [['Cet appareil seulement', 'le jeton ne quitte pas ce navigateur']],
@@ -54,16 +58,6 @@ const DayRow = ({ on, set, c = 'var(--t)' }: { on: (i: number) => boolean; set: 
 function Ring({ p, r, w, c, b, s, fs }: { p: number; r: number; w: number; c: string; b: string; s: string; fs: number }) {
   const z = 2 * r + w, len = 2 * Math.PI * r, q = Math.max(0, Math.min(1, p))
   return <div className="rg-rn"><svg width={z} height={z} aria-hidden="true"><circle cx={z / 2} cy={z / 2} r={r} fill="none" stroke="var(--c2)" strokeWidth={w} /><circle cx={z / 2} cy={z / 2} r={r} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - q)} opacity={q ? 1 : 0} /></svg><div><b style={{ fontSize: fs }}>{b}</b><small>{s}</small></div></div>
-}
-/** Compteur qui défile jusqu'à sa nouvelle valeur. */
-function Roll({ v }: { v: number }) {
-  const [x, setX] = useState(v), cur = useRef(v)
-  useEffect(() => {
-    const a = cur.current; let r = 0, t0 = 0
-    const f = (n: number) => { t0 = t0 || n; const t = Math.min(1, (n - t0) / 600); cur.current = a + (v - a) * (1 - (1 - t) ** 3); setX(cur.current); if (t < 1) r = requestAnimationFrame(f) }
-    r = requestAnimationFrame(f); return () => cancelAnimationFrame(r)
-  }, [v])
-  return <>{nf(x)}</>
 }
 /** Écriture différée : les gestes rapprochés partent en un seul enregistrement. */
 function useWriter<T>(config: RepoConfig, path: string, fallback: T, msg: string, note: (s: 'run' | 'ok' | string) => void, ms = 900) {
@@ -158,7 +152,7 @@ function Board({ config, data, sub, input, onWeigh, alerts, dismissed, onDismiss
   const goal = (m: string) => prof.goals.find((g) => g.metric === m), updG = (m: string, q: Partial<Goal>) => upd((x) => ({ ...x, goals: x.goals.map((g) => (g.metric === m ? { ...g, ...q } : g)) }))
   const cons = { sessionsPerWeekMax: 5, sessionMinutesMax: 60, trainingDays: ['mon', 'tue', 'wed', 'thu', 'fri'], weeklyVolumeIncreaseMaxPct: 10, noHeavyLegsHoursBeforeLongRun: 36, ...prof.constraints }
   const updC = (q: Partial<typeof cons>) => upd((x) => ({ ...x, constraints: { ...cons, ...x.constraints, ...q } }))
-  const gear: Gear = { ...GEAR0, ...prof.gear }, updE = (q: Partial<Gear>) => upd((x) => ({ ...x, gear: { ...GEAR0, ...x.gear, ...q } }))
+  const gear = useMemo(() => fullGear(prof.gear), [prof.gear]), updE = (q: Partial<Gear>) => upd((x) => ({ ...x, gear: { ...fullGear(x.gear), ...q } }))
 
   // quickies
   const [reps, setReps] = useState<RepsFile>(EMPTY_REPS), writeReps = useWriter<RepsFile>(config, REPS_PATH, EMPTY_REPS, 'réglages: quickies', say)
@@ -182,12 +176,23 @@ function Board({ config, data, sub, input, onWeigh, alerts, dismissed, onDismiss
   }
 
   // affichage
-  const [, , theme] = useTheme(), [lang, setLang] = useMovementLang(), [start, setStart] = useState(startPage), [, bump] = useState(0)
+  const [mode0, , theme] = useTheme(), [lang, setLang] = useMovementLang(), [start, setStart] = useState(startPage), [, bump] = useState(0)
   const flip = (k: Pref) => (on: boolean) => { setPref(k, !on); bump((n) => n + 1) }
 
   // matériel : combien de mouvements de la bibliothèque sont faisables
   const [lib, setLib] = useState<{ eq: string; mine: boolean }[] | null>(null)
   useEffect(() => { if (sec === 'mat') import('../data/library.json').then((m) => setLib(m.default as unknown as { eq: string; mine: boolean }[])) }, [sec])
+  const planLoads = useMemo(() => {
+    const out: PlanLoad[] = []
+    try {
+      const { cal } = calendars({ ...EMPTY, ...input?.plan }, data)
+      for (const x of (cal?.weeks ?? []).flatMap((w) => w.inst).filter((q) => q.date >= today)) for (const p of sessionParts(x.t)) for (const it of p.items) {
+        const d = it.key ? WMOVES[it.key] : null, kg = it.load ? Number(it.load.replace(' kg', '').replace(',', '.')) : 0, m = d && kg ? mountFor(gear.inv, d.key, d.load, kg) : null
+        if (d && m && m.kind !== 'pulley' && !out.some((o) => o.kind === m.kind && o.kg === m.kg)) out.push({ t: d.fr, kind: m.kind, kg: m.kg, two: m.two })
+      }
+    } catch { /* plan illisible : pas de raccourci */ }
+    return out.slice(0, 6)
+  }, [input, data, gear, today])
   const can = lib ? lib.filter((m) => doable(m, gear)).length : 0
 
   const [qr, setQr] = useState<string | null>(null), [edit, setEdit] = useState(false), [sure, setSure] = useState(false), [exp, setExp] = useState(config.exp ?? '')
@@ -214,7 +219,6 @@ function Board({ config, data, sub, input, onWeigh, alerts, dismissed, onDismiss
   const off = offDaysOf(reps), own = reps.moves ?? MOVES0, watch = reps.watchMoves ?? EMPTY_REPS.watchMoves!
   const [mv, setMv] = useState('pompes')
   const passOf = (k: string) => { const l = REP_MOVES.find((m) => m.id === k)?.label.toLowerCase(), q = data.activities.filter((a) => a.reps && /^\s*reps ·/i.test(a.name) && a.name.split('·').pop()!.trim().toLowerCase() === l).slice(-30); return q.length ? Math.round(q.reduce((t, a) => t + a.reps!, 0) / q.length) : null }
-  const strong = useMemo(() => { let b = { kg: 0, d: '' }, d = { kg: 0, d: '' }; for (const [k, e] of Object.entries(input?.hist ?? {})) for (const s of e.sessions) for (const [, w] of s.sets) { if (!w) continue; if (/BARBELL|DEADLIFT|BACK_SQUAT/.test(k) && !/DUMBB?ELL/.test(k) && w > b.kg) b = { kg: w, d: s.date }; if (/DUMBB?ELL/.test(k) && w <= 45 && s.date >= isoDay(addDays(new Date(), -365)) && w <= gear.dbMax * 1.35 && w > d.kg) d = { kg: w, d: s.date } } return { b, d } }, [input, gear.dbMax])
   const val: Record<Sec, string> = {
     prof: `FC max ${hr}, ${f1(kv)} kg`, obj: `${cons.sessionsPerWeekMax} séances de ${cons.sessionMinutesMax} min`, qck: REP_MOVES.filter((m) => watch.includes(m.id)).map((m) => `${targetOn(reps, today, m.id)} ${m.label.toLowerCase()}`).join(', ') || 'Aucun sur la montre', mat: pl(gear.own.length, 'équipement'),
     aff: `${{ dark: 'Sombre', light: 'Clair', auto: 'Automatique' }[theme]}, noms ${lang === 'en' ? 'anglais' : 'français'}`, syn: sync.state === 'run' ? 'En cours…' : `${relativeTime(data.status.syncedAt)[0]?.toUpperCase() ?? ''}${relativeTime(data.status.syncedAt).slice(1)}`, app: 'Cet appareil est connecté', don: `${nf(data.activities.length)} activités`,
@@ -272,14 +276,7 @@ function Board({ config, data, sub, input, onWeigh, alerts, dismissed, onDismiss
         <Card t="Sur la montre" x="Un entraînement prêt à lancer par mouvement, chaque jour." i={3}>{chips(watch, (l) => updR((x) => ({ ...x, watchMoves: l })))}<Line t="Compter les reps des séances" x="Celles d’un AMRAP ou d’une séance de muscu s’ajoutent au total du jour."><Switch label="Compter les reps des séances" on={reps.countSessions !== false} set={(v) => updR((x) => ({ ...x, countSessions: v }))} /></Line></Card>
       </>
     }
-    if (sec === 'mat') return <>
-      <Card i={0}><div className="rg-rw big"><div className="rg-bn"><b><Roll v={can} /></b></div><div><h3>mouvements faisables chez toi</h3><p>Sur les {nf(lib?.length ?? 2718)} de la bibliothèque. Touche un équipement pour l’ajouter ou le retirer.</p></div></div><div className="rg-pg"><i style={{ width: `${lib ? (can / lib.length) * 100 : 0}%`, background: 'var(--k-str)' }} /></div></Card>
-      <Card i={1}><div className="rg-eq">{GEAR.map((g) => { const on = gear.own.includes(g.id), n = lib && g.eq ? lib.filter((m) => m.eq === g.eq && (g.eq !== 'cable' || m.mine)).length : 0; return <button key={g.id} aria-pressed={on} className={cls(on && 'on')} onClick={() => updE({ own: on ? gear.own.filter((x) => x !== g.id) : [...gear.own, g.id] })}><b>{g.n}</b><small>{g.eq ? `${n} mouvements` : 'support'}</small></button> })}</div></Card>
-      <Card t="Charges maximales" i={2}>
-        <Line t="Haltères, par main" x={strong.d.kg > gear.dbMax ? `Tu as pourtant soulevé ${f1(strong.d.kg)} kg le ${dl(strong.d.d)}. À corriger ?` : strong.d.kg ? `Ta plus lourde série cette année : ${f1(strong.d.kg)} kg, le ${dl(strong.d.d)}.` : 'Sert à repérer les séries mal notées.'}><Step label="Haltères" v={gear.dbMax} d={0.5} lo={2} hi={60} f={(v) => `${f1(v)} kg`} set={(dbMax) => updE({ dbMax })} /></Line>
-        <Line t="Barre, disques compris" x={strong.b.kg ? `Ta plus lourde série : ${f1(strong.b.kg)} kg, le ${dl(strong.b.d)}.` : undefined}><Step label="Barre" v={gear.barMax} d={5} lo={20} hi={300} f={(v) => `${f1(v)} kg`} set={(barMax) => updE({ barMax })} /></Line>
-      </Card>
-    </>
+    if (sec === 'mat') return <Gym gear={gear} set={updE} lib={lib} can={can} dark={mode0 === 'dark'} plan={planLoads} />
     if (sec === 'aff') return <>
       <Card t="Thème" i={0}><div className="rg-th">{([['dark', 'Sombre', 'Fond noir, couleurs vives'], ['light', 'Clair', 'Plus lisible en plein soleil'], ['auto', 'Automatique', 'Suit le réglage de l’appareil']] as [Theme, string, string][]).map(([k, n, x]) => <button key={k} aria-pressed={theme === k} className={cls(theme === k && 'on')} onClick={() => setTheme(k)}><Mini k={k} /><b>{n}</b><small>{x}</small></button>)}</div></Card>
       <Card i={1}>
