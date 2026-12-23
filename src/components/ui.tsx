@@ -1,58 +1,66 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createPortal } from 'react-dom'
 import { calm } from '../lib/prefs'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { ICONS, type IconName } from './icons'
+import { createElement, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 
-// ---------- Icônes (traits) ----------
-export const ICONS = {
-  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
-  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  send: '<path d="M4 12l16-8-6 16-2-6z"/>',
-  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
-  map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
-  drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
-  battery: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M7 10v4M11 10v4"/>',
-  gauge: '<path d="M4 15a8 8 0 0 1 16 0"/><path d="M12 15l4-5"/>',
-  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+// ---------- Icônes ----------
+const IcSvg = ({ d, c, className }: { d: string; c?: string; className?: string }) => <svg aria-hidden="true" className={className} viewBox="0 0 256 256" fill={c} dangerouslySetInnerHTML={{ __html: d }} />
+/** Une icône : pleine pour un sujet (sommeil, cœur…), trait gras pour l'interface (fermer, flèche…). */
+export function Ic({ n, s = 18, c = 'currentColor', line }: { n: IconName; s?: number; c?: string; w?: number; line?: boolean }) {
+  const d: readonly string[] = ICONS[n]
+  return <svg aria-hidden="true" width={s} height={s} viewBox="0 0 256 256" fill={c} dangerouslySetInnerHTML={{ __html: (line ? undefined : d[1]) ?? d[0] }} />
+}
+/** Icône de menu : en contour au repos, elle se remplit quand son parent a la classe « on ». */
+export function IcDuo({ n, s = 24 }: { n: IconName; s?: number }) {
+  const d: readonly string[] = ICONS[n]
+  return <span className="ic2" style={{ width: s, height: s }}><IcSvg d={d[0]} c="currentColor" /><IcSvg d={d[1] ?? d[0]} c="currentColor" className="f" /></span>
+}
 
-  arrow: '<path d="M7 17L17 7M9 7h8v8"/>',
-  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
-  moon: '<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
-  sync: '<path d="M4 12a8 8 0 0 1 14-5l2 2"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M4 20v-5h5"/>',
-  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>',
-  paw: '<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17a4 4 0 0 1 8 0c0 2-2 3-4 3s-4-1-4-3z"/>',
-  watch: '<rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 6l1-3h4l1 3M9 18l1 3h4l1-3"/>',
-  play: '<path d="M7 5l12 7-12 7z"/>',
-  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
-  check: '<path d="M5 12l5 5 9-10"/>',
-  close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  step: '<path d="M8 20c-2 0-3-1.5-3-4s1-5 3-5 3 2 3 4-1 5-3 5z"/><path d="M16 13c-2 0-3-1.5-3-4s1-5 3-5 3 2 3 4-1 5-3 5z"/>',
-  walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="M9 21l3-6-2-3 1-5 4 3 3 1M12 15l3 2 1 4"/>',
-  wave: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
-  flame: '<path d="M12 21c-4 0-7-3-7-7 0-4 4-6 4-10 3 2 5 5 5 8 1-1 2-2 2-4 2 2 3 4 3 6 0 4-3 7-7 7z"/>',
-  dumb: '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
-  yoga: '<circle cx="12" cy="5" r="2"/><path d="M12 8v6M6 11l6 2 6-2M8 21l4-7 4 7"/>',
-  band: '<path d="M19 5l-6 6M5 19l6-6"/><circle cx="12" cy="12" r="2"/><path d="M4 9a8 8 0 0 1 5-5M20 15a8 8 0 0 1-5 5"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
-  chev: '<path d="M6 9l6 6 6-6"/>',
-  left: '<path d="M15 6l-6 6 6 6"/>',
-  right: '<path d="M9 6l6 6-6 6"/>',
-  warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
-  dash: '<path d="M7 12h10"/>',
-  swap: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
-  move: '<path d="M4 12h14M14 7l5 5-5 5"/><path d="M4 6v12"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>',
-  logo: '<path d="M5 15l5-5 4 4 5-6"/><path d="M14 8h5v5"/>',
-  book: '<path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M9 8h6"/>',
-} as const
-export type IconName = keyof typeof ICONS
+/** Un texte dont les nombres défilent : de zéro à l'arrivée, puis de l'ancienne valeur à la nouvelle. */
+export function Roll({ v }: { v: ReactNode }) {
+  const t = typeof v === 'string' || typeof v === 'number' ? String(v) : null
+  return t == null || !/\d/.test(t) ? <>{v}</> : <RollIn t={t} />
+}
+const RX = /\d+(?:[\u202f\u00a0]\d{3})*(?:,\d+)?/g
+function RollIn({ t }: { t: string }) {
+  const el = useRef<HTMLElement>(null), was = useRef<number[]>([])
+  useLayoutEffect(() => {
+    const e = el.current, tok = t.match(RX) ?? [], to = tok.map((x) => Number(x.replace(/[\u202f\u00a0]/g, '').replace(',', '.'))), from = was.current.length === to.length ? was.current : to.map(() => 0)
+    was.current = to
+    if (!e || calm() || from.every((x, i) => x === to[i])) { if (e) e.textContent = t; return }
+    const t0 = performance.now()
+    let r = 0
+    const put = (z: number) => { let i = 0; e.textContent = t.replace(RX, (x) => { const k = i++, dec = x.includes(',') ? x.split(',')[1].length : 0, n = from[k] + (to[k] - from[k]) * z, s = n.toFixed(dec).replace('.', ','); return /[\u202f\u00a0]/.test(x) ? s.replace(/\B(?=(\d{3})+(?!\d))/g, x.match(/[\u202f\u00a0]/)![0]) : s.padStart(/^0\d/.test(x) || (k > 0 && x.length === 2 && / h $/.test(t.slice(0, t.lastIndexOf(x)))) ? x.length : 1, '0') }) }
+    const f = (n: number) => { const k = Math.min(1, (n - t0) / 850); if (k < 1) { put(1 - (1 - k) ** 4); r = requestAnimationFrame(f) } else e.textContent = t }
+    put(0); r = requestAnimationFrame(f)
+    return () => { cancelAnimationFrame(r); e.textContent = t }
+  }, [t])
+  return createElement('hf-n', { ref: el }, t) // élément neutre : aucun style de « span » ne s'y applique
+}
 
-export function Ic({ n, s = 18, c = 'currentColor', w = 2 }: { n: IconName; s?: number; c?: string; w?: number }) {
-  return <svg aria-hidden="true" width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICONS[n] }} />
+export type { IconName }
+
+/** Liste filtrée : les lignes gardées glissent à leur nouvelle place, les nouvelles entrent une à une. */
+export function useFlip<T extends HTMLElement>(dep: string) {
+  const ref = useRef<T>(null), was = useRef<Map<string, number> | null>(null)
+  useLayoutEffect(() => {
+    const box = ref.current
+    if (!box) return
+    const rows = [...box.querySelectorAll<HTMLElement>(':scope > [data-k]')].slice(0, 40), top = box.getBoundingClientRect().top - box.scrollTop, old = was.current
+    if (old && !calm()) {
+      let n = 0
+      rows.forEach((e, i) => {
+        if (i > 16) return
+        const a = old.get(e.dataset.k!), b = e.getBoundingClientRect().top - top
+        e.style.animation = 'none'
+        if (a == null) e.animate([{ opacity: 0, transform: 'translateY(24px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 40 + n++ * 28, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' })
+        else if (Math.abs(a - b) > 1) e.animate([{ transform: `translateY(${Math.max(-600, Math.min(600, a - b))}px)` }, { transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.16,1,.3,1)' })
+      })
+    }
+    was.current = new Map(rows.map((e) => [e.dataset.k!, e.getBoundingClientRect().top - top]))
+  }, [dep])
+  return ref
 }
 
 // ---------- Formes ----------
@@ -126,7 +134,7 @@ export function Title({ icon, color, children, extra }: { icon: IconName; color:
 }
 
 export function Stat({ l, v, u, c, style }: { l: string; v: ReactNode; u?: string; c?: string; style?: CSSProperties }) {
-  return <div className="hf-stat" style={style}><span className="l">{l}</span><span className="v" style={{ color: c }}>{v} {u && <span className="u">{u}</span>}</span></div>
+  return <div className="hf-stat" style={style}><span className="l">{l}</span><span className="v" style={{ color: c }}><Roll v={v} /> {u && <span className="u">{u}</span>}</span></div>
 }
 
 export function Legend({ items }: { items: [string, string][] }) {
@@ -147,7 +155,7 @@ export function Gauge({ value, pct, label, size = 180 }: { value: ReactNode; pct
         <path className="hf-draw" d={`M ${x0} ${y0} A ${r} ${r} 0 ${240 * pct > 180 ? 1 : 0} 1 ${x1} ${y1}`} fill="none" stroke={`url(#${id})`} strokeWidth="12" strokeLinecap="round" />
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ fontSize: size * 0.23, fontWeight: 600, lineHeight: 1 }}>{value}</span><span style={{ fontSize: 12, color: 'var(--muted)' }}>{label}</span>
+        <span style={{ fontSize: size * 0.23, fontWeight: 600, lineHeight: 1 }}><Roll v={value} /></span><span style={{ fontSize: 12, color: 'var(--muted)' }}>{label}</span>
       </div>
     </div>
   )
@@ -170,6 +178,15 @@ export function RingG({ pct, size, color, track = 'var(--surface-2)', sw = 12, l
 type ModalProps = { open: boolean; onClose: () => void; title: string; icon?: IconName; color?: string; wide?: boolean; head?: boolean; className?: string; children: ReactNode }
 export function Modal(p: ModalProps) { return p.open ? <ModalIn {...p} /> : null }
 
+// ce que le doigt vient de toucher : les modales partent de là et y retournent
+let origin: Element | null = null
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => { const t = e.target as Element; if (!t.closest?.('.hf-modal-root')) origin = t.closest?.('.hf-card, .jr-row, .cd, article, button, a') ?? null }, true)
+const fromOrigin = (to: DOMRect): Keyframe | null => {
+  const o = origin?.isConnected ? origin.getBoundingClientRect() : null
+  if (!o?.width || !to.width || o.bottom < 0 || o.top > window.innerHeight) return null
+  return { transform: `translate(calc(-50% + ${o.left + o.width / 2 - to.left - to.width / 2}px), calc(-50% + ${o.top + o.height / 2 - to.top - to.height / 2}px)) scale(${Math.max(0.08, o.width / to.width)}, ${Math.max(0.08, o.height / to.height)})`, opacity: 0.35, borderRadius: '26px' }
+}
+
 /** Au démontage, une copie figée de la modale se referme en fondu : ça marche quelle que soit la façon dont la page la ferme. */
 function useCloseGhost(ref: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
@@ -183,7 +200,9 @@ function useCloseGhost(ref: RefObject<HTMLDivElement | null>) {
       document.body.appendChild(g)
       const from = el.querySelectorAll<HTMLElement>('*'), to = g.querySelectorAll<HTMLElement>('*')
       if (from.length === to.length) from.forEach((x, i) => { if (x.scrollTop) to[i].scrollTop = x.scrollTop })
-      setTimeout(() => g.remove(), 260)
+      const m = g.querySelector<HTMLElement>('.hf-modal'), k = m && fromOrigin(m.getBoundingClientRect())
+      if (m && k) m.animate([{ transform: 'translate(-50%, -50%)', opacity: 1 }, { ...k, opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' })
+      setTimeout(() => g.remove(), 290)
     }
   }, [ref])
 }
@@ -191,6 +210,13 @@ function useCloseGhost(ref: RefObject<HTMLDivElement | null>) {
 function ModalIn({ open, onClose, title, icon, color, wide, head, className = '', children }: ModalProps) {
   const box = useRef<HTMLDivElement>(null)
   useCloseGhost(box)
+  useLayoutEffect(() => {
+    const m = box.current?.querySelector<HTMLElement>('.hf-modal')
+    if (!m || calm()) return
+    m.style.animation = 'none'
+    const k = fromOrigin(m.getBoundingClientRect())
+    m.animate(k ? [k, { transform: 'translate(-50%, -50%)', opacity: 1 }] : [{ transform: 'translate(-50%, -48%) scale(.94)', opacity: 0 }, { transform: 'translate(-50%, -50%)', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.2,1.08,.3,1)' })
+  }, [])
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }

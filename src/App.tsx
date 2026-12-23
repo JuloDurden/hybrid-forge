@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Layout, type SyncState } from './components/Layout'
+import { flushSync } from 'react-dom'
+import { Layout, NAV, type SyncState } from './components/Layout'
 import { isoDay, loadAll, type Activity, type AppData } from './lib/data'
 import { consumeConnectLink, GitHubError, loadConfig, readJson, runSync, type RepoConfig } from './lib/github'
 import { registerCustomMoves } from './lib/wod'
 import { buildAlerts, loadAlertInput, saveDismissed, type AlertInput } from './lib/alerts'
-import { applyPrefs, startPage } from './lib/prefs'
+import { applyPrefs, calm, startPage } from './lib/prefs'
 import { Avatar } from './components/Avatar'
 
 consumeConnectLink()
 applyPrefs()
+// iPhone : trois pages seulement, plus les réglages
+const PHONE = ['jour', 'mobilite', 'stats', 'reglages']
+if (!window.location.hash && kindOf(window.innerWidth) === 'ph') history.replaceState(null, '', '#jour')
 if (!window.location.hash && startPage() !== 'resume') history.replaceState(null, '', `#${startPage()}`)
 import { Bibliotheque } from './pages/Biblio'
-import { kindOf } from './components/stage'
+import { barOf, kindOf } from './components/stage'
 import { MobilityPage } from './pages/Mobility'
 import { WodPage } from './pages/Wod'
 import { PlanPage } from './pages/PlanPage'
@@ -26,7 +30,18 @@ function useRoute() {
   const get = () => window.location.hash.replace('#', '') || 'resume'
   const [route, setRoute] = useState(get)
   useEffect(() => {
-    const on = () => setRoute(get())
+    let cur = get()
+    const on = () => {
+      const next = get(), a = cur.split('/')[0], b = next.split('/')[0], ord = NAV.findIndex((n) => n.to === b) - NAV.findIndex((n) => n.to === a)
+      const deep = a === b ? next.split('/').length - cur.split('/').length : 0, root = document.documentElement
+      cur = next
+      const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } }
+      // d'une page à l'autre, ou vers le détail d'une séance : l'ancienne sort d'un côté, la nouvelle arrive de l'autre
+      if (!doc.startViewTransition || calm() || (a === b && !(a === 'seances' && deep))) { setRoute(next); return }
+      root.dataset.go = (deep || ord) >= 0 ? 'next' : 'prev'; root.dataset.axis = barOf() === 'side' && a !== b ? 'y' : 'x'
+      window.scrollTo(0, 0)
+      doc.startViewTransition(() => { flushSync(() => setRoute(next)) }).finished.catch(() => {})
+    }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
@@ -76,11 +91,11 @@ export default function App() {
 
   // séance de mobilité terminée dans l'app : visible tout de suite, sans attendre une synchro
   const addLog = useCallback((a: Activity) => setData((d) => (d ? { ...d, activities: [...d.activities.filter((x) => x.id !== a.id), a] } : d)), [])
-  const [narrow, setNarrow] = useState(() => kindOf(window.innerWidth) !== 'desk')
-  useEffect(() => { const f = () => setNarrow(kindOf(window.innerWidth) !== 'desk'); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
+  const [ph, setPh] = useState(() => kindOf(window.innerWidth) === 'ph')
+  useEffect(() => { const f = () => setPh(kindOf(window.innerWidth) === 'ph'); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
 
   const [base, param] = route.split('/')
-  const effectiveRoute = !config ? 'reglages' : base
+  const effectiveRoute = !config ? 'reglages' : ph && !PHONE.includes(base) ? 'jour' : base
 
   const dismiss = (id: string) => writeDis({ ...dismissed, [id]: isoDay(new Date()) })
   let content
@@ -96,7 +111,7 @@ export default function App() {
   } else if (effectiveRoute === 'stats') {
     content = <Stats config={config!} data={data} />
   } else if (effectiveRoute === 'seances') {
-    content = <Journal key={param ?? ''} config={config!} data={data} initial={route.slice(8) || undefined} />
+    content = <Journal key={param ?? ''} config={config!} data={data} initial={route.slice(8) || undefined} alerts={alerts} />
   } else if (effectiveRoute === 'plan') {
     content = <PlanPage key={param ?? ''} config={config!} data={data} sub={param} />
   } else if (effectiveRoute === 'wod') {
@@ -119,9 +134,6 @@ export default function App() {
   }
 
   // iPad et iPhone : plein écran, sans menu
-  if (effectiveRoute === 'jour' && narrow && data && !error) return <Today config={config!} data={data} />
-  if (effectiveRoute === 'stats' && narrow && data && !error) return <Stats config={config!} data={data} />
-  if (effectiveRoute === 'mobilite' && narrow && data && !error) return <MobilityPage config={config!} data={data} onLog={addLog} />
 
   function onSync() {
     if (!config || sync.state === 'run') return

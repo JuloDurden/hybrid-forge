@@ -7,7 +7,7 @@ import { usePlan, type PlanCtx } from '../lib/usePlan'
 import type { Instance, Kind } from '../lib/plans'
 import { WMOVES } from '../lib/wod'
 import { RepsCard } from '../components/RepsCard'
-import { Dot, fmtMin, fmtNum, Gauge, Ic, Legend, MCard, Modal, MRow, NotchCard, RingG, shapePath, Stat, Title, useSize } from '../components/ui'
+import { Roll, Dot, fmtMin, fmtNum, Gauge, Ic, Legend, MCard, Modal, MRow, NotchCard, RingG, shapePath, Stat, Title, useSize } from '../components/ui'
 
 // ---------- Couleurs ----------
 export const ACT: [string, string][] = [['Muscu', '#ED4F01'], ['WOD', '#F472B6'], ['Course', '#60A5FA'], ['Mobilité', '#A78BFA'], ['Marche · Willow', '#5EEAD4'], ['Quickies', 'var(--qck)']]
@@ -75,14 +75,14 @@ const QRING = ['#FFFFFF', '#FFD08A', '#4A1500']
 function QuickRings({ list }: { list: { k: string; label: string; n: number; t: number }[] }) {
   // trois anneaux au plus : au-delà, les plus avancés
   const L = list.length > 3 ? [...list].sort((a, b) => b.n / b.t - a.n / a.t).slice(0, 3) : list, S = 156, sw = [16, 16, 15, 13][L.length]
-  const [ref, { w, h }] = useSize<HTMLDivElement>(), size = Math.max(84, Math.min(S, w || S, h || S))
+  const [ref, { w, h }] = useSize<HTMLDivElement>(), size = Math.max(84, Math.min(h > 260 ? 230 : S, w || S, h || S))
   return (
     <>
       <div ref={ref} className="qk-ring"><div style={{ width: size, height: size }}>
         <svg width={size} height={size} viewBox={`0 0 ${S} ${S}`} role="img" aria-label={L.map((q) => `${q.label} ${q.n} sur ${q.t}`).join(', ')}>
           {L.map((q, i) => { const r = S / 2 - sw / 2 - 1 - i * (sw + 4), c = 2 * Math.PI * r; return <g key={q.k} fill="none" strokeWidth={sw}><circle cx={S / 2} cy={S / 2} r={r} stroke="rgba(60,16,0,.26)" />{q.n > 0 && <circle className="v" cx={S / 2} cy={S / 2} r={r} stroke={QRING[i]} strokeLinecap="round" strokeDasharray={`${c * Math.min(1, q.n / q.t)} ${c}`} transform={`rotate(-90 ${S / 2} ${S / 2})`} style={{ ['--c' as string]: c, animationDelay: `${0.15 + i * 0.14}s` }} />}</g> })}
         </svg>
-        <span><b style={{ fontSize: ((L.length < 3 ? 30 : 25) * size) / S }}>{list.reduce((t, q) => t + q.n, 0)}</b>{size > 110 && <small>reps</small>}</span>
+        <span><b style={{ fontSize: ((L.length < 3 ? 30 : 25) * size) / S }}><Roll v={list.reduce((t, q) => t + q.n, 0)} /></b>{size > 110 && <small>reps</small>}</span>
       </div></div>
       <div className="qk-rows">{L.map((q, i) => <div key={q.k}><i style={{ background: QRING[i] }} /><span>{w > 0 && w < 200 ? q.label.split(' ')[0] : q.label}</span><b>{q.n}{!(w > 0 && w < 200 && q.n >= q.t) && <small> / {q.t}</small>}</b>{q.n >= q.t && <Ic n="check" s={16} c="#fff" w={3} />}</div>)}</div>
     </>
@@ -190,7 +190,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
   const [ref, { w: W }] = useSize<HTMLDivElement>()
   const wide = W >= 1300
   const H = wide ? Math.max(760, Math.round(window.innerHeight - 170)) : 0
-  const sx = W / 1800, sy = H / 912
+  const sx = W / 1800, sy = wide ? H / 912 : 0.6
   const R = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: x * sx, top: y * sy, width: w * sx - 0.5, height: h * sy })
   const heroPath = useMemo(() => wide ? shapePath([[344 * sx + 14 * (sx - 1), 0], [718 * sx, 0], [718 * sx, 912 * sy], [0, 912 * sy], [0, 610 * sy], [344 * sx + 14 * (sx - 1), 610 * sy]]) : '', [wide, sx, sy])
 
@@ -205,7 +205,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
     act: (
       <NotchCard notch="br" knob={{ label: 'Activités de la semaine', color: 'var(--text)', fg: 'var(--bg)', onClick: () => setModal('act') }} inner={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <Title icon="bolt" color="var(--or2)">Activités</Title>
-        <span style={{ fontSize: 46, fontWeight: 600, lineHeight: 1 }}>{fmtMin(week.total)}<span style={{ fontSize: 15, fontWeight: 400, color: 'var(--muted)' }}> cette semaine</span></span>
+        <span style={{ fontSize: 46, fontWeight: 600, lineHeight: 1 }}><Roll v={fmtMin(week.total)} /><span style={{ fontSize: 15, fontWeight: 400, color: 'var(--muted)' }}> cette semaine</span></span>
         {ctx.plan && ctx.cal && <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}><span style={{ padding: '5px 11px', borderRadius: 999, background: 'var(--surface-2)' }}>{ctx.plan.name.split(':')[0]} · S{ctx.cal.cur + 1} / {ctx.cal.weeks.length}</span><span style={{ color: 'var(--muted)' }}>{ctx.cal.weeks[ctx.cal.cur].inst.filter((x) => x.activity).length} / {ctx.cal.weeks[ctx.cal.cur].inst.length} séances</span></div>}
         <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end' }}><div style={{ width: '100%' }}><WeekBars w={week} today={today} h={Math.max(80, 200 * (sy || 1))} /></div></div>
         <div style={{ marginRight: 50 }}><Legend items={ACT.filter(([a]) => week.byType[a] || Object.values(week.plan).some((p) => p.some(([t]) => t === a)))} /></div>
@@ -216,8 +216,8 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
         <Title icon="moon" color={ACC.sleep}>Sommeil · cette nuit</Title>
         {lv.length ? <Hypno lv={lv} h={Math.max(90, 150 * (sy || 1))} /> : <span className="muted small">Phases de la nuit à la prochaine synchro.</span>}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: 6, borderTop: '1px solid var(--surface-2)' }}>
-          <span style={{ display: 'flex', flexDirection: 'column' }}><span style={{ fontSize: 34, fontWeight: 600, lineHeight: 1.1 }}>{hd.sleepScore ?? '–'}</span><span className="small muted">score</span></span>
-          <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}><span style={{ fontSize: 34, fontWeight: 600, lineHeight: 1.1 }}>{hm(hd.sleepS)}</span><span className="small muted">profond {Math.round((hd.deepS ?? 0) / 60)} · paradoxal {Math.round((hd.remS ?? 0) / 60)} min</span></span>
+          <span style={{ display: 'flex', flexDirection: 'column' }}><span style={{ fontSize: 34, fontWeight: 600, lineHeight: 1.1 }}><Roll v={hd.sleepScore ?? '–'} /></span><span className="small muted">score</span></span>
+          <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}><span style={{ fontSize: 34, fontWeight: 600, lineHeight: 1.1 }}><Roll v={hm(hd.sleepS)} /></span><span className="small muted">profond {Math.round((hd.deepS ?? 0) / 60)} · paradoxal {Math.round((hd.remS ?? 0) / 60)} min</span></span>
         </div>
       </NotchCard>
     ),
@@ -231,7 +231,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
     pas: (
       <NotchCard notch="tr" knob={{ label: 'Détail des pas', color: ACC.pas, onClick: () => setModal('pas') }} inner={{ padding: 20, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
         <Title icon="step" color={ACC.pas}>Pas</Title>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}><span style={{ fontSize: 38, fontWeight: 600, lineHeight: 1 }}>{fmtNum(hd.steps)}</span><span className="small muted">/ {fmtNum(hd.stepsGoal)}</span></div>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}><span style={{ fontSize: 38, fontWeight: 600, lineHeight: 1 }}><Roll v={fmtNum(hd.steps)} /></span><span className="small muted">/ {fmtNum(hd.stepsGoal)}</span></div>
         <Bars vals={stepsPts} h={Math.max(40, 70 * (sy || 1))} color={ACC.pas} />
         <div className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}><span>0 h</span><span>{nowH} h</span></div>
       </NotchCard>
@@ -247,7 +247,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
     stress: (
       <NotchCard notch="tr" knob={{ label: 'Détail du stress', color: ACC.stress, onClick: () => setModal('stress') }} inner={{ padding: 20, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
         <Title icon="wave" color={ACC.stress}>Stress</Title>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 38, fontWeight: 600, lineHeight: 1 }}>{hd.stressAvg ?? '–'}</span><span className="small muted">moyen du jour</span></div>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 38, fontWeight: 600, lineHeight: 1 }}><Roll v={hd.stressAvg ?? '–'} /></span><span className="small muted">moyen du jour</span></div>
         <div><Bars vals={stressPts} h={Math.max(44, 80 * (sy || 1))} max={80} gap={1} /><HourAxis /></div>
         <Legend items={[['Repos', '#60A5FA'], ['Faible', '#FDBA74'], ['Moyen', '#FB923C'], ['Élevé', '#EA580C']]} />
       </NotchCard>
@@ -345,7 +345,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
         ) : (
           <div className="home-stack">
             <section className="home-hero" aria-label="Séance du jour">{heroInner}<div style={{ position: 'absolute', left: 24, right: 24, bottom: 20, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-end' }}><div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 10 }}>{heroText}</div>{glass && <div className="glass" style={{ position: 'relative', flex: '0 1 340px' }}>{glass}</div>}</div></section>
-            {Object.entries(cards).map(([k, c]) => <div key={k} style={{ height: k === 'act' || k === 'table' ? 420 : 300 }}>{c}</div>)}
+            {Object.entries(cards).map(([k, c]) => <div key={k} className={`c-${k}`}>{c}</div>)}
           </div>
         )}
       </div>

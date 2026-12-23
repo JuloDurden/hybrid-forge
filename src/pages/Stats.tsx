@@ -6,7 +6,7 @@ import { demoOf } from '../lib/play'
 import { geoOf, makeStats, type Card, type Dot, type Per, type Sel, type Stats as Engine, type StatsDB, type Tab } from '../lib/stats'
 import { buildStatsDB, loadStatsExtra, type StatsExtra } from '../lib/statsData'
 import { cls, kindOf, ls, lsSet, useViewport, box, type Box } from '../components/stage'
-import { Ic, useTheme, type IconName } from '../components/ui'
+import { Ic, Roll, useTheme, type IconName } from '../components/ui'
 
 /** Statistiques : une seule nuée de points (un jour, une série, un passage, une sortie) qui se range autrement à chaque onglet et chaque période. */
 
@@ -24,8 +24,7 @@ const COL: [string, string][] = [
 ]
 const HDR: Record<string, [string, string]> = { all: ['Ton année, jour par jour', 'Un point par jour. La couleur dit l’activité principale, la taille sa durée.'], strength: ['Muscu', 'Renforcement et séances du plan.'], run: ['Course', 'Toutes tes sorties, dehors et sur tapis.'], mobility: ['Mobilité', 'Mobilité, étirements, Pilates et échauffements.'], wod: ['WOD', 'AMRAP, EMOM et autres circuits.'], other: ['Rameur', 'Les séances de rameur.'], quick: ['Quickies', 'Les jours où tu as fait des passages.'], walk: ['Marche', 'Les sorties avec Willow et les autres marches.'] }
 const CDS: Record<string, string> = { pc: 'Minutes par kilomètre. Plus le point est haut, plus tu cours vite.', ec: 'Mètres parcourus à chaque battement de cœur. Plus c’est haut, mieux ton cœur suit.', hr: 'Fréquence cardiaque moyenne de chaque sortie.', mn: 'Durée de chaque sortie, en minutes.', x: 'À droite ton cœur bat plus vite, en haut tu cours plus vite. Plus un point est clair, plus il est récent.' }
-const ICON: Record<string, IconName> = { cal: 'cal', clk: 'clock', paw: 'paw', chart: 'chart', star: 'star', yoga: 'yoga', dumb: 'dumb', heart: 'heart' }
-const PATH: Record<string, string> = { pause: 'M9 5v14M15 5v14', up: 'M4 16l5-5 4 4 7-8M15 7h5v5', flag: 'M6 21V4M6 4h11l-2 4 2 4H6' }
+const ICON: Record<string, IconName> = { cal: 'cal', clk: 'clock', paw: 'paw', chart: 'chart', star: 'star', yoga: 'yoga', dumb: 'dumb', heart: 'heart', pause: 'pause', up: 'up', flag: 'flag' }
 const START: Sel = { v: 'r', per: '1a', r: 'all', f: 'bench', q: 'all', c: 'pc' }
 // espaces insécables devant les unités et la ponctuation double
 const nb = (t: string) => t.replace(/ (?=[:;!?%]|(?:kg|h|min|bpm|reps|km|jours?|semaines?)\b)/g, '\u00a0').replace(/(\d\u00a0h) (?=\d)/g, '$1\u00a0').replace(/ × /g, '\u00a0×\u00a0')
@@ -96,16 +95,15 @@ function PerTab({ cur, onPick, style }: { cur: Per; onPick: (p: Per) => void; st
   }, [cur])
   return <div ref={nav} className="sx-ptab" style={style} role="tablist" aria-label="Période">{pill && <span className="sx-pil" style={pill} />}{PERS.map(([k, l]) => <button key={k} role="tab" aria-selected={cur === k} aria-label={k === 'sc' ? 'Semaine en cours' : k === 'sp' ? 'Semaine précédente' : l} className={cls(cur === k && 'on')} onClick={() => onPick(k)}>{l}</button>)}</div>
 }
-const Sdh = ({ i, d, children }: { i?: IconName; d?: string; children: ReactNode }) => <div className="mb-sdh">{i ? <Ic n={i} s={16} /> : <Trace d={d!} s={16} />}<span>{children}</span></div>
-const Trace = ({ d, s, c = 'currentColor' }: { d: string; s: number; c?: string }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-const Big = ({ v, l }: { v: string; l: string }) => <div className="sx-big1"><b>{v}</b><small>{l}</small></div>
+const Sdh = ({ i, children }: { i: IconName; children: ReactNode }) => <div className="mb-sdh"><Ic n={i} s={17} /><span>{children}</span></div>
+const Big = ({ v, l }: { v: string; l: string }) => <div className="sx-big1"><b><Roll v={v} /></b><small>{l}</small></div>
 const Kvs = ({ l }: { l: [string, string][] }) => <div>{l.map(([a, b]) => <div className="sx-kv" key={a}><span>{a}</span><b>{b}</b></div>)}</div>
 function Demo({ k }: { k: string }) {
   const v = demoOf(k)
   return <div className="sx-dem">{v && <i key={k} style={{ backgroundImage: `url("${v.img}")` }}><video src={v.loop} poster={v.img} muted loop autoPlay playsInline /></i>}</div>
 }
 const CardView = ({ c, i }: { c: Card; i: number }) => (
-  <article className="x" style={{ '--c': `var(--k-${c.c})`, animationDelay: `${80 + i * 70}ms` } as CSSProperties}><span className="sx-tile">{ICON[c.i] ? <Ic n={ICON[c.i]} s={20} c="var(--c)" /> : <Trace d={PATH[c.i]} s={20} c="var(--c)" />}</span><b>{nb(c.t)}</b><p>{nb(c.x)}</p></article>
+  <article className="x" style={{ '--c': `var(--k-${c.c})`, animationDelay: `${80 + i * 70}ms` } as CSSProperties}><span className="sx-tile"><Ic n={ICON[c.i] ?? 'chart'} s={21} c="var(--c)" /></span><b>{nb(c.t)}</b><p>{nb(c.x)}</p></article>
 )
 
 /** Titre, grands chiffres et repères de l'onglet affiché. */
@@ -268,7 +266,7 @@ function Board({ db, data }: { db: StatsDB; data: AppData }) {
     const pp = db.mv.pull.s[db.mv.pull.s.length - 1]
     const R: Record<Tab, ReactNode> = {
       r: <><Sdh i="cal">Tes jours préférés</Sdh>{b7}<Sdh i="paw">Avec Willow</Sdh>{willow}{wil}<span className="mb-hint">Les 100 derniers jours. {pl(wst, 'jour')} d’affilée jusqu’à hier.</span><Sdh i="star">Repères</Sdh><Kvs l={T.reg} /></>,
-      f: <>{visF}<Sdh i="star">Meilleures séries de la période</Sdh><div>{keys.map(rec)}</div><Sdh d={PATH.flag}>Objectif tractions</Sdh><div className="sx-two"><Big v={`${g0} sur ${g1}`} l="tractions strictes" />{pp && <Big v={pp[1].map((x) => x[0]).join(', ')} l={`à l’élastique, le ${dd(pp[0])}`} />}</div><div className="sx-g5" style={{ gridTemplateColumns: `repeat(${g1},1fr)` }}>{Array.from({ length: g1 }, (_, i) => <i key={i} className={cls(i < g0 && 'on')} />)}</div></>,
+      f: <>{visF}<Sdh i="star">Meilleures séries de la période</Sdh><div>{keys.map(rec)}</div><Sdh i="flag">Objectif tractions</Sdh><div className="sx-two"><Big v={`${g0} sur ${g1}`} l="tractions strictes" />{pp && <Big v={pp[1].map((x) => x[0]).join(', ')} l={`à l’élastique, le ${dd(pp[0])}`} />}</div><div className="sx-g5" style={{ gridTemplateColumns: `repeat(${g1},1fr)` }}>{Array.from({ length: g1 }, (_, i) => <i key={i} className={cls(i < g0 && 'on')} />)}</div></>,
       q: <><Demo k={QVIS[s.q] ?? 'push-up'} /><Sdh i="cal">Par semaine</Sdh>{q12}<Sdh i="bolt">Par jour</Sdh>{q34}<Kvs l={T.quick} /><Sdh i="clock">Quand tu les fais</Sdh>{sl}</>,
       c: <><Demo k="run" /><Sdh i="star">Repères</Sdh><Kvs l={[...T.run1, ...T.run2]} /><Sdh i="heart">Tapis ou dehors</Sdh>{terrain}<span className="mb-hint">Le tapis flatte l’allure. Pour comparer deux sorties, compare le même terrain.</span></>,
     }

@@ -216,7 +216,7 @@ function WeekBoard({ ctx, w, wk, go, q, sel, pick, phase, data }: { ctx: PlanCtx
           <span key={a} style={{ display: 'flex', gap: 6, alignItems: 'baseline', padding: '7px 12px', borderRadius: 999, background: 'var(--surface-2)', fontSize: 12, color: 'var(--muted)' }}>{a}<b style={{ fontSize: 14, color: c }}>{b}</b></span>
         ))}
       </div>
-      <div className="wk-days">
+      <div className="wk-days" ref={(e) => { const t = e?.querySelector<HTMLElement>('.today'); if (e && t && e.scrollWidth > e.clientWidth && !e.dataset.ok) { e.dataset.ok = '1'; e.scrollLeft = t.offsetLeft - e.offsetLeft - 170 } }}>
         {days.map((d, k) => {
           const ss = w.inst.filter((x) => x.date === d)
           const shown = open[d] ? ss : ss.slice(0, 1)

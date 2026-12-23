@@ -1,6 +1,7 @@
+import { calm } from '../lib/prefs'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AdviceViz, DoctorSummary } from '../components/HealthViz'
-import { Ic, Modal, type IconName } from '../components/ui'
+import { Roll, Ic, Modal, type IconName } from '../components/ui'
 import type { AppData } from '../lib/data'
 import { readJsonWithSha, writeJson, type RepoConfig } from '../lib/github'
 import { advise, buildHealth, DEFAULT_FOLLOW, FOLLOW_PATH, PERIODS, track, type Act, type Advice, type Fig, type Follow, type P } from '../lib/health'
@@ -23,7 +24,9 @@ export function Slide<T extends string | number>({ items, value, onPick, label, 
   const nav = useRef<HTMLDivElement>(null)
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null)
   useLayoutEffect(() => {
-    const place = () => { const a = nav.current?.querySelector<HTMLElement>('.on'); if (a) setPill({ left: a.offsetLeft, width: a.offsetWidth }) }
+    const n0 = nav.current, on = n0?.querySelector<HTMLElement>('.on')
+    if (n0 && on && n0.scrollWidth > n0.clientWidth) n0.scrollTo({ left: on.offsetLeft - (n0.clientWidth - on.offsetWidth) / 2, behavior: calm() ? 'auto' : 'smooth' })
+    const place = () => { const a = nav.current?.querySelector<HTMLElement>('.on'); setPill(a ? { left: a.offsetLeft, width: a.offsetWidth } : null) }
     place()
     document.fonts?.ready.then(place).catch(() => {})
     const ro = new ResizeObserver(place)
@@ -38,7 +41,7 @@ export function Slide<T extends string | number>({ items, value, onPick, label, 
   )
 }
 export const SideHead = ({ icon, children, extra }: { icon: IconName; children: ReactNode; extra?: ReactNode }) => <div className="hs-sdh"><Ic n={icon} s={16} /><span>{children}</span>{extra && <span className="x">{extra}</span>}</div>
-export const Big = ({ v, u, l, s, c }: { v: ReactNode; u?: string; l: ReactNode; s?: number; c?: string }) => <span className="hs-big"><b style={{ fontSize: s, color: c }}>{v}{u && <small> {u}</small>}</b><small>{l}</small></span>
+export const Big = ({ v, u, l, s, c }: { v: ReactNode; u?: string; l: ReactNode; s?: number; c?: string }) => <span className="hs-big"><b style={{ fontSize: s, color: c }}><Roll v={v} />{u && <small> {u}</small>}</b><small>{l}</small></span>
 const FigV = ({ f }: { f: Fig }) => <Big v={f.v} u={f.u} l={<>{f.l}{f.d && <em className={`dl ${f.t}`}>{f.d}</em>}</>} />
 /** « **gras** » dans les textes des conseils */
 const Rich = ({ t }: { t: string }) => <>{t.split('**').map((x, i) => (i % 2 ? <b key={i}>{x}</b> : x))}</>

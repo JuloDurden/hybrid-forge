@@ -16,13 +16,10 @@ import { saveWeight } from '../lib/weights'
 import type { SyncState } from '../components/Layout'
 import { Face } from '../components/Avatar'
 import { cls } from '../components/stage'
-import { Ic, setTheme, useTheme, type Theme } from '../components/ui'
+import { Ic, IcDuo, setTheme, useTheme, type IconName, type Theme } from '../components/ui'
 
 type Sec = 'prof' | 'obj' | 'qck' | 'mat' | 'aff' | 'syn' | 'app' | 'don'
-const PATHS: Record<Sec, string> = {
-  prof: 'M12 4a4 4 0 1 0 .01 0M4 21c0-4 3.5-7 8-7s8 3 8 7', obj: 'M6 21V4M6 4h11l-2 4 2 4H6', qck: 'M13 3L5 14h6l-1 7 8-11h-6z', mat: 'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10',
-  aff: 'M12 3a9 9 0 1 0 .01 0M12 3v18M12 8h7.5M12 13h9M12 18h6', syn: 'M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5', app: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2', don: 'M4 6c0-4 16-4 16 0s-16 4-16 0M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',
-}
+const ICO: Record<Sec, IconName> = { prof: 'user', obj: 'flag', qck: 'bolt', mat: 'dumb', aff: 'half', syn: 'sync', app: 'devices', don: 'data' }
 const SECS: [Sec, string][] = [['prof', 'Profil'], ['obj', 'Objectifs et rythme'], ['qck', 'Quickies'], ['mat', 'Matériel'], ['aff', 'Affichage'], ['syn', 'Synchro'], ['app', 'Appareils'], ['don', 'Données et sources']]
 const EFFECT: Record<Sec, [string, string][]> = {
   prof: [['Aujourd’hui', 'prénom et photo'], ['Journal', 'bornes des zones cardiaques'], ['Santé', 'courbe de poids et objectif de pas']],
@@ -43,7 +40,6 @@ const pl = (n: number, s: string) => `${n} ${s}${n > 1 ? 's' : ''}`
 
 // ---------- Petits morceaux ----------
 
-const Tr = ({ d, s = 20, c = 'currentColor' }: { d: string; s?: number; c?: string }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 const Card = ({ t, x, children, i = 0, className }: { t?: ReactNode; x?: ReactNode; children?: ReactNode; i?: number; className?: string }) => <section className={cls('rg-cd', className)} style={{ '--n': i } as CSSProperties}>{t && <h3>{t}</h3>}{x && <p>{x}</p>}{children}</section>
 const Line = ({ t, x, children }: { t: string; x?: ReactNode; children?: ReactNode }) => <div className="rg-ln"><div><b>{t}</b>{x && <small>{x}</small>}</div>{children}</div>
 const Switch = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) => <button className={cls('rg-sw', on && 'on')} role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} />
@@ -294,7 +290,7 @@ function Board({ config, data, sub, input, onWeigh, alerts, dismissed, onDismiss
       const day0 = runs?.filter((r) => isoDay(new Date(r.at)) === today) ?? [], day1 = isoDay(addDays(new Date(), -1)), few = day0.length < 3, L = few ? runs?.filter((r) => isoDay(new Date(r.at)) === day1) ?? [] : day0, bad = L.filter((r) => r.done && !r.ok).length
       const hf = data.activities.filter((a) => a.source === 'healthfit').map((a) => a.start.slice(0, 10)).sort().pop(), nG = data.activities.filter((a) => a.source === 'garmin').length
       return <>
-        <Card i={0}><div className="rg-rw top"><div><h3>{sync.state === 'run' ? 'Synchro en cours' : `Dernière synchro ${relativeTime(data.status.syncedAt)}`}</h3><p>{sync.state === 'err' ? sync.msg : 'Toutes les heures, de 6 h à 23 h. Ton PC prend le relais quand il est allumé.'}</p></div><button className={cls('rg-bt p', sync.state === 'run' && 'spin')} disabled={sync.state === 'run'} onClick={onSync}><Tr d={PATHS.syn} s={17} />{sync.state === 'run' ? '1 à 3 min' : 'Synchroniser'}</button></div>
+        <Card i={0}><div className="rg-rw top"><div><h3>{sync.state === 'run' ? 'Synchro en cours' : `Dernière synchro ${relativeTime(data.status.syncedAt)}`}</h3><p>{sync.state === 'err' ? sync.msg : 'Toutes les heures, de 6 h à 23 h. Ton PC prend le relais quand il est allumé.'}</p></div><button className={cls('rg-bt p', sync.state === 'run' && 'spin')} disabled={sync.state === 'run'} onClick={onSync}><Ic n="sync" s={17} />{sync.state === 'run' ? '1 à 3 min' : 'Synchroniser'}</button></div>
           <div className="rg-tl"><hr />{L.map((r, i) => { const d = new Date(r.at), h = d.getHours() + d.getMinutes() / 60; return <i key={r.at} className={cls(r.done && !r.ok && 'ko')} title={`${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}${r.done ? (r.ok ? '' : ', échec') : ', en cours'}`} style={{ left: `${(h / 24) * 100}%`, animationDelay: `${i * 22}ms` }} /> })}{[0, 6, 12, 18, 24].map((h) => <span key={h} style={{ left: `${(h / 24) * 100}%` }}>{h} h</span>)}</div>
           <p>{runs == null ? 'Lecture des synchros…' : L.length ? `${pl(L.length, 'synchro')} ${few ? 'hier' : 'aujourd’hui'}${bad ? `, dont ${pl(bad, 'échec')}` : ', sans échec'}.` : 'Aucune synchro lisible : le jeton n’a peut-être pas le droit « Actions ».'}</p></Card>
         <Card t="Ce qui arrive" i={1}><Line t="Garmin Connect" x={`Séances, séries, santé, sommeil. ${nf(nG)} activités.`} /><Line t="HealthFit" x={hf ? `Séances de l’Apple Watch, par le dossier du PC. Dernière importée : ${dl(hf)}.` : 'Séances de l’Apple Watch, par le dossier du PC. Rien pour l’instant.'} /><Line t="CrossFit.com" x="Le WOD du jour, à chaque synchro." /></Card>
@@ -333,6 +329,7 @@ function Board({ config, data, sub, input, onWeigh, alerts, dismissed, onDismiss
         <div><b><a href="https://www.youtube.com/@gowod_mobilityfirst" target="_blank" rel="noopener">GoWOD</a></b><small>Vidéos de mobilité, sur leur chaîne YouTube.</small></div>
         <div><b><a href="https://www.crossfit.com/movements" target="_blank" rel="noopener">CrossFit.com</a></b><small>Vidéos de mouvements et WOD du jour.</small></div>
         <div><b>Garmin Connect</b><small>Tes séances et le catalogue d’exercices de la montre.</small></div>
+        <div><b><a href="https://phosphoricons.com" target="_blank" rel="noopener">Phosphor</a></b><small>Icônes, licence MIT.</small></div>
         <div><b><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></b><small>Fond de carte de tes marches et de tes courses.</small></div>
       </div></Card>
     </>
@@ -343,7 +340,7 @@ function Board({ config, data, sub, input, onWeigh, alerts, dismissed, onDismiss
     <div className="rg">
       <div className="rg-top"><h1 className="rg-h1">Réglages</h1><span className={cls('rg-nt', note && 'on', note && !['run', 'ok'].includes(note) && 'ko')} role="status">{note === 'run' ? 'Enregistrement…' : note === 'ok' ? <><Ic n="check" s={16} />Enregistré</> : note}</span></div>
       <div className="rg-gr">
-        <nav className="rg-ls" aria-label="Rubriques" ref={strip}><span className="rg-bk" style={{ transform: `translateY(${pos * 82}px)` }} />{SECS.map(([k, l]) => <a key={k} href={`#reglages/${k}`} className={cls(k === sec && 'on')} aria-current={k === sec ? 'page' : undefined}><span><Tr d={PATHS[k]} /></span><div><b>{l}</b><small>{val[k]}</small></div>{(alerts ?? []).some((a) => a.sec === k || a.href === `#reglages/${k}`) && <i aria-label="à regarder" />}</a>)}</nav>
+        <nav className="rg-ls" aria-label="Rubriques" ref={strip}><span className="rg-bk" style={{ transform: `translateY(${pos * 82}px)` }} />{SECS.map(([k, l]) => <a key={k} href={`#reglages/${k}`} className={cls(k === sec && 'on')} aria-current={k === sec ? 'page' : undefined}><span><IcDuo n={ICO[k]} s={20} /></span><div><b>{l}</b><small>{val[k]}</small></div>{(alerts ?? []).some((a) => a.sec === k || a.href === `#reglages/${k}`) && <i aria-label="à regarder" />}</a>)}</nav>
         <div className="rg-pn" key={sec} style={{ '--d': dir } as CSSProperties}>{panel()}</div>
         <aside className="rg-rt">
           <div className="mb-sdh"><Ic n="heart" s={16} />État de l’app</div>

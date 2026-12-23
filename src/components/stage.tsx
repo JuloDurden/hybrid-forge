@@ -65,10 +65,21 @@ export function layout(W: number, H0: number, mode: Mode) {
 }
 
 export function useViewport() {
-  const get = () => ({ w: window.innerWidth, h: window.innerHeight })
-  const [v, set] = useState(get)
-  useEffect(() => { const f = () => set(get()); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
+  const [v, set] = useState(freeSpace)
+  useEffect(() => {
+    const f = () => set((o) => { const n = freeSpace(); return o.w === n.w && o.h === n.h ? o : n })
+    const m = new MutationObserver(f); m.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+    window.addEventListener('resize', f)
+    return () => { m.disconnect(); window.removeEventListener('resize', f) }
+  }, [])
   return v
+}
+/** Place laissée par la barre de navigation d'un iPad ou d'un iPhone (elle s'efface pendant une séance). */
+export const BAR = { side: 100, foot: 96, phone: 76 }
+export const barOf = (w = window.innerWidth, h = window.innerHeight): 'side' | 'foot' | 'phone' | null => { const k = kindOf(w); return k === 'desk' ? null : k === 'ph' ? 'phone' : w > h ? 'side' : 'foot' }
+export function freeSpace() {
+  const w = window.innerWidth, h = window.innerHeight, b = document.body.classList.contains('mb-playing') ? null : barOf(w, h)
+  return { w: b === 'side' ? w - BAR.side : w, h: b && b !== 'side' ? h - BAR[b] : h }
 }
 
 // ---------- Petits morceaux ----------
