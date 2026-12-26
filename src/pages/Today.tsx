@@ -3,7 +3,7 @@ import { pref } from '../lib/prefs'
 import { addDays, isoDay, parseDay, type AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { modelOf, topZones, type Model, type PItem, type Step, type Vis } from '../lib/play'
-import type { Instance } from '../lib/plans'
+import { canCatchUp, type Instance } from '../lib/plans'
 import { combine, EMPTY_REPS, loadReps, loadWatchReps, targetOn, type RepsFile } from '../lib/reps'
 import { addFeel, planFeelKey } from '../lib/sessions'
 import { usePlan } from '../lib/usePlan'
@@ -260,7 +260,8 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
 
   const lasts = model.parts.flatMap((q) => q.items).filter((y) => y.it.key).map((y) => ({ y, l: lastOf(y.it.key!) })).filter((o) => o.l).slice(0, H < 860 ? 2 : 4)
   const note = x.note ?? (x.adapted?.length ? 'Adaptée à la rééducation en cours.' : null)
-  const w965 = x.activity || ctx.st.sendMode === 'off' ? null : x.date > today ? ((ctx.st.sendMode ?? 'day') === 'day' ? 'Part sur la 965 la veille au soir' : 'Part sur la 965 le dimanche d\'avant') : x.date === today ? 'Déjà sur ta 965' : null
+  const w965 = x.activity || ctx.st.sendMode === 'off' ? null : x.date > today ? ((ctx.st.sendMode ?? 'day') === 'day' ? 'Part sur la 965 la veille au soir' : 'Part sur la 965 le dimanche d\'avant') : x.date === today ? (x.ov?.date === today ? 'Envoyée à ta 965' : 'Déjà sur ta 965') : null
+  const late = !resumable && canCatchUp(x, today)
   const go1 = resumable ? 'Reprendre' : saved?.done || x.activity ? 'Refaire' : 'Commencer'
   const strip = <Strip list={ctx.all} cur={cur} today={today} onPick={(u) => { setPickId(u); setPart(null) }} />
   const qk = quick.length > 0 && <span className="sd-qk"><Ic n="bolt" s={15} c="var(--or2)" />{quick.length === 1 ? `${cap(quick[0][0])} ${quick[0][1]} sur ${targetOn(reps, today, quick[0][0])}` : quick.slice(0, 3).map(([m, n]) => `${cap(m)} ${n}/${targetOn(reps, today, m)}`).join(', ')}</span>
@@ -295,7 +296,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
             <div className="mb-cnt"><span><b>{n0}</b> mouvement{n0 > 1 ? 's' : ''}</span><span><b>{t0} min</b> environ</span></div>
             <div className="mb-acts"><button className="mb-cta" onClick={() => start()}><Ic n="play" s={20} c="#fff" />{go1}</button>
               {resumable && <button className="mb-cta2" onClick={() => start(true)}>Depuis le début</button>}
-              {x.activity ? <a className="mb-cta2" href={`#seances/${x.activity.id}`}><Ic n="chart" s={18} c="#fff" />Voir les stats</a> : w965 && !resumable && <span className="sd-wst"><Ic n="watch" s={18} c="#fff" />{w965}</span>}</div>
+              {x.activity ? <a className="mb-cta2" href={`#seances/${x.activity.id}`}><Ic n="chart" s={18} c="#fff" />Voir les stats</a> : late ? <button className="mb-cta2" onClick={() => ctx.moveSession(x, today)}><Ic n="move" s={18} c="#fff" />Passer à aujourd’hui</button> : w965 && !resumable && <span className="sd-wst"><Ic n="watch" s={18} c="#fff" />{w965}</span>}</div>
           </div>
           <div className="mb-cap mb-swp" key={`cap-${cur}-${pi}-${ci}`}><b>{c.it.name}</b><small>{c.dose}</small></div>
           {run && !run.done && s !== 'break' && hasVid && <button className="mb-vbt" aria-pressed={video} onClick={() => setVideoOf(video ? null : `${stepKey}${v!.id}`)}><Ic n={video ? 'yoga' : 'play'} s={16} c="#fff" />{video ? 'Photo' : 'Vidéo'}</button>}
@@ -365,7 +366,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
 
         {phone && <>
           <div className="mb-ylo sd-ylo" style={{ top: L0.H - 14 - 54 - 14 - 100 }}><div className="mb-cnt"><span><b>{n0}</b> mouvements</span><span><b>{t0} min</b></span></div>{mat}</div>
-          <div className="mb-yct"><button className="mb-cta" onClick={() => start()}><Ic n="play" s={20} c="#fff" />{go1}</button>{resumable ? <button className="mb-cta2" onClick={() => start(true)}>Du début</button> : x.activity ? <a className="mb-cta2" href={`#seances/${x.activity.id}`}><Ic n="chart" s={18} />Stats</a> : w965 && <span className="sd-wst"><Ic n="watch" s={18} />{x.date > today ? 'Bientôt sur la 965' : 'Sur ta 965'}</span>}</div>
+          <div className="mb-yct"><button className="mb-cta" onClick={() => start()}><Ic n="play" s={20} c="#fff" />{go1}</button>{resumable ? <button className="mb-cta2" onClick={() => start(true)}>Du début</button> : x.activity ? <a className="mb-cta2" href={`#seances/${x.activity.id}`}><Ic n="chart" s={18} />Stats</a> : late ? <button className="mb-cta2" onClick={() => ctx.moveSession(x, today)}><Ic n="move" s={18} />Aujourd’hui</button> : w965 && <span className="sd-wst"><Ic n="watch" s={18} />{x.date > today ? 'Bientôt sur la 965' : 'Sur ta 965'}</span>}</div>
         </>}
       </div>
       <Modal open={rules} onClose={() => setRules(false)} title="Consignes" icon="info" color="#FF8B2B">

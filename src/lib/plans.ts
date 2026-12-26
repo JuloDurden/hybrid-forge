@@ -160,6 +160,9 @@ export function buildCalendar(p: PlanT, st: PlanState, data: AppData, opt?: { su
 }
 export type Calendar = ReturnType<typeof buildCalendar>
 
+/** Séance manquée de la semaine en cours : encore rattrapable d'ici dimanche. */
+export const canCatchUp = (x: Instance, today: string) => x.status === 'missed' && isoDay(mondayOf(parseDay(x.date))) === isoDay(mondayOf(parseDay(today)))
+
 // ---------- Critères de passage ----------
 
 export function painMax(st: PlanState, from: string, to: string) {

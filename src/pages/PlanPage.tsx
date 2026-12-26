@@ -4,7 +4,7 @@ import type { RepoConfig } from '../lib/github'
 import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, targetOn, type RepsFile } from '../lib/reps'
 import { doneCount, doneFor, fmtDone, sessionImage, sessionParts, type SItem } from '../lib/sessionModel'
 import { usePlan, type PlanCtx } from '../lib/usePlan'
-import type { Instance } from '../lib/plans'
+import { canCatchUp, type Instance } from '../lib/plans'
 import { WMOVES } from '../lib/wod'
 import { ItemMedia, useItemVisual } from '../components/ItemMedia'
 import { DemoVideo } from '../components/Media'
@@ -224,7 +224,7 @@ function WeekBoard({ ctx, w, wk, go, q, sel, pick, phase, data }: { ctx: PlanCtx
           return (
             <div key={d} className={`wk-day${d === today ? ' today' : ''}`}>
               <span style={{ fontSize: 13, fontWeight: 600, color: d === today ? 'var(--or2)' : 'var(--muted)' }}>{jour(d)}</span>
-              {shown.map((x) => <SessCard key={x.id} x={x} on={x.id === sel} pick={() => pick(x.id)} />)}
+              {shown.map((x) => <SessCard key={x.id} x={x} late={canCatchUp(x, today)} on={x.id === sel} pick={() => pick(x.id)} />)}
               {ss.length > 1 && <button className="wk-more" onClick={() => setOpen({ ...open, [d]: !open[d] })}><span className={`hf-chev${open[d] ? ' on' : ''}`} style={{ display: 'flex' }}><Ic n="chev" s={14} /></span>{open[d] ? 'Replier' : `+ ${ss.length - 1} séance${ss.length > 2 ? 's' : ''}`}</button>}
               {!ss.length && <span style={{ fontSize: 12, color: 'var(--muted)', padding: 12, borderRadius: 18, border: '1px dashed var(--border)', textAlign: 'center' }}>Repos</span>}
               <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -242,7 +242,7 @@ function WeekBoard({ ctx, w, wk, go, q, sel, pick, phase, data }: { ctx: PlanCtx
   )
 }
 
-function SessCard({ x, on, pick }: { x: Instance; on: boolean; pick: () => void }) {
+function SessCard({ x, on, late, pick }: { x: Instance; on: boolean; late: boolean; pick: () => void }) {
   const t = KIND_ACT[x.t.kind], c = x.rehab ? '#FBBF24' : ACT_COL[t]
   const a = x.activity
   const diff = a ? Math.round((a.durationS ?? 0) / 60) - x.min : 0
@@ -256,7 +256,7 @@ function SessCard({ x, on, pick }: { x: Instance; on: boolean; pick: () => void 
         <span style={{ height: 1, background: 'var(--border)', margin: '2px 0' }} />
         {a ? <><span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: 'var(--lime)' }}><Ic n="check" s={14} c="var(--lime)" w={3} />{Math.round((a.durationS ?? 0) / 60)}'<span className="muted" style={{ fontWeight: 400 }}>({diff >= 0 ? '+' : ''}{diff})</span></span><span className="small muted">FC {a.avgHR ?? '–'} · {Math.round(a.calories ?? 0)} kcal</span></>
           : x.status === 'today' ? <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--or2)' }}>Aujourd'hui</span>
-          : x.status === 'missed' ? <span style={{ fontSize: 13, fontWeight: 600, color: '#F87171' }}>Manquée</span>
+          : x.status === 'missed' ? <span style={{ fontSize: 13, fontWeight: 600, color: '#F87171' }}>{late ? 'À rattraper' : 'Manquée'}</span>
           : <span className="small muted">À venir</span>}
       </span>
     </button>
@@ -298,11 +298,12 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
   const parts = useMemo(() => sessionParts(x.t, x.ov?.mobility), [x])
   const main = parts.find((p) => p.key === 'main' || p.key === 'mob' || p.key === 'run')
   const [open, setOpen] = useState<Record<string, boolean>>({})
-  const canMove = x.status === 'today' || x.status === 'planned'
+  const late = canCatchUp(x, ctx.today), canMove = late || x.status === 'today' || x.status === 'planned'
   const days = Array.from({ length: 7 }, (_, k) => isoDay(addDays(parseDay(w.monday), k)))
   const shift = (n: number) => isoDay(addDays(parseDay(x.date), n))
+  const tomorrow = isoDay(addDays(parseDay(ctx.today), 1))
   // « Un autre jour » : les jours restants de la semaine, hors ceux déjà proposés en bouton
-  const others = days.filter((d) => d >= ctx.today && d !== x.date && d !== shift(1) && !(x.date !== ctx.today && d === shift(-1)))
+  const others = days.filter((d) => d >= ctx.today && d !== x.date && (late ? d > tomorrow : d !== shift(1) && !(x.date !== ctx.today && d === shift(-1))))
   const rows = (main?.items ?? []).map((it) => {
     const d = a && sets && it.key ? doneFor(it.key, sets) : null
     const ok = d ? doneCount(d) >= (it.sets ?? 1) && (x.t.wod?.format !== 'sets' || !d.reps.length || Math.min(...d.reps) >= Number(it.amount ?? 0) * (it.key === 'reverse-lunge' ? 2 : 1)) : null
@@ -310,6 +311,27 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
   })
   const bad = rows.filter((r) => r.ok === false)
   const img = sessionImage(x.t, parts)
+  const move = canMove && (
+        <div className={`plan-move${late ? ' late' : ''}`}>
+          <span className="lab"><Ic n="move" s={16} c="var(--or2)" />{late ? 'Reprogrammer' : 'Reporter'}</span>
+          {x.date !== x.baseDate && !late && <button className="hf-btn ghost" title={`Revenir au ${fmt(x.baseDate, { weekday: 'long' })}`} onClick={() => ctx.moveSession(x, x.baseDate)}>Annuler</button>}
+          {late ? <>
+              <button className="hf-btn or" onClick={() => ctx.moveSession(x, ctx.today)}>Aujourd'hui</button>
+              {tomorrow <= w.end && <button className="hf-btn" onClick={() => ctx.moveSession(x, tomorrow)}>Demain</button>}
+            </> : x.date === ctx.today
+            ? <button className="hf-btn" onClick={() => ctx.moveSession(x, shift(1))}>Demain</button>
+            : <>
+              {shift(-1) >= ctx.today && <button className="hf-btn" onClick={() => ctx.moveSession(x, shift(-1))}>{dayName(shift(-1))}</button>}
+              <button className="hf-btn" onClick={() => ctx.moveSession(x, shift(1))}>{dayName(shift(1))}</button>
+            </>}
+          {others.length > 0 && (
+            <select className="hf-btn plan-move-pick" value="" aria-label="Reporter à un autre jour" onChange={(e) => e.target.value && ctx.moveSession(x, e.target.value)}>
+              <option value="" disabled>Un autre jour</option>
+              {others.map((d) => <option key={d} value={d}>{dayName(d)}</option>)}
+            </select>
+          )}
+        </div>
+      )
   return (
     <div className="sj-view" style={{ flex: '1 0 auto' }}>
       <div className="plan-det-hero" key={img}>
@@ -323,6 +345,7 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
         {a ? <><Stat l="Durée" v={`${Math.round((a.durationS ?? 0) / 60)}'`} u={`prévu ${x.min}'`} /><Stat l="FC moyenne" v={a.avgHR ?? '–'} u="bpm" /><Stat l="Énergie" v={Math.round(a.calories ?? 0)} u="kcal" /></>
           : <><Stat l="Durée prévue" v={`${x.min}'`} /><Stat l="Statut" v={x.status === 'today' ? "Aujourd'hui" : x.status === 'missed' ? 'Manquée' : 'À venir'} c={x.status === 'today' ? 'var(--or2)' : undefined} /><Stat l="Mouvements" v={parts.reduce((s, p) => s + p.items.length, 0)} /></>}
       </div>
+      {late && move}
       {main && (
         <div>
           <div className="hf-lab" style={{ display: 'grid', gridTemplateColumns: '30px 1.6fr 0.9fr 1.4fr 20px', gap: 10, padding: '0 12px 6px' }}><span /><span>Mouvement</span><span>Prévu</span><span>{a ? 'Réalisé' : ''}</span><span /></div>
@@ -343,24 +366,7 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
       {x.note && <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', borderRadius: 14, background: 'rgba(237,79,1,0.14)', fontSize: 13 }}><Ic n="spark" s={16} c="var(--or2)" /><span>{x.note}</span></div>}
       {a && main?.key === 'main' && <span className="small muted">{rows.length - bad.length} mouvements sur {rows.length} conformes{bad.length ? ` · écart sur ${bad.map((r) => r.it.name.toLowerCase()).join(', ')}` : ''}</span>}
       {a && <a className="hf-btn or" href={`#seances/${a.id}`} style={{ alignSelf: 'flex-start' }}><Ic n="chart" s={16} c="currentColor" />Stats complètes</a>}
-      {canMove && (
-        <div className="plan-move">
-          <span className="lab"><Ic n="move" s={16} c="var(--or2)" />Reporter</span>
-          {x.date !== x.baseDate && <button className="hf-btn ghost" title={`Revenir au ${fmt(x.baseDate, { weekday: 'long' })}`} onClick={() => ctx.moveSession(x, x.baseDate)}>Annuler</button>}
-          {x.date === ctx.today
-            ? <button className="hf-btn" onClick={() => ctx.moveSession(x, shift(1))}>Demain</button>
-            : <>
-              {shift(-1) >= ctx.today && <button className="hf-btn" onClick={() => ctx.moveSession(x, shift(-1))}>{dayName(shift(-1))}</button>}
-              <button className="hf-btn" onClick={() => ctx.moveSession(x, shift(1))}>{dayName(shift(1))}</button>
-            </>}
-          {others.length > 0 && (
-            <select className="hf-btn plan-move-pick" value="" aria-label="Reporter à un autre jour" onChange={(e) => e.target.value && ctx.moveSession(x, e.target.value)}>
-              <option value="" disabled>Un autre jour</option>
-              {others.map((d) => <option key={d} value={d}>{dayName(d)}</option>)}
-            </select>
-          )}
-        </div>
-      )}
+      {!late && move}
     </div>
   )
 }

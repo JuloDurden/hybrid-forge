@@ -1659,3 +1659,5 @@ svg .hf-grow, svg .hf-growx { transform-box: fill-box; }
 .hf-b-foot .c-act .hf-legend { display:none } .hf-b-foot .jr-top > :nth-child(1),.hf-b-foot .jr-side > :nth-child(1) { height:262px!important }
 /* le menu du profil passe devant toutes les pages (un nom de transition crée un calque : il lui faut son rang) */
 .hf-top { position:relative;z-index:20 } .hf-b .hf-top { z-index:20 }
+/* séance manquée de la semaine : les boutons passent en haut du détail */
+.plan-move.late { margin-top:0;padding:12px 14px;border:none;border-radius:16px;background:rgba(237,79,1,.14) }
