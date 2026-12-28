@@ -28,11 +28,11 @@ export const GEAR: { id: string; n: string; eq?: string }[] = [
   { id: 'med', n: 'Medicine ball', eq: 'medball' }, { id: 'cable', n: 'Poulie haute et basse', eq: 'cable' }, { id: 'band', n: 'Élastiques', eq: 'band' }, { id: 'trx', n: 'TRX', eq: 'suspension' },
   { id: 'box', n: 'Box', eq: 'box' }, { id: 'rack', n: 'Rack à squat' }, { id: 'banc', n: 'Banc inclinable' }, { id: 'trac', n: 'Barre de traction' }, { id: 'dips', n: 'Barres à dips' }, { id: 'tapis', n: 'Tapis de course' }, { id: 'corde', n: 'Corde à sauter' }, { id: 'ceinture', n: 'Ceinture' },
   { id: 'abwheel', n: 'AB wheel' }, { id: 'abmat', n: 'AB mat' }, { id: 'balle', n: 'Balle de massage' },
-  { id: 'swiss', n: 'Swiss ball', eq: 'swissball' }, { id: 'rouleau', n: 'Rouleau de massage', eq: 'foamroll' }, { id: 'anneaux', n: 'Anneaux', eq: 'ring' }, { id: 'sac', n: 'Sandbag', eq: 'sandbag' }, { id: 'machine', n: 'Machines guidées', eq: 'machine' }, { id: 'grimpe', n: 'Corde à grimper', eq: 'rope' }, { id: 'sled', n: 'Traîneau', eq: 'sled' }, { id: 'rameur', n: 'Rameur' },
+  { id: 'swiss', n: 'Ballon de gym (swiss ball)', eq: 'swissball' }, { id: 'glisse', n: 'Disques de glisse' }, { id: 'rouleau', n: 'Rouleau de massage', eq: 'foamroll' }, { id: 'anneaux', n: 'Anneaux', eq: 'ring' }, { id: 'sac', n: 'Sandbag', eq: 'sandbag' }, { id: 'machine', n: 'Machines guidées', eq: 'machine' }, { id: 'grimpe', n: 'Corde à grimper', eq: 'rope' }, { id: 'sled', n: 'Traîneau', eq: 'sled' }, { id: 'rameur', n: 'Rameur' },
 ]
-export const GEAR0: Gear = { own: ['bar', 'db', 'kb', 'ez', 'med', 'cable', 'band', 'trx', 'box', 'rack', 'banc', 'trac', 'dips', 'tapis', 'corde', 'ceinture', 'rouleau', 'abwheel', 'abmat', 'balle'], inv: INV0, v: 2 }
+export const GEAR0: Gear = { own: ['bar', 'db', 'kb', 'ez', 'med', 'cable', 'band', 'trx', 'box', 'rack', 'banc', 'trac', 'dips', 'tapis', 'corde', 'ceinture', 'rouleau', 'abwheel', 'abmat', 'balle', 'swiss', 'glisse'], inv: INV0, v: 3 }
 let gear: Gear = GEAR0
-export const fullGear = (g?: Partial<Gear> | null): Gear => !g ? GEAR0 : { ...GEAR0, ...g, own: g.v ? g.own ?? GEAR0.own : [...new Set([...(g.own ?? GEAR0.own), 'rouleau', 'abwheel', 'abmat', 'balle'])], inv: { ...INV0, ...g.inv }, v: 2 }
+export const fullGear = (g?: Partial<Gear> | null): Gear => !g ? GEAR0 : { ...GEAR0, ...g, own: [...new Set([...(g.own ?? GEAR0.own), ...(g.v ? [] : ['rouleau', 'abwheel', 'abmat', 'balle']), ...((g.v ?? 0) < 3 ? ['swiss', 'glisse'] : [])])], inv: { ...INV0, ...g.inv }, v: 3 }
 export const setGear = (g?: Partial<Gear> | null) => { gear = fullGear(g) }
 export const currentGear = () => gear
 const last = (L: { kg: number }[]) => L[L.length - 1]?.kg ?? 0
@@ -47,7 +47,8 @@ export function snapLoad(key: string, load: string | null, kg: number | null): n
 /** Comment la monter : « 20 + 2,5 de chaque côté ». */
 export const mountOf = (key: string, load: string | null, kg: number | null) => (kg == null || !load ? null : mountText(mountFor(gear.inv, key, load, kg)))
 /** Mouvement faisable avec ce matériel. Poulie et poids du corps gardent le tri fin de la bibliothèque. */
-export function doable(m: { eq: string; mine: boolean }, g: Gear = gear): boolean {
+export function doable(m: { id?: string; eq: string; mine: boolean }, g: Gear = gear): boolean {
+  if (m.id && /slider-|SLIDING|SLIDE_IN|PLIE_SLIDES/.test(m.id) && !g.own.includes('glisse')) return false
   const x = GEAR.find((y) => y.eq === m.eq)
   if (!x) return m.mine
   return g.own.includes(x.id) && (m.eq !== 'cable' || m.mine)

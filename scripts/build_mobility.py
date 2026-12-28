@@ -62,6 +62,8 @@ MEDIA_FIX = {
     'press-up': dict(mk='movekit:prone-press-up-spinal-extension'),
     'floor-y-raise': dict(mk='movekit:prone-y-t-raises'),
     'clamshell': dict(mk='movekit:banded-clamshell'),
+    'perinee-chaise': dict(mk='movekit:bodyweight-box-squat'),
+    'perinee-pont': dict(mk='movekit:glute-bridge'),
 }
 
 def words(t):

@@ -1661,3 +1661,7 @@ svg .hf-grow, svg .hf-growx { transform-box: fill-box; }
 .hf-top { position:relative;z-index:20 } .hf-b .hf-top { z-index:20 }
 /* séance manquée de la semaine : les boutons passent en haut du détail */
 .plan-move.late { margin-top:0;padding:12px 14px;border:none;border-radius:16px;background:rgba(237,79,1,.14) }
+/* iPad : une consigne longue tient dans la grande carte, pas dans la colonne étroite */
+.mb-tab .mb-stx .mb-note.lg { display:block;line-height:1.35;max-width:520px }
+.mb-tab.mb-play .mb-stx .mb-note.lg { display:none }
+.mb-tab .mb-stx .mb-swp:has(.mb-note.lg) > p:not(.mb-note) { display:none }

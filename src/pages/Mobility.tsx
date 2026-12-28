@@ -86,7 +86,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
   const mine = useMemo(() => forYou(data, ctx.all, focus, today), [data, ctx.all, focus, today])
   const lists = useMemo((): Record<Fam, Pick[]> => {
     const of = (t: Protocol['type']) => PROTOCOLS.filter((p) => p.type === t).map((p) => ({ p, why: p.sub ?? '' }))
-    return { moi: extra ? [{ p: extra, why: 'Ouvert depuis la Bibliothèque' }, ...mine.filter((x) => x.p.id !== extra.id)] : mine, av: of('activation'), ap: of('recuperation'), bo: of('bobo'), mi: perso.map((p) => ({ p, why: 'Ton protocole' })) }
+    return { moi: extra ? [{ p: extra, why: 'Ouvert depuis la Bibliothèque' }, ...mine.filter((x) => x.p.id !== extra.id)] : mine, av: of('activation'), ap: of('recuperation'), bo: of('bobo'), mi: perso.map((p) => ({ p, why: p.sub ?? 'Ton protocole' })) }
   }, [mine, perso, extra])
   const [fam, setFam] = useState<Fam>('moi')
   const [pid, setPid] = useState<string | null>(null)
@@ -192,7 +192,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
   const put = (f: (x: Ed) => Ed) => upd((e) => ({ items: e.items.map((x) => (x.k === e.sel ? f(x) : x)) }))
   const removeSel = () => upd((e) => { const i = e.items.findIndex((x) => x.k === e.sel), l = e.items.filter((x) => x.k !== e.sel), n = l[Math.min(i, l.length - 1)]; setPeek(n?.id ?? null); return { items: l, sel: n?.k ?? null } })
   const sortEd = () => { const o = { mass: 0, dyn: 1, stat: 2 }; upd((e) => ({ items: e.items.map((x, i) => ({ x, i })).sort((a, b) => o[MOVES[a.x.id].kind] - o[MOVES[b.x.id].kind] || a.i - b.i).map((y) => y.x) })) }
-  const edProto = useMemo((): Protocol | null => (ed ? { id: ed.id ?? 'p-essai', type: 'perso', title: ed.name.trim() || 'Mon protocole', sub: `${ed.items.length} mouvement${ed.items.length > 1 ? 's' : ''}`, note: ed.note, steps: ed.items.map((x) => ({ id: x.id, prio: x.st ? 1 : 2, s: x.s })) } : null), [ed])
+  const edProto = useMemo((): Protocol | null => (ed ? { id: ed.id ?? 'p-essai', type: 'perso', title: ed.name.trim() || 'Mon protocole', sub: `${ed.items.length} mouvement${ed.items.length > 1 ? 's' : ''}`, note: ed.note, guest: perso.find((x) => x.id === ed.id)?.guest, steps: ed.items.map((x) => ({ id: x.id, prio: x.st ? 1 : 2, s: x.s })) } : null), [ed, perso])
   const [saving, setSaving] = useState(false)
   async function writePerso(f: (l: Protocol[]) => Protocol[], label: string) {
     const r = await loadPerso(config), l = f(r.data.protocols)
@@ -263,7 +263,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
   const total = seq ? totalSeconds(seq.steps) : 0
   const counts = !!run && !!seq && run.spent >= Math.max(60, total * 0.4)
   const keep = (f?: MobFeel) => {
-    if (!run || !seq || !counts) return
+    if (!run || !seq || !counts || seq.p.guest) return
     const z: Record<string, number> = {}
     seq.items.forEach((x) => MOVES[x.id].zones.forEach((k) => { z[k] = (z[k] ?? 0) + weight(x) }))
     const x: MobLog = { id: seq.id, start: seq.start, protocol: seq.p.id, title: protoTitle(seq.p), seconds: Math.round(run.spent), moves: seq.items.length, zones: Object.keys(z).sort((a, b) => z[b] - z[a]).slice(0, 3), ...(f ? { feel: f } : {}) }
@@ -277,7 +277,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
   useEffect(() => setVideoOf(null), [curId])
   const quit = useCallback(() => { setRun(null); setSel(-1) }, [])
   const close = () => {
-    if (run && !run.done && counts) { keep(); flash(`Séance arrêtée : ${ms(Math.round(run.spent))} gardées dans ton Journal.`) }
+    if (run && !run.done && counts && !seq?.p.guest) { keep(); flash(`Séance arrêtée : ${ms(Math.round(run.spent))} gardées dans ton Journal.`) }
     else if (run?.done && feel && logged.current?.feel !== feel) keep(feel)
     quit()
   }
@@ -405,7 +405,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
           {run && !run.done && video && !m?.yt && m?.vid && <video key={'mk-' + m.id} className="mb-vid" src={m.vid} autoPlay muted loop playsInline />}
           <div className="mb-shade" />
           <div className="mb-stx">
-            <div className="mb-swp" key={swap(pro.id)}><span className="mb-tag">{fam === 'moi' ? pick.why : FAM_FR[fam]}</span><h2>{protoTitle(pro)}</h2>{pro.sub && <p>{pro.sub}</p>}{pro.note && <p className="mb-note">{pro.note}</p>}</div>
+            <div className="mb-swp" key={swap(pro.id)}><span className="mb-tag">{fam === 'moi' ? pick.why : FAM_FR[fam]}</span><h2>{protoTitle(pro)}</h2>{pro.sub && <p>{pro.sub}</p>}{pro.note && <p className={cls('mb-note', pro.note.length > 160 && 'lg')}>{pro.note}</p>}</div>
             <div style={{ flex: 1 }} />
             <div className="mb-cnt"><span><b>{n0}</b> mouvement{n0 > 1 ? 's' : ''}</span><span><b>{ms(t0)}</b> placements compris</span></div>
             {dursUi}
@@ -466,7 +466,7 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
             <div className="mb-mbs">{reg.mo.map((x, i) => <div className="mb-mb" key={x.k}><span>{x.n || ''}</span><i className={cls(i === 8 && 'now')} style={{ height: Math.max(4, (x.n / reg.max) * (L.H < 860 ? 56 : 88)) }} /><small>{x.l}</small></div>)}</div>
             <span className="mb-hint">{reg.txt}</span>
           </section>
-        ) : L.kind === 'tab' && <div className="mb-yzn" style={R.rgt}><span className="mb-hint">{isFlow ? 'Touche la silhouette pour choisir les zones de ton flow.' : `Surtout ${topZones}.`}</span>{pro.note ? <p>{pro.note}</p> : <span className="mb-hint">{reg.txt}</span>}</div>}
+        ) : L.kind === 'tab' && <div className="mb-yzn" style={R.rgt}><span className="mb-hint">{isFlow ? 'Touche la silhouette pour choisir les zones de ton flow.' : `Surtout ${topZones}.`}</span>{pro.note && pro.note.length <= 160 ? <p>{pro.note}</p> : <span className="mb-hint">{reg.txt}</span>}</div>}
 
         {desk && ed && <>
           <section className="mb-xp" style={R.xp}>
@@ -507,8 +507,8 @@ export function MobilityPage({ config, data, onLog }: { config: RepoConfig; data
               <div className="mb-ctl"><button onClick={() => go(-1)} aria-label="Précédent"><Skip back /></button><button className="mb-mn" onClick={() => setRun((r) => r && { ...r, paused: !r.paused })} aria-label={run.paused ? 'Reprendre' : 'Pause'}><span className={cls(!run.paused && 'on')}><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--bg)" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg></span><span className={cls(run.paused && 'on')}><Ic n="play" s={28} c="var(--bg)" /></span></button><button onClick={() => go(1)} aria-label="Suivant"><Skip /></button><span className="mb-nx">{nx ? `Ensuite : ${nx.move.id === cur.move.id && nx.i === cur.i ? 'autre côté' : nx.move.name}` : 'Dernier mouvement'}</span></div>
             </div>
             <div className={cls('mb-fin', run.done && 'on')} aria-hidden={!run.done}><svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true"><circle className="mb-fc" cx="75" cy="75" r="66" fill="none" stroke="var(--gn)" strokeWidth="10" pathLength="1" /><path className="mb-fk" d="M48 77l19 19 36-40" fill="none" stroke="var(--gn)" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" pathLength="1" /></svg>
-              <h3>{counts ? `${ms(Math.max(60, Math.round(run.spent / 60) * 60))} de mobilité, c'est fait` : 'Séance parcourue'}</h3><p>{counts ? `Surtout ${topZones}. La séance est ajoutée à ta régularité et à ton Journal.` : "Tu as passé la plupart des mouvements : elle n'est pas comptée dans ton Journal."}</p>
-              {counts && <><span className="mb-q">Comment tu te sens ?</span><div className="mb-fe">{([['raide', 'Plus raide'], ['pareil', 'Pareil'], ['souple', 'Plus souple']] as [MobFeel, string][]).map(([k, l]) => <button key={k} className={cls(feel === k && 'on')} aria-pressed={feel === k} onClick={() => setFeel(k)}>{l}</button>)}</div></>}
+              <h3>{counts ? `${ms(Math.max(60, Math.round(run.spent / 60) * 60))} ${seq?.p.guest ? '' : 'de mobilité, '}c'est fait` : 'Séance parcourue'}</h3><p>{seq?.p.guest ? 'Cette séance reste en dehors de ton Journal et de tes statistiques.' : counts ? `Surtout ${topZones}. La séance est ajoutée à ta régularité et à ton Journal.` : "Tu as passé la plupart des mouvements : elle n'est pas comptée dans ton Journal."}</p>
+              {counts && !seq?.p.guest && <><span className="mb-q">Comment tu te sens ?</span><div className="mb-fe">{([['raide', 'Plus raide'], ['pareil', 'Pareil'], ['souple', 'Plus souple']] as [MobFeel, string][]).map(([k, l]) => <button key={k} className={cls(feel === k && 'on')} aria-pressed={feel === k} onClick={() => setFeel(k)}>{l}</button>)}</div></>}
               <button className="mb-cta" onClick={close}>Terminer</button></div>
           </>}
         </section>

@@ -28,6 +28,7 @@ export interface Protocol {
   sub?: string
   note?: string
   sport?: string
+  guest?: boolean // protocole d'une autre personne : ses séances n'entrent pas dans le Journal
   steps: ProtoStep[]
 }
 export interface GowodExtra { id: string; name: string; zones: string[]; eq: string[]; yt: string | null; url: string }
@@ -62,6 +63,9 @@ export function gearOf(m: MobMove): string[] {
   if (/bâton/.test(t)) out.push('bâton')
   if (/caisse|\bbanc\b/.test(t)) out.push('caisse ou banc')
   if (/kettlebell/.test(t)) out.push('kettlebell')
+  if (/ballon/.test(t)) out.push('ballon de gym')
+  if (/disque de glisse/.test(t)) out.push('disque de glisse')
+  if (/coussin/.test(t)) out.push('coussin')
   if (/pistolet/.test(t)) out.push('pistolet de massage')
   return out
 }
@@ -139,7 +143,7 @@ function seeded(seed: string) {
 /** Flow du jour : mouvements des zones prioritaires, tirés au sort par la date, dynamiques d'abord puis maintiens. */
 export function dailyFlow(day: string, focus: string[]): Protocol {
   const rnd = seeded(day + focus.join(','))
-  const pool = Object.values(MOVES).filter((m) => !focus.length || m.zones.some((z) => focus.includes(z)))
+  const pool = Object.values(MOVES).filter((m) => !focus.length ? !m.zones.includes('Périnée') : m.zones.some((z) => focus.includes(z)))
   const shuffled = pool.map((m) => ({ m, r: rnd() })).sort((a, b) => a.r - b.r).map((x) => x.m)
   const order = { dyn: 0, stat: 1, mass: 2 }
   const pick = shuffled.slice(0, 12)
