@@ -93,3 +93,10 @@ export function mountText(m: (Mount & { kind: LoadKind | 'pulley'; two: boolean 
   if (m.kind === 'pulley') return a ? `${a} de chaque côté du chariot` : null
   return a ? `${m.two ? 'haltères' : 'haltère'} de ${fr(m.base)} kg, avec ${a} kg en plus dans ${m.two ? 'chaque' : 'la'} main` : null
 }
+
+/** Ce qu'il faut prendre pour un mouvement, prêt à dessiner. */
+export interface Loaded extends Mount { kind: LoadKind | 'pulley'; two: boolean; color?: string; text: string | null }
+export function loadedFor(inv: Inv, key: string, load: string | null, kg: number | null): Loaded | null {
+  const m = kg == null || !load ? null : mountFor(inv, key, load, kg)
+  return m && { ...m, color: m.kind === 'db' || m.kind === 'kb' ? inv[m.kind][m.base]?.c : undefined, text: mountText(m) }
+}

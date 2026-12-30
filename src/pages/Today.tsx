@@ -1,3 +1,4 @@
+import { LoadPic } from '../components/Load'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { pref } from '../lib/prefs'
 import { addDays, isoDay, parseDay, type AppData } from '../lib/data'
@@ -235,14 +236,15 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const small = tm ? { work: left ? 'secondes' : 'terminé', rest: left ? 'de repos' : 'à toi', all: left ? 'restantes' : 'terminé', up: 'écoulées' }[tm.kind] : s === 'break' ? 'minutes' : P.key === 'run' ? 'minutes' : c.unit || (/-/.test(c.num) ? 'reps' : '')
   const bf = Math.round(L0.ring * (big.length > 5 ? 0.2 : big.length > 3 ? 0.26 : big.length > 2 ? 0.32 : 0.37))
   const rounds = lp?.taps ? Math.ceil(lp.taps / len) : 0
-  const over = s === 'break' ? 'Prends ton temps' : s === 'set' ? `Série ${st!.n} sur ${c.n}` : s === 'loop' ? (lp!.fmt === 'emom' && !lp!.all ? `Minute ${loopN + 1} sur ${lp!.taps}` : lp!.fmt === 'emom' ? `Minute ${tour + 1} sur ${rounds}, mouvement ${mi + 1} sur ${len}` : `Tour ${tour + 1}${rounds ? ` sur ${rounds}` : ''}, mouvement ${mi + 1} sur ${len}`) : `${P.title}, ${ci + 1} sur ${len}`
+  const over = s === 'break' ? 'Prends ton temps' : s === 'set' ? `Série ${st!.n} sur ${c.n}${c.it.role ? `, ${c.it.role[0].toLowerCase()}${c.it.role.slice(1)}` : ''}` : s === 'loop' ? (lp!.fmt === 'emom' && !lp!.all ? `Minute ${loopN + 1} sur ${lp!.taps}` : lp!.fmt === 'emom' ? `Minute ${tour + 1} sur ${rounds}, mouvement ${mi + 1} sur ${len}` : `Tour ${tour + 1}${rounds ? ` sur ${rounds}` : ''}, mouvement ${mi + 1} sur ${len}`) : `${P.title}, ${ci + 1} sur ${len}`
   const cool = P.key === 'cool'
   const title = s === 'break' ? (cool ? 'Bien joué, on redescend' : 'Prépare la suite') : c.it.name
   const load = c.it.load ? `à ${c.it.load}` : ''
   const line = s === 'break' ? `Ensuite : ${P.title}` : s === 'time' ? (P.key === 'run' ? c.dose : st!.side || '') : tm || s === 'loop' ? `${amt(c)} ${c.unit} ${load}`.trim() : c.it.load ?? (c.unit === 'reps' && !/élastique|coquillage/i.test(c.it.name) ? 'Au poids du corps' : '')
-  const mounts = M.parts.flatMap((p) => p.items).filter((q, i, A) => q.it.mount && A.findIndex((z) => z.it.key === q.it.key && z.it.mount === q.it.mount) === i).map((q) => ({ n: q.it.name, t: q.it.mount! })).slice(0, 4)
-  const mount = s !== 'break' && s !== 'time' ? c.it.mount : null
-  const how = s === 'break' ? (cool ? ['Range le matériel.', 'Déroule ton tapis.', 'Marche un peu, laisse le cœur redescendre.'] : M.mat.filter((t) => t !== 'Tapis').map((t) => `${t} à portée de main`).concat([...new Set(P.items.filter((q) => q.it.mount && q.it.mount !== 'barre à vide').map((q) => `${q.it.name} : ${q.it.mount}`))].slice(0, 3))) : [...(c.it.how ?? []).slice(0, desk ? 4 : 3), ...(c.it.extra ? [c.it.extra] : [])]
+  const mounts = M.parts.flatMap((p) => p.items).filter((q, i, A) => q.it.take && A.findIndex((z) => z.it.key === q.it.key && z.it.load === q.it.load) === i).map((q) => q.it).slice(0, 5)
+  const prep = mounts.length > 0 && <div className="sd-ml">{mounts.map((q) => <p key={q.id}><b>{q.name}<small>{q.load}{q.take!.two ? ' par main' : ''}</small></b><LoadPic l={q.take!} s={q.take!.kind === 'db' || q.take!.kind === 'kb' ? 0.85 : 0.72} label={q.mount ?? q.load ?? ''} /></p>)}</div>
+  const take = s !== 'break' && s !== 'time' ? c.it.take : null
+  const how = s === 'break' ? (cool ? ['Range le matériel.', 'Déroule ton tapis.', 'Marche un peu, laisse le cœur redescendre.'] : M.mat.filter((t) => t !== 'Tapis' && !(prep && /^(Haltère|Barre \d|Barre olympique|Kettlebell)/.test(t))).map((t) => `${t} à portée de main`)) : [...(c.it.how ?? []).slice(0, desk ? 4 : 3), ...(c.it.extra ? [c.it.extra] : [])]
   const l0 = c.it.key ? lastOf(c.it.key) : null
   const nl = (n: string) => n[0].toLowerCase() + n.slice(1)
   const after = P.items[(mi + 1) % len], lastTap = !!lp?.taps && loopN + 1 >= lp.taps
@@ -270,7 +272,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
     <div className={cls('mb-root', 'sd', `mb-${L0.kind}`, !desk && 'mb-dev', port && 'mb-port', run ? 'mb-play' : 'mb-pick', run?.done && 'mb-over', run && !R.ht.height && 'sd-noht', L0.H > H && 'mb-scroll')}>
       <div className="mb-in" style={{ height: L0.H }}>
         {desk ? <div className="mb-ttl0"><h1>Séance du jour</h1>{strip}{qk}</div> : <>
-          <div className="mb-yhd"><a href="#resume" className="mb-ybt" aria-label="Retour à l'accueil"><Ic n="left" s={20} w={2.2} /></a><h1>Séance du jour</h1>{L0.kind === 'tab' && !port && qk}<button className="mb-ybt" onClick={() => setRules(true)} aria-label="Consignes de la séance"><Ic n="info" s={19} /></button><button className="mb-ybt" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}><Ic n={theme === 'dark' ? 'sun' : 'moon'} s={18} /></button></div>
+          <div className="mb-yhd"><a href="#resume" className="mb-ybt" aria-label="Retour à l'accueil"><Ic n="left" s={20} w={2.2} /></a><h1>Séance du jour</h1>{L0.kind === 'tab' && !port && quick.length === 1 && qk}<button className="mb-ybt" onClick={() => setRules(true)} aria-label="Consignes de la séance"><Ic n="info" s={19} /></button><button className="mb-ybt" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}><Ic n={theme === 'dark' ? 'sun' : 'moon'} s={18} /></button></div>
           <div className="mb-ystw">{strip}</div>
         </>}
 
@@ -322,14 +324,14 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
               )
             })}
           </div>
-          <div className="mb-inf mb-swp" key={`inf-${cur}-${pi}-${ci}`}><span className="mb-tile" style={{ '--k': P.color } as CSSProperties}><Ic n="yoga" s={20} c="var(--k)" /></span><div><b>{c.it.name}</b><p>{c.it.mount ? `${c.it.load} : ${c.it.mount}` : c.it.mob?.why ?? c.it.how?.[0] ?? c.dose}</p></div></div>
+          <div className="mb-inf mb-swp" key={`inf-${cur}-${pi}-${ci}`}><span className="mb-tile" style={{ '--k': P.color } as CSSProperties}><Ic n="yoga" s={20} c="var(--k)" /></span><div><b>{c.it.name}</b><p>{c.it.take ? `${c.it.load}${c.it.take.two ? ' par main' : ''}${c.it.role ? `, ${c.it.role.toLowerCase()}` : ''}` : c.it.role ?? c.it.mob?.why ?? c.it.how?.[0] ?? c.dose}</p></div>{c.it.take && <LoadPic l={c.it.take} s={c.it.take.kind === 'db' || c.it.take.kind === 'kb' ? 0.85 : 0.65} label={c.it.mount ?? c.it.load ?? ''} />}</div>
         </section>
 
         {desk ? (
           <section className="mb-ms mb-rgt" style={R.rgt}>
             <div className="mb-sdh"><Ic n="yoga" s={16} /><span>Ce que ça travaille</span></div><div style={{ height: Math.round(Math.min(300, (L0.H - 176) * 0.36)) + 6, flexShrink: 0 }} />
             <span className="mb-hint">{P.title} : surtout {topZ}.</span>
-            <div className="mb-sdh" style={{ marginTop: 14 }}><Ic n="dumb" s={16} /><span>À préparer</span></div>{mat}{mounts.length > 0 && <div className="sd-ml">{mounts.map((q) => <p key={q.n}><b>{q.n}</b> {q.t}</p>)}</div>}
+            <div className="mb-sdh" style={{ marginTop: 14 }}><Ic n="dumb" s={16} /><span>À préparer</span></div>{mat}{prep}
             {!!lasts.length && <><div className="mb-sdh" style={{ marginTop: 14 }}><Ic n="clock" s={16} /><span>La dernière fois</span></div>
               <div className="sd-last">{lasts.map(({ y, l }) => <div key={y.it.id}><span>{y.it.name}</span><b>{l!.txt}</b><small>{l!.date}</small></div>)}</div></>}
           </section>
@@ -345,8 +347,8 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
                   <g className={cls('sd-rx', tm && 'on')} fill="none" strokeWidth="16" transform="rotate(-90 132 132)"><circle cx="132" cy="132" r="118" stroke="var(--c2)" /><circle className={cls('mb-rg', (!tm || el === 0) && 'q')} cx="132" cy="132" r="118" stroke={tm?.kind === 'rest' || tm?.kind === 'up' ? 'var(--am)' : 'var(--k)'} strokeLinecap="round" strokeDasharray={CI} strokeDashoffset={!tm ? 0 : tm.kind === 'up' ? CI * (1 - Math.min(1, (el + 1) / 300)) : left === 0 ? CI : CI * (el === 0 ? 0 : 1 - (left - 1) / tm.total)} /></g>
                 </svg>
                 <div className="mb-num" role={tm ? 'timer' : undefined}><b style={{ fontSize: bf }}>{big}</b><small>{small}</small></div></div>
-                <div className="mb-swp mb-pnm" key={`${run.k}-${loopN}`}><span className="mb-tag2" style={{ color: s === 'break' ? 'var(--am)' : 'var(--k)' }}>{over}</span><h3>{title}</h3><span className="mb-side1">{line}{mount && <small className="sd-mt">{mount}</small>}</span></div></div>
-              <div className="sd-mid"><ol className="mb-swp" key={`h${run.k}-${loopN}`}>{how.map((h, i) => <li key={i}><i>{i + 1}</i><p>{h}</p></li>)}</ol>
+                <div className="mb-swp mb-pnm" key={`${run.k}-${loopN}`}><span className="mb-tag2" style={{ color: s === 'break' ? 'var(--am)' : 'var(--k)' }}>{over}</span><h3>{title}</h3><span className="mb-side1">{line}{take && <span className="sd-mt" key={c.it.id}><LoadPic l={take} s={desk ? 1.25 : port || L0.kind === 'tab' ? 1.15 : 0.95} label={c.it.mount ?? c.it.load ?? ''} /></span>}</span></div></div>
+              <div className="sd-mid">{s === 'break' && !cool && prep}<ol className="mb-swp" key={`h${run.k}-${loopN}`}>{how.map((h, i) => <li key={i}><i>{i + 1}</i><p>{h}</p></li>)}</ol>
                 {l0 && (s === 'set' || s === 'loop') && <span className="sd-ltm"><Ic n="clock" s={15} />Dernière fois, le {l0.date} : {l0.txt}</span>}</div>
               <div className="sd-bot">
                 <div className="sd-chs">{chips.map((h) => <button key={h.k} className={cls('sd-ch', tm?.kind === h.k && 'on')} onClick={() => run0(h.k, h.t)}><Ic n={tm?.kind === h.k ? 'close' : 'clock'} s={15} />{tm?.kind === h.k ? 'Arrêter' : h.l}</button>)}

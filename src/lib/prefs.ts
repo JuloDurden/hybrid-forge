@@ -1,4 +1,4 @@
-import { INV0, loadsFor, mountFor, mountText, type Inv } from './loads'
+import { INV0, loadedFor, loadsFor, mountFor, mountText, type Inv } from './loads'
 
 /** Réglages propres à l'appareil (ce navigateur), et matériel partagé par la Bibliothèque, le créateur de WOD et les statistiques. */
 
@@ -45,6 +45,7 @@ export function snapLoad(key: string, load: string | null, kg: number | null): n
   return mountFor(gear.inv, key, load, kg)?.kg ?? kg
 }
 /** Comment la monter : « 20 + 2,5 de chaque côté ». */
+export const loadedOf = (key: string, load: string | null, kg: number | null) => loadedFor(gear.inv, key, load, kg)
 export const mountOf = (key: string, load: string | null, kg: number | null) => (kg == null || !load ? null : mountText(mountFor(gear.inv, key, load, kg)))
 /** Mouvement faisable avec ce matériel. Poulie et poids du corps gardent le tri fin de la bibliothèque. */
 export function doable(m: { id?: string; eq: string; mine: boolean }, g: Gear = gear): boolean {
