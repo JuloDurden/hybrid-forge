@@ -10,6 +10,7 @@ import { addFeel, planFeelKey } from '../lib/sessions'
 import { usePlan } from '../lib/usePlan'
 import { beep, clock, cls, Heat, layout, ls, lsSet, useCount, useViewport, type Box } from '../components/stage'
 import { Ic, Modal, useTheme } from '../components/ui'
+import { restFr } from '../lib/wod'
 import { useLastTime } from './Home'
 
 /** Séance du jour : préparer, puis dérouler la séance à l'écran. La montre garde le temps, l'écran montre quoi faire. Lien fixe : #jour */
@@ -248,12 +249,12 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const l0 = c.it.key ? lastOf(c.it.key) : null
   const nl = (n: string) => n[0].toLowerCase() + n.slice(1)
   const after = P.items[(mi + 1) % len], lastTap = !!lp?.taps && loopN + 1 >= lp.taps
-  const nextTxt = !nx ? 'puis c\'est fini' : nx.t === 'break' ? `puis ${nl(M.parts[nx.p].title)}` : nx.t !== 'loop' && nx.i === st?.i && nx.p === st?.p ? (nx.t === 'set' ? `${c.it.rest} s de repos, puis série ${nx.n}` : `puis ${nl(nx.side ?? '')}`) : `puis ${nl(nIt!.it.name)}`
+  const nextTxt = !nx ? 'puis c\'est fini' : nx.t === 'break' ? `puis ${nl(M.parts[nx.p].title)}` : nx.t !== 'loop' && nx.i === st?.i && nx.p === st?.p ? (nx.t === 'set' ? `${restFr(c.it.rest ?? 90)} de repos, puis série ${nx.n}` : `puis ${nl(nx.side ?? '')}`) : `puis ${nl(nIt!.it.name)}`
   const act = s === 'break' ? ['C\'est prêt', 'et Lap sur la montre'] : s === 'set' ? ['Série faite', nextTxt] : s === 'loop' ? ['Fait', lastTap ? nextTxt : `puis ${after.unit === 'reps' ? `${after.num} × ` : ''}${nl(after.it.name)}`] : ['Suivant', nextTxt]
   const chips: { k: Chrono['kind']; l: string; t: number }[] = []
   if (s === 'time' && c.sec) chips.push({ k: P.key === 'run' ? 'all' : 'work', l: P.key === 'run' ? clock(c.sec) : `${c.sec} s`, t: c.sec })
   if (s === 'set' && c.sec) chips.push({ k: 'work', l: `${c.sec} s`, t: c.sec })
-  if (s === 'set' && c.it.rest) chips.push({ k: 'rest', l: `Repos ${c.it.rest} s`, t: c.it.rest })
+  if (s === 'set' && c.it.rest) chips.push({ k: 'rest', l: `Repos ${restFr(c.it.rest)}`, t: c.it.rest })
   if (s === 'loop') chips.push(lp!.minutes ? { k: 'all', l: `${lp!.minutes} min`, t: lp!.minutes * 60 } : { k: 'up', l: 'Chrono', t: 0 })
   if (s === 'break') chips.push({ k: 'up', l: 'Chrono', t: 0 })
   const setsDone = run ? M.steps.filter((q, k) => q.t === 'set' && run.dn.includes(k)).length : 0
@@ -359,7 +360,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
             </div>
             <div className={cls('mb-fin sd-fin', run.done && 'on')} aria-hidden={!run.done}><svg width="120" height="120" viewBox="0 0 150 150" aria-hidden="true"><circle className="mb-fc" cx="75" cy="75" r="66" fill="none" stroke="var(--gn)" strokeWidth="10" pathLength="1" /><path className="mb-fk" d="M48 77l19 19 36-40" fill="none" stroke="var(--gn)" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" pathLength="1" /></svg>
               <h3>Séance terminée</h3><p>{sum} La montre enverra les chiffres exacts.</p>
-              <span className="mb-q">Une douleur au dos ou à la jambe ?</span><div className="sd-pn">{Array.from({ length: 11 }, (_, n) => <button key={n} tabIndex={run.done ? 0 : -1} aria-pressed={pain === n} className={cls(pain === n && (n > 2 ? 'wa' : 'on'))} onClick={() => setPain(pain === n ? null : n)}>{n}</button>)}</div>
+              <span className="mb-q">Une douleur au dos ou à la jambe ?</span><div className="sd-pn">{Array.from({ length: 11 }, (_, n) => <button key={n} tabIndex={run.done ? 0 : -1} aria-pressed={(pain ?? 0) === n} className={cls((pain ?? 0) === n && (n > 2 ? 'wa' : 'on'))} onClick={() => setPain(pain === n ? null : n)}>{n}</button>)}</div>
               <span className="mb-q">C'était comment ?</span><div className="mb-fe">{RPE.map(([l, r]) => <button key={l} tabIndex={run.done ? 0 : -1} aria-pressed={feel === r} className={cls(feel === r && 'on')} onClick={() => setFeel(feel === r ? null : r)}>{l}</button>)}</div>
               <button className="mb-cta" tabIndex={run.done ? 0 : -1} onClick={finish}>Terminer</button><button className="sd-ouch" tabIndex={run.done ? 0 : -1} onClick={back}>Revenir à la séance</button></div>
           </>}

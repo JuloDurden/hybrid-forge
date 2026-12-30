@@ -4,7 +4,7 @@ import { gearOf, MOVES, thumbOf, bigOf } from './mobility'
 import { ZM } from '../components/stage'
 import type { Instance } from './plans'
 import { sessionParts, type SItem, type SPart } from './sessionModel'
-import { WMOVES, type Wod } from './wod'
+import { restFr, WMOVES, type Wod } from './wod'
 
 /** La séance du plan, prête à être déroulée à l'écran : visuels, zones, matériel et étapes. */
 
@@ -135,12 +135,13 @@ export function modelOf(x: Instance): Model {
     })
   })
   const main = parts.find((p) => p.key === 'main')
+  const long = w?.moves?.find((m) => m.rest && m.rest !== w.rest)
   const sub = r ? `${r.off ? 'Course et marche alternées' : 'Course en continu'}, FC entre ${r.hr[0]} et ${r.hr[1]}.`
     : !main ? 'En douceur, toujours sans douleur.'
     : loop?.fmt === 'amrap' ? 'Le plus de tours possible, à une allure que tu peux tenir.'
     : loop?.fmt === 'emom' ? (loop.all ? 'Toute la boucle à chaque minute, puis tu souffles.' : 'Un mouvement par minute. Le temps qui reste, tu souffles.')
     : loop ? 'Des tours réguliers, sans sacrifier la technique.'
-    : `Des séries propres, ${w?.rest ?? 90} s de repos entre chaque.`
+    : `Des séries propres, ${restFr(w?.rest ?? 90)} de repos entre chaque${long ? `, ${restFr(long.rest!)} pour ${WMOVES[long.key]?.fr.toLowerCase() ?? long.key}` : ''}.`
   return { title: x.ov?.mobility ? 'Mobilité sciatique' : mins(x.t.title), sub, parts, steps, mat: materials(sp), moves: parts.reduce((t, p) => t + p.items.length, 0), sets: parts.reduce((t, p) => t + p.items.reduce((u, y) => u + y.n, 0), 0), scheme: w?.scheme }
 }
 

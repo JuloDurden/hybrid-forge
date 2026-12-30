@@ -21,6 +21,7 @@ export interface WodMoveDef {
 export interface WodMove {
   key: string; reps?: number | null; load?: number | null; note?: string
   sets?: number // format « Séries » : nombre de séries de ce mouvement
+  rest?: number // repos propre à ce mouvement, en secondes (sinon celui de la séance)
   g?: string; label?: string; en?: string // mouvement hors dictionnaire (repris d'une séance Garmin)
 }
 export interface Wod {
@@ -89,6 +90,7 @@ export interface ResolvedMove { key: string; def: WodMoveDef; amount: number | n
 
 const round = (n: number, step: number) => Math.max(step, Math.round(n / step) * step)
 
+export const restFr = (s: number) => (s >= 120 && s % 60 === 0 ? `${s / 60} min` : `${s} s`)
 export function resolveMove(m: WodMove, level: Level, schemeReps: number | null): ResolvedMove {
   let def = moveDef(m)
   let amount = m.reps ?? schemeReps
@@ -154,7 +156,7 @@ export function estimate(w: Wod, level: Level) {
       const per = w.intervals === 'stations' ? w.moves.length * (w.work ?? 60) : (w.work ?? 180)
       wodS = n * per + (n - 1) * (w.rest ?? 60); rounds = n; break
     }
-    case 'sets': rounds = 1; wodS = rm.reduce((t, r, i) => t + (w.moves[i].sets ?? 3) * (secondsFor(r) + (w.rest ?? 90)), 0); break
+    case 'sets': rounds = 1; wodS = rm.reduce((t, r, i) => t + (w.moves[i].sets ?? 3) * (secondsFor(r) + (w.moves[i].rest ?? w.rest ?? 90)), 0); break
     case 'strength': rounds = w.scheme?.length ?? w.rounds ?? 5; wodS = rounds * (tour + (w.rest ?? 150)); break
     default: {
       if (w.scheme) { wodS = w.scheme.reduce((s, _, i) => s + roundMoves(w, level, i).reduce((a, r) => a + secondsFor(r), 0), 0); rounds = w.scheme.length }
@@ -254,9 +256,9 @@ export function wodSteps(w: Wod, level: Level): GStep[] {
     case 'sets':
       return rm.flatMap((r, i) => {
         // un seul repos entre deux mouvements : la dernière série enchaîne sur le repos de changement
-        const n = w.moves[i].sets ?? 3, rest = w.rest ?? 90
+        const n = w.moves[i].sets ?? 3, rest = w.moves[i].rest ?? w.rest ?? 90
         const g: GStep[] = [...(n > 1 ? [{ t: 'rep' as const, n: n - 1, steps: [exStep(r), { t: 'rest' as const, sec: rest }] }] : []), exStep(r)]
-        return i < rm.length - 1 ? [...g, { t: 'rest' as const, sec: Math.max(rest, 90), note: 'Changement de mouvement' }] : g
+        return i < rm.length - 1 ? [...g, { t: 'rest' as const, sec: Math.max(w.rest ?? 90, 90), note: 'Changement de mouvement' }] : g
       })
     case 'strength':
       if (w.scheme) return w.scheme.flatMap((_, i) => [...roundMoves(w, level, i).map((r) => exStep(r)), { t: 'rest' as const, sec: w.rest ?? 150 }])

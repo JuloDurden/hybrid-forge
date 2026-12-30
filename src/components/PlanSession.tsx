@@ -68,7 +68,7 @@ export function PlanSessionDetail({ config, t, min, note, mobilityOverride }: { 
                     <td><span className="ps-link">{r.def.fr}</span></td>
                     <td className="r"><b>{w.format === 'sets' ? `${m.sets ?? 3} × ${amount}` : amount}</b></td>
                     <td className="r">{r.load ? fmtKg(r.load) : r.def.load ? '–' : 'PDC'}</td>
-                    {w.format === 'sets' && <td className="r muted">{mmss(w.rest ?? 90)}</td>}
+                    {w.format === 'sets' && <td className="r muted">{mmss(m.rest ?? w.rest ?? 90)}</td>}
                   </tr>
                   {open === i && <tr><td colSpan={5}><LibMoveInfo config={config} libId={r.def.lib} garmin={r.def.garmin} fallback={r.def.fr} mob={r.def.mob} how={r.def.how} /></td></tr>}
                   </Fragment>

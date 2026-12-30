@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isoDay, type AppData } from './data'
 import { triggerSync, type RepoConfig } from './github'
 import { loadFeel, loadSets, planFeelKey, saveFeel, type Feel, type SetRow } from './sessions'
-import { calendars, EMPTY, loadState, proposals, publishSchedule, saveState, scheduleOf, type Adjust, type Instance, type PlanState } from './plans'
+import { withPain, calendars, EMPTY, loadState, proposals, publishSchedule, saveState, scheduleOf, type Adjust, type Instance, type PlanState } from './plans'
 
 /** État du plan partagé par l'accueil, l'écran Plan et la séance du jour : lecture, écriture, envoi à la montre. */
 export function usePlan(config: RepoConfig, data: AppData) {
@@ -26,9 +26,7 @@ export function usePlan(config: RepoConfig, data: AppData) {
 
   // douleur notée sur les séances : prise en compte au jour de la séance
   const view = useMemo(() => {
-    const pain = { ...st.pain }
-    for (const a of data.activities) { const f = feel[String(a.id)]; const d = a.start.slice(0, 10); if (f?.pain != null) pain[d] = Math.max(pain[d] ?? 0, f.pain) }
-    return { ...st, pain }
+    return withPain(st, data, feel)
   }, [st, feel, data])
   const { plan, rplan, cal, rcal } = useMemo(() => calendars(view, data), [view, data])
 

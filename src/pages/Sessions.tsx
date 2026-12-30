@@ -320,8 +320,8 @@ function Detail({ s, config, data, lib, feel, onFeel, plan, onBack }: {
             <span className="overline" style={{ color: 'var(--run)' }}>Ressenti</span>
             <span className="small" style={{ color: 'var(--soft)' }}>Difficulté (RPE)</span>
             <div className="pain">{Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <button key={n} className={feel.rpe === n ? 'on' : ''} style={feel.rpe === n ? { background: 'var(--run)' } : undefined} onClick={() => onFeel({ ...feel, rpe: n })}>{n}</button>)}</div>
-            <span className="small" style={{ color: 'var(--soft)' }}>Douleur sciatique pendant / après</span>
-            <div className="pain">{Array.from({ length: 11 }, (_, i) => i).map((n) => <button key={n} className={feel.pain === n ? 'on' : ''} style={feel.pain === n ? { background: n <= 2 ? 'var(--mobility)' : n <= 4 ? 'var(--warn)' : 'var(--bad)' } : undefined} onClick={() => onFeel({ ...feel, pain: n })}>{n}</button>)}</div>
+            <span className="small" style={{ color: 'var(--soft)' }}>Douleur au dos ou à la jambe</span>
+            <div className="pain">{Array.from({ length: 11 }, (_, i) => i).map((n) => <button key={n} className={(feel.pain ?? 0) === n ? 'on' : ''} style={(feel.pain ?? 0) === n ? { background: n <= 2 ? 'var(--mobility)' : n <= 4 ? 'var(--warn)' : 'var(--bad)' } : undefined} onClick={() => onFeel({ ...feel, pain: n })}>{n}</button>)}</div>
             <textarea className="textarea" rows={3} placeholder="Note (ex. garder 80 kg la prochaine fois)" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== (feel.note ?? '') && onFeel({ ...feel, note })} />
           </section>
           <section className="card" style={{ gap: 6 }}>

@@ -64,6 +64,13 @@ export interface PlanState {
 }
 /** Vue « plan principal » de la rééducation en cours, pour réutiliser calendrier et critères. */
 export const rehabView = (st: PlanState): PlanState => ({ ...st, active: st.rehab ?? null, pain: st.rehabPain ?? {}, overrides: st.rehabOverrides ?? {}, decisions: {} })
+/** Douleur jour par jour : ce qui est noté (à la journée ou sur une séance), et 0 par défaut du début du plan à aujourd'hui. */
+export function withPain(st: PlanState, data: AppData, feel: Record<string, { pain?: number }>): PlanState {
+  const pain = { ...st.pain }
+  for (const a of data.activities) { const f = feel[String(a.id)]; const d = a.start.slice(0, 10); if (f?.pain != null) pain[d] = Math.max(pain[d] ?? 0, f.pain) }
+  if (st.active) for (let d = parseDay(st.active.start), end = isoDay(new Date()); isoDay(d) <= end; d = addDays(d, 1)) pain[isoDay(d)] ??= 0
+  return { ...st, pain }
+}
 export const EMPTY: PlanState = { active: null, pain: {}, gates: {}, decisions: {}, overrides: {}, history: [] }
 export const STATE_PATH = 'data/plans/state.json'
 export const loadState = (c: RepoConfig) => readJsonWithSha<PlanState>(c, STATE_PATH, EMPTY)

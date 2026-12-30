@@ -110,7 +110,7 @@ export function SessionBoard({ config, t, mobilityOverride }: { config: RepoConf
             const amount = r.amount == null ? (w.scheme ? w.scheme.join('-') : 'max') : r.def.unit === 'reps' ? String(r.amount) : `${r.amount} ${UNIT_FR[r.def.unit]}`
             const dose = w.format === 'sets' ? `${m.sets ?? 3} × ${amount}` : amount
             const load = r.load ? fmtKg(r.load) : r.def.load ? null : 'PDC'
-            const extra = [load, w.format === 'sets' ? `repos ${mmss(w.rest ?? 90)}` : null, m.note].filter(Boolean).join(' · ')
+            const extra = [load, w.format === 'sets' ? `repos ${mmss(m.rest ?? w.rest ?? 90)}` : null, m.note].filter(Boolean).join(' · ')
             const n = w.format === 'emom' && w.emom !== 'all' ? `${i + 1}'` : String(i + 1)
             return <LibCard key={i} config={config} libId={r.def.lib} garmin={r.def.garmin} n={n} name={r.def.fr} dose={dose} extra={extra || undefined} how={r.def.how ?? MOVES[r.def.mob ?? m.key]?.how} mob={r.def.mob} />
           })}

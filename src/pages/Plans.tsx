@@ -3,7 +3,7 @@ import { addDays, categorize, isoDay, parseDay, type AppData } from '../lib/data
 import { triggerSync, type RepoConfig } from '../lib/github'
 import { loadFeel, loadSets, type Feel } from '../lib/sessions'
 import { PlanSessionDetail } from '../components/PlanSession'
-import {
+import { withPain,
   calendars, COLOR, criteria, EMPTY, gates, KIND_COLOR, loadState, MAIN_PLANS, nextMonday, PLANS, proposals, rehabView, REHAB_PLANS, saveState,
   publishSchedule, scheduleOf, SEND_MODES, walkMinutes, type Adjust, type Calendar, type Instance, type PlanState, type PlanT,
 } from '../lib/plans'
@@ -54,9 +54,7 @@ export function Plans({ config, data }: { config: RepoConfig; data: AppData }) {
 
   // douleur notée sur les séances (écran Séances) : prise en compte au jour de la séance
   const stView = useMemo(() => {
-    const pain = { ...st.pain }
-    for (const a of data.activities) { const f = feel[String(a.id)]; const d = a.start.slice(0, 10); if (f?.pain != null) pain[d] = Math.max(pain[d] ?? 0, f.pain) }
-    return { ...st, pain }
+    return withPain(st, data, feel)
   }, [st, feel, data])
   const { plan, rplan, cal, rcal } = useMemo(() => calendars(stView, data), [stView, data])
   // séries réelles des séances faites (pour voir si les séries prescrites sont bouclées)

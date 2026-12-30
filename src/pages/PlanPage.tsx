@@ -389,7 +389,7 @@ export { ItemMedia }
 
 function PainModal({ open, close, ctx, days, crit }: { open: boolean; close: () => void; ctx: PlanCtx; days: string[]; crit: number }) {
   const [day, setDay] = useState(ctx.today)
-  const v = ctx.st.pain[day]
+  const v = ctx.view.pain[day] ?? 0
   return (
     <Modal open={open} onClose={close} title="Douleur" icon="heart" color="#FDBA74">
       <MCard>
@@ -398,10 +398,10 @@ function PainModal({ open, close, ctx, days, crit }: { open: boolean; close: () 
           <span style={{ flex: 1, textAlign: 'center', fontSize: 15, fontWeight: 600 }}>{day === ctx.today ? "Aujourd'hui" : fmt(day, { weekday: 'long', day: 'numeric' })}</span>
           <button className="hf-close" aria-label="Jour suivant" onClick={() => setDay(isoDay(addDays(parseDay(day), 1)))} disabled={day >= ctx.today}><Ic n="right" s={16} /></button>
         </div>
-        <span className="small muted">Sur 10 · le plan avance tant qu'elle reste à {crit} ou moins</span>
+        <span className="small muted">Sur 10. Un jour non noté compte 0 : change-le seulement quand tu as senti quelque chose. Le plan avance tant que tu restes à {crit} ou moins.</span>
         <div className="pain-pick">{Array.from({ length: 11 }, (_, k) => <button key={k} onClick={() => ctx.setPain(day, k)} style={v === k ? { background: k <= crit ? '#C8F26A' : k <= 4 ? '#FDBA74' : '#F87171', color: DARK } : undefined}>{k}</button>)}</div>
       </MCard>
-      <MCard><span className="hf-lab">14 derniers jours</span>{[...days].reverse().map((d) => { const p = ctx.view.pain[d]; return <MRow key={d} a={fmt(d, { weekday: 'short', day: 'numeric', month: 'short' })} b={p != null ? `${p}` : 'non noté'} c={p == null ? 'var(--muted)' : p > crit ? '#F87171' : p ? '#FDBA74' : 'var(--lime)'} /> })}</MCard>
+      <MCard><span className="hf-lab">14 derniers jours</span>{[...days].reverse().map((d) => { const p = ctx.view.pain[d]; return <MRow key={d} a={fmt(d, { weekday: 'short', day: 'numeric', month: 'short' })} b={p != null ? `${p}` : '–'} c={p == null ? 'var(--muted)' : p > crit ? '#F87171' : p ? '#FDBA74' : 'var(--lime)'} /> })}</MCard>
     </Modal>
   )
 }

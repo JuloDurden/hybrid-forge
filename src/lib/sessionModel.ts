@@ -4,7 +4,7 @@ import type { Loaded } from './loads'
 import type { SessionT } from './plans'
 import type { SetRow } from './sessions'
 import CUES from '../data/cues.json'
-import { coolExclude, estimate, fmtKg, formatLine, mainMoves, roundMoves, UNIT_FR, WMOVES, type Wod } from './wod'
+import { coolExclude, estimate, fmtKg, formatLine, mainMoves, restFr, roundMoves, UNIT_FR, WMOVES, type Wod } from './wod'
 
 export interface SItem {
   id: string; part: string; name: string; dose: string; extra?: string
@@ -55,7 +55,7 @@ export function sessionParts(t: SessionT, mobilityOverride?: boolean): SPart[] {
       const load = r.load ? fmtKg(r.load) : null
       return {
         id: `main-${i}`, part: 'main', name: r.def.fr, dose, key: r.def.key, sets: w.format === 'sets' ? m.sets ?? 3 : undefined, amount, load,
-        mount: mountOf(r.def.key, r.def.load, r.load), take: loadedOf(r.def.key, r.def.load, r.load), role: roleOf(w, i), rest: w.format === 'sets' ? w.rest ?? 90 : undefined, extra: m.note, libId: r.def.lib, garmin: r.def.garmin,
+        mount: mountOf(r.def.key, r.def.load, r.load), take: loadedOf(r.def.key, r.def.load, r.load), role: [roleOf(w, i), m.rest && w.format === 'sets' ? `repos ${restFr(m.rest)}` : null].filter(Boolean).join(', ') || undefined, rest: w.format === 'sets' ? m.rest ?? w.rest ?? 90 : undefined, extra: m.note, libId: r.def.lib, garmin: r.def.garmin,
         how: (CUES as Record<string, string[]>)[r.def.key] ?? r.def.how ?? MOVES[r.def.mob ?? m.key]?.how, mobId: r.def.mob, yt: r.def.yt,
       }
     })
