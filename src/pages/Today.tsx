@@ -348,7 +348,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
             </div>
             <div className={cls('mb-fin sd-fin', run.done && 'on')} aria-hidden={!run.done}><svg width="120" height="120" viewBox="0 0 150 150" aria-hidden="true"><circle className="mb-fc" cx="75" cy="75" r="66" fill="none" stroke="var(--gn)" strokeWidth="10" pathLength="1" /><path className="mb-fk" d="M48 77l19 19 36-40" fill="none" stroke="var(--gn)" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" pathLength="1" /></svg>
               <h3>Séance terminée</h3><p>{sum} La montre enverra les chiffres exacts.</p>
-              <span className="mb-q">Un bobo, ou quelque chose à noter ?</span><p>Sans bilan, la séance compte comme normale : 5 sur 10, sans bobo.</p>
+              <span className="mb-q">Une courbature, un bobo, une remarque ?</span><p>Sans bilan, la séance compte comme normale : 5 sur 10, sans bobo.</p>
               <button className="mb-cta" tabIndex={run.done ? 0 : -1} onClick={() => finish(true)}><Ic n="edit" s={18} c="#fff" />Faire le bilan</button><button className="mb-cta2" tabIndex={run.done ? 0 : -1} onClick={() => finish(false)}>Tout va bien, terminer</button><button className="sd-ouch" tabIndex={run.done ? 0 : -1} onClick={back}>Revenir à la séance</button></div>
           </>}
         </section>

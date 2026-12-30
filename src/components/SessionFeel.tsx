@@ -44,17 +44,17 @@ function Inner({ onClose, title, min, value, onSave }: { onClose: () => void; ti
   const [rpe, setRpe] = useState(value?.rpe ?? RPE0), [bo, setBo] = useState<Record<string, number>>(value?.bobos ?? {}), [note, setNote] = useState(value?.note ?? '')
   const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [err, setErr] = useState('')
   useEffect(() => { if (!value) return; setRpe(value.rpe ?? RPE0); setBo(value.bobos ?? {}); setNote(value.note ?? '') }, [value])
-  const pick = (z: string) => setBo((o) => { const n = { ...o }; if (z in n) delete n[z]; else n[z] = 2; return n })
+  const pick = (z: string) => setBo((o) => { const n = { ...o }; if (z in n) delete n[z]; else n[z] = kindOf(z) === 'm' ? 0 : 2; return n })
   const save = () => { setBusy(true); setErr(''); onSave({ rpe, bobos: bo, note: note.trim(), pain: backPain(bo) }).then(onClose).catch((e: Error) => { setErr(e.message); setBusy(false) }) }
   const effort = <div className="fb-bx" key="e"><h3>Comment s’est passée la séance ?</h3><p className="fb-big">{rpe} <span style={{ color: effC(rpe) === '#C8F26A' ? 'var(--lime)' : 'var(--or2)' }}>{rpeWord(rpe)}</span></p>
     <div className="fb-ef" role="radiogroup" aria-label="Effort de 1 à 10">{nums.map((n) => <button key={n} role="radio" aria-checked={n === rpe} aria-label={`${n}, ${rpeWord(n)}`} onClick={() => setRpe(n)}><i style={{ height: `calc((100% - 28px) * ${(0.3 + 0.07 * n).toFixed(2)})`, background: n <= rpe ? effC(rpe) : undefined }} /><b>{n}</b></button>)}</div>
     <div className="fb-en"><small>Facile</small><small>Modéré</small><small>Difficile</small><small>Maximal</small></div></div>
   const L = Object.entries(bo)
-  const bobo = <div className="fb-bx" key="b"><h3>Un bobo ?</h3><p className="fb-sm">Touche la zone, puis donne l’intensité. Rien à signaler : ne touche à rien.</p>
+  const bobo = <div className="fb-bx" key="b"><h3>Une courbature ou un bobo ?</h3><p className="fb-sm">Touche la zone. Un muscle part en courbature, monte la note si c’est une vraie douleur. Rien à signaler : ne touche à rien.</p>
     <div className="fb-fs"><Figure side="anterior" v={bo} onPick={pick} /><Figure side="posterior" v={bo} onPick={pick} /></div>
     <div className="fb-lg"><span><i />Muscles</span><span><i className="dt" />Articulations</span><span><i className="ln" />Nerfs</span></div>
-    {L.map(([z, v]) => <div className="fb-z" key={z}><div><b>{zoneName(z)}</b><small>{KIND_FR[kindOf(z)]}</small><button aria-label={`Retirer ${zoneName(z)}`} onClick={() => pick(z)}><Ic n="close" s={14} /></button></div>
-      <div className="fb-pk" role="radiogroup" aria-label={`Intensité, ${zoneName(z)}`}>{nums.map((n) => <button key={n} role="radio" aria-checked={n === v} style={n === v ? { background: boColor(v), color: '#141416' } : undefined} onClick={() => setBo((o) => ({ ...o, [z]: n }))}>{n}</button>)}</div></div>)}
+    {L.map(([z, v]) => <div className="fb-z" key={z}><div><b>{zoneName(z)}</b><small>{v === 0 ? 'Courbature' : KIND_FR[kindOf(z)]}</small><button aria-label={`Retirer ${zoneName(z)}`} onClick={() => pick(z)}><Ic n="close" s={14} /></button></div>
+      <div className="fb-pk" role="radiogroup" aria-label={`Intensité, ${zoneName(z)}`}>{kindOf(z) === 'm' && <button role="radio" className="zero" aria-checked={v === 0} style={v === 0 ? { background: boColor(0), color: '#141416' } : undefined} onClick={() => setBo((o) => ({ ...o, [z]: 0 }))}>0, simple courbature</button>}{nums.map((n) => <button key={n} role="radio" aria-checked={n === v} style={n === v ? { background: boColor(v), color: '#141416' } : undefined} onClick={() => setBo((o) => ({ ...o, [z]: n }))}>{n}</button>)}</div></div>)}
     {L.some(([, v]) => v >= 7) && <p className="fb-sm wa">À ce niveau, prends l’avis d’un médecin ou d’un kiné avant de recharger la zone.</p>}</div>
   const free = <div className="fb-bx" key="n"><h3>Autre chose à noter ?</h3><textarea className="textarea" rows={3} aria-label="Note" placeholder="Matériel, sommeil, charge à reprendre…" value={note} onChange={(e) => setNote(e.target.value)} /></div>
   const ok = <button className="hf-btn or" disabled={busy} onClick={save}>{busy ? 'Un instant…' : 'Enregistrer'}</button>

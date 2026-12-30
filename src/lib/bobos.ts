@@ -11,7 +11,8 @@ export const KIND_FR: Record<BKind, string> = { m: 'Muscle', j: 'Articulation', 
 /** Séance non notée : elle s'est passée normalement, sans bobo. */
 export const RPE0 = 5
 export const rpeWord = (n: number) => (n <= 3 ? 'Facile' : n <= 6 ? 'Modéré' : n <= 8 ? 'Difficile' : 'Maximal')
-export const boColor = (v: number) => (v < 3 ? '#C8F26A' : v < 5 ? '#FDBA74' : '#F87171')
+/** Niveau 0 : une simple courbature (muscle). Elle se suit, mais n'est pas un bobo et n'adapte rien. */
+export const boColor = (v: number) => (v === 0 ? '#8FB8E8' : v < 3 ? '#C8F26A' : v < 5 ? '#FDBA74' : '#F87171')
 
 // nom au masculin, féminin (f) ou pluriel (p) ; « = » : zone centrale, sans côté
 const NAMES: Record<string, [string, '' | 'f' | 'p' | 'fp' | '=']> = {
@@ -147,16 +148,16 @@ export function boboAdjust(st: PlanState, all: Instance[], f: Record<string, Fee
 
 // ---------- Suivi ----------
 
-export interface Track { z: string; vals: number[]; trend: 'monte' | 'baisse' | 'stable' | 'finie' | 'nouvelle'; move: string | null }
+export interface Track { z: string; vals: (number | null)[]; trend: 'courbature' | 'monte' | 'baisse' | 'stable' | 'finie' | 'nouvelle'; move: string | null }
 /** Zones notées sur ces séances, avec la tendance et le mouvement qui revient le plus ces jours-là. */
 export function tracks(rows: ReturnType<typeof rated>): Track[] {
-  const zs = [...new Set(rows.flatMap((r) => Object.keys(r.bobos).filter((z) => r.bobos[z] > 0)))]
+  const zs = [...new Set(rows.flatMap((r) => Object.keys(r.bobos)))]
   return zs.map((z): Track => {
-    const vals = rows.map((r) => r.bobos[z] ?? 0), on = rows.filter((r) => r.bobos[z] > 0), l = vals.at(-1)!, p = vals.at(-2) ?? 0, n: Record<string, number> = {}
+    const vals = rows.map((r) => r.bobos[z] ?? null), on = rows.filter((r) => z in r.bobos), l = vals.at(-1) ?? 0, p = vals.at(-2) ?? 0, sore = !vals.some((v) => v), n: Record<string, number> = {}
     for (const r of on) for (const m of r.x.t.wod?.moves ?? []) if (loadOn(m.key, z) >= 0.5) n[m.key] = (n[m.key] ?? 0) + 1
     const best = Object.entries(n).sort((a, b) => b[1] - a[1])[0]
-    return { z, vals, trend: !l && !p ? 'finie' : on.length === 1 && l ? 'nouvelle' : l > p ? 'monte' : l < p ? 'baisse' : 'stable', move: best ? `${WMOVES[best[0]]?.fr ?? best[0]}, ${best[1]} fois sur ${on.length}` : null }
-  }).sort((a, b) => b.vals.at(-1)! - a.vals.at(-1)! || Math.max(...b.vals) - Math.max(...a.vals))
+    return { z, vals, trend: sore ? 'courbature' : !l && !p ? 'finie' : on.length === 1 && l ? 'nouvelle' : l > p ? 'monte' : l < p ? 'baisse' : 'stable', move: best ? `${WMOVES[best[0]]?.fr ?? best[0]}, ${best[1]} fois sur ${on.length}` : null }
+  }).sort((a, b) => (b.vals.at(-1) ?? -1) - (a.vals.at(-1) ?? -1) || Math.max(...b.vals.map((v) => v ?? -1)) - Math.max(...a.vals.map((v) => v ?? -1)))
 }
 /** Douleur suivie par le plan (dos et jambes) : déduite des zones notées. */
 export const backPain = (b: Record<string, number>) => Math.max(0, ...Object.entries(b).filter(([z]) => /Lombaires|sciatique|crural/.test(z)).map(([, v]) => v))

@@ -122,7 +122,7 @@ function Overview({ config, data, all, plan, feel, alerts }: { feel: Record<stri
   const pastPlan = plan.filter((x) => x.date <= isoDay(today) && x.date <= to && x.date >= from)
   const planDone = pastPlan.filter((x) => x.activity)
   // bilans des séances du plan : non rempli = normale, sans bobo
-  const bilOf = useMemo(() => Object.fromEntries(rated(plan, feel).filter((r) => r.x.activity).map((r) => { const n = Object.values(r.bobos).filter((v) => v > 0).length; return [String(r.x.activity!.id), `effort ${r.rpe}${n ? `, ${n} bobo${n > 1 ? 's' : ''}` : ''}`] })), [plan, feel]) as Record<string, string>
+  const bilOf = useMemo(() => Object.fromEntries(rated(plan, feel).filter((r) => r.x.activity).map((r) => { const V = Object.values(r.bobos), n = V.filter((v) => v > 0).length, c = V.length - n; return [String(r.x.activity!.id), `effort ${r.rpe}${n ? `, ${n} bobo${n > 1 ? 's' : ''}` : ''}${c ? `, ${c} courbature${c > 1 ? 's' : ''}` : ''}`] })), [plan, feel]) as Record<string, string>
   const zones = [0, 1, 2, 3, 4].map((i) => inP.filter((s) => s.category !== 'walk').reduce((t, s) => t + s.activities.reduce((u, a) => u + (a.hrZonesS?.[i] ?? 0), 0), 0))
   const zt = zones.reduce((a, b) => a + b, 0) || 1
   const effects = Object.entries(train.reduce((m, s) => { const k = mainAct(s).teLabel ?? 'UNKNOWN'; m[k] = (m[k] ?? 0) + 1; return m }, {} as Record<string, number>)).sort((a, b) => b[1] - a[1])
@@ -270,16 +270,16 @@ function Bilans({ rows }: { rows: ReturnType<typeof rated> }) {
   const cell = (x: Instance, v: string | number, c: string | null, t: string) => { const k = { className: c ? undefined : 'no', style: c ? { background: c } : undefined, title: t }; return x.activity ? <a key={x.id} {...k} href={`#seances/${x.activity.id}`} aria-label={t}>{v}</a> : <i key={x.id} {...k}>{v}</i> }
   return (
     <section className="hf-card jb" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <Title icon="heart" color="#FDBA74">Ressenti et bobos</Title>
+      <Title icon="heart" color="#FDBA74">Ressenti, courbatures et bobos</Title>
       {!R.length ? <span className="small muted">Aucune séance du plan sur cette période.</span> : <>
         <div className="jb-g"><span /><div className="jb-c">{R.map((r) => <small key={r.x.id}>{hd(r.x)}</small>)}</div><span className="jb-w" />
           <span className="jb-n"><b>Effort</b><small>{String(Math.round((R.reduce((t, r) => t + r.rpe, 0) / R.length) * 10) / 10).replace('.', ',')} en moyenne</small></span>
           <div className="jb-c">{R.map((r) => cell(r.x, r.rpe, r.noted ? (r.rpe <= 3 ? '#C8F26A' : r.rpe <= 6 ? '#FDBA74' : r.rpe <= 8 ? '#FF8B2B' : '#F87171') : null, `${r.x.t.title}, effort ${r.rpe} sur 10, ${r.noted ? rpeWord(r.rpe).toLowerCase() : 'par défaut'}`))}</div>
           <span className="jb-w">En gris : bilan non rempli, compté 5 sur 10</span>
           {T.map((t) => <Fragment key={t.z}><span className="jb-n"><b>{zoneName(t.z)}</b><small>{t.trend}</small></span>
-            <div className="jb-c">{R.map((r, i) => cell(r.x, t.vals[i] || '·', t.vals[i] ? boColor(t.vals[i]) : null, `${zoneName(t.z)}, ${r.x.t.title} : ${t.vals[i]} sur 10`))}</div>
+            <div className="jb-c">{R.map((r, i) => { const v = t.vals[i]; return cell(r.x, v ?? '·', v == null ? null : boColor(v), `${zoneName(t.z)}, ${r.x.t.title} : ${v == null ? 'rien' : v ? `${v} sur 10` : 'courbature'}`) })}</div>
             <span className="jb-w">{t.move ?? 'Aucun mouvement en commun'}</span></Fragment>)}</div>
-        {!T.length && <span className="small muted">Aucun bobo noté sur ces séances.</span>}
+        {!T.length && <span className="small muted">Aucune courbature ni bobo sur ces séances.</span>}{T.some((t) => t.vals.includes(0)) && <span className="small muted">0 : simple courbature, sans effet sur tes séances.</span>}
         {(() => { const n = R.filter((r) => r.note).slice(-2); return n.length > 0 && <div style={{ display: 'grid', gap: 6 }}>{n.map((r) => <span key={r.x.id} className="small"><b>{hd(r.x)}</b> <span className="muted">{r.note}</span></span>)}</div> })()}
       </>}
     </section>
