@@ -1,7 +1,7 @@
 import raw from '../data/plans.json'
 import { addDays, categorize, isoDay, parseDay, type Activity, type AppData } from './data'
 import { readJsonWithSha, writeJson, type RepoConfig } from './github'
-import { estimate, garminWorkouts, mobilitySteps, resolveMove, WMOVES, type GStep, type Wod } from './wod'
+import { estimate, garminWorkouts, mobilitySteps, resolveMove, WMOVES, type GStep, type Wod, type WodMove } from './wod'
 
 // ---------- Modèles ----------
 
@@ -36,7 +36,9 @@ export const SEND_MODES: { id: SendMode; label: string; hint: string }[] = [
 
 export interface Override {
   date?: string; min?: number; note?: string; mobility?: boolean; light?: boolean
-  moves?: Record<string, { sets?: number; reps?: number }> // séries ou reps ajustées (progression tenue)
+  moves?: Record<string, { sets?: number; reps?: number; load?: number }> // séries, reps ou charge ajustées
+  swap?: Record<string, WodMove | null> // mouvement remplacé, ou retiré (null), pour ménager une zone
+  bobo?: number // palier d'adaptation déjà appliqué
   wod?: { minutes?: number; rounds?: number } // partie principale allégée (durée d'AMRAP/EMOM, nombre de tours)
 }
 
@@ -67,6 +69,8 @@ export const rehabView = (st: PlanState): PlanState => ({ ...st, active: st.reha
 /** Douleur jour par jour : ce qui est noté (à la journée ou sur une séance), et 0 par défaut du début du plan à aujourd'hui. */
 export function withPain(st: PlanState, data: AppData, feel: Record<string, { pain?: number }>): PlanState {
   const pain = { ...st.pain }
+  // séance notée avant l'arrivée de l'activité Garmin
+  for (const [k, f] of Object.entries(feel)) { const m = /^plan:([^:]+):(.+)$/.exec(k); if (m && f.pain != null) { const d = st.overrides[m[2]]?.date ?? m[1]; pain[d] = Math.max(pain[d] ?? 0, f.pain) } }
   for (const a of data.activities) { const f = feel[String(a.id)]; const d = a.start.slice(0, 10); if (f?.pain != null) pain[d] = Math.max(pain[d] ?? 0, f.pain) }
   if (st.active) for (let d = parseDay(st.active.start), end = isoDay(new Date()); isoDay(d) <= end; d = addDays(d, 1)) pain[isoDay(d)] ??= 0
   return { ...st, pain }
@@ -139,7 +143,8 @@ export function buildCalendar(p: PlanT, st: PlanState, data: AppData, opt?: { su
       const id = `${i}-${n}-${k}`
       const ov = st.overrides[id]
       const { t: t1, adapted } = adaptSession(t0, opt?.subs)
-      const t2 = ov?.moves && t1.wod ? { ...t1, wod: { ...t1.wod, moves: (t1.wod.moves ?? []).map((m) => (ov.moves![m.key] ? { ...m, ...ov.moves![m.key] } : m)) } } : t1
+      const ts = ov?.swap && t1.wod ? { ...t1, wod: { ...t1.wod, moves: (t1.wod.moves ?? []).flatMap((m) => (m.key in ov.swap! ? (ov.swap![m.key] ? [ov.swap![m.key]!] : []) : [m])) } } : t1
+      const t2 = ov?.moves && ts.wod ? { ...ts, wod: { ...ts.wod, moves: (ts.wod.moves ?? []).map((m) => (ov.moves![m.key] ? { ...m, ...ov.moves![m.key] } : m)) } } : ts
       const t = ov?.wod && t2.wod ? { ...t2, wod: { ...t2.wod, ...ov.wod } } : t2
       const baseDate = isoDay(addDays(monday, t.d))
       const date = ov?.date ?? baseDate
@@ -236,6 +241,7 @@ export function applyLight(s: PlanState, list: Instance[]): PlanState {
 export interface Adjust {
   id: string; kind: 'missed' | 'target' | 'form' | 'pain' | 'week'
   title: string; why: string; change: string
+  diff?: { n: string; a: string; b: string }[] // avant et après, mouvement par mouvement
   apply: (s: PlanState) => PlanState
 }
 

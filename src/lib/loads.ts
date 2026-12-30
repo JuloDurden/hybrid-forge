@@ -3,7 +3,7 @@
 /** Un jeu de disques identiques : deux jeux de 5 kg peuvent avoir une couleur et un diamètre différents. */
 export interface DiscSet { id: string; kg: number; n: number; b: string; t: string; d: number }
 export interface Piece { n: number; c?: string }
-export interface Inv { discs: DiscSet[]; db: Record<string, Piece>; kb: Record<string, Piece>; bar: number; ez: number; med: number }
+export interface Inv { discs: DiscSet[]; db: Record<string, Piece>; kb: Record<string, Piece>; bar: number; ez: number; med: number; cuff?: number } // cuff : bracelet lesté, kg par poignet
 export type LoadKind = 'bar' | 'ez' | 'db' | 'kb'
 
 /** Taille d'origine d'un disque : diamètre et épaisseur en mètres. */
@@ -26,10 +26,10 @@ export const newSet = (kg: number, id = `${kg}`): DiscSet => ({ id, kg, n: 2, d:
 /** Inventaire de départ, modifiable dans Réglages > Matériel. */
 export const INV0: Inv = {
   discs: [newSet(20), newSet(15), newSet(10), newSet(5), { ...newSet(5, '5-2'), ...lookOf('fonte', 5), d: 0.23 }, newSet(2.5), newSet(1), newSet(0.75), newSet(0.5), newSet(0.25)],
-  db: Object.fromEntries([1, 2, 4, 10, 12.5, 17.5, 22.5].map((k) => [k, { n: 2 }])), kb: { 6: { n: 2 }, 16: { n: 1 } }, bar: 20, ez: 8.6, med: 9,
+  db: Object.fromEntries([1, 2, 4, 10, 12.5, 17.5, 22.5].map((k) => [k, { n: 2 }])), kb: { 6: { n: 2 }, 16: { n: 1 } }, bar: 20, ez: 8.6, med: 9, cuff: 2,
 }
 
-export interface Mount { kg: number; base: number; add: DiscSet[] }
+export interface Mount { kg: number; base: number; add: DiscSet[]; cuff?: number }
 /** Longueur utile d'un manchon, en mètres. */
 export const SLEEVE = { bar: 0.39, ez: 0.15 }
 /** Tenu en main avec l'haltère : un seul disque, 1 kg au plus. */
@@ -59,9 +59,9 @@ export function loadsFor(inv: Inv, kind: LoadKind | 'pulley', two = false, bare 
     const base = kind === 'pulley' ? 0 : inv[kind]
     sums(D.map((s): [DiscSet, number] => [s, Math.floor(s.n / 2)]).filter((x) => x[1]), kind === 'ez' ? SLEEVE.ez : SLEEVE.bar).forEach((add, t) => { const kg = Math.round((base + (2 * t) / U) * 100) / 100; O.set(kg, { kg, base, add }) })
   } else {
-    const need = two ? 2 : 1, S = new Map<number, DiscSet[]>([[0, []]])
+    const need = two ? 2 : 1, S = new Map<number, DiscSet[]>([[0, []]]), C = kind === 'db' && !bare && inv.cuff ? [0, inv.cuff] : [0]
     if (kind === 'db' && !bare) D.forEach((s) => { if (s.kg <= SMALL && s.n >= need) S.set(Math.round(s.kg * U), [s]) })
-    for (const [k, p] of Object.entries(inv[kind])) if (p.n >= need) S.forEach((add, t) => { const kg = Math.round((Number(k) + t / U) * 100) / 100, o = O.get(kg); if (!o || o.add.length > add.length) O.set(kg, { kg, base: Number(k), add }) })
+    for (const [k, p] of Object.entries(inv[kind])) if (p.n >= need) S.forEach((add, t) => C.forEach((c) => { const kg = Math.round((Number(k) + t / U + c) * 100) / 100, o = O.get(kg); if (!o || o.add.length + (o.cuff ? 1.5 : 0) > add.length + (c ? 1.5 : 0)) O.set(kg, { kg, base: Number(k), add, ...(c ? { cuff: c } : {}) }) }))
   }
   const L = [...O.values()].sort((a, b) => a.kg - b.kg)
   cache.set(key, L)
@@ -76,11 +76,13 @@ export const nearest = (L: Mount[], kg: number): Mount | null => L.reduce<Mount 
 const ONE = /^(goblet-squat|db-snatch|db-row|db-pullover|kb-|turkish|sl-calf|side-lying|sl-rdl)/
 /** Gestes lancés : pas de petit disque tenu en main. */
 const FAST = /^(db-snatch|db-thruster|db-clean)$/
+/** Bracelet inutile : le poignet bouge seul, ou l'haltère se tient à deux mains. */
+const NOCUFF = /wrist|goblet|calf|pullover/
 export function mountFor(inv: Inv, key: string, load: string | null, kg: number): (Mount & { kind: LoadKind | 'pulley'; two: boolean }) | null {
   const one = ONE.test(key)
   if (load === 'bar') { const kind = key === 'lat-pulldown' ? 'pulley' : 'bar', m = nearest(loadsFor(inv, kind), kg); return m && { ...m, kind, two: false } }
-  if (key === 'goblet-squat') { const k = nearest(loadsFor(inv, 'kb'), kg), d = nearest(loadsFor(inv, 'db'), kg); if (k && (!d || Math.abs(k.kg - kg) <= Math.abs(d.kg - kg))) return { ...k, kind: 'kb', two: false }; return d && { ...d, kind: 'db', two: false } }
-  if (load === 'db') { const m = nearest(loadsFor(inv, 'db', !one, FAST.test(key)), kg); return m && { ...m, kind: 'db', two: !one } }
+  if (key === 'goblet-squat') { const k = nearest(loadsFor(inv, 'kb'), kg), d = nearest(loadsFor(inv, 'db').filter((x) => !x.cuff), kg); if (k && (!d || Math.abs(k.kg - kg) <= Math.abs(d.kg - kg))) return { ...k, kind: 'kb', two: false }; return d && { ...d, kind: 'db', two: false } }
+  if (load === 'db') { const m = nearest(loadsFor(inv, 'db', !one, FAST.test(key)).filter((x) => !x.cuff || !NOCUFF.test(key)), kg); return m && { ...m, kind: 'db', two: !one } }
   if (load === 'kb') { const m = nearest(loadsFor(inv, 'kb', !one), kg) ?? nearest(loadsFor(inv, 'kb'), kg); return m && { ...m, kind: 'kb', two: !one } }
   return null
 }
@@ -91,7 +93,8 @@ export function mountText(m: (Mount & { kind: LoadKind | 'pulley'; two: boolean 
   const a = m.add.map((s) => fr(s.kg)).join(' + ')
   if (m.kind === 'bar' || m.kind === 'ez') return a ? `${a} de chaque côté` : 'barre à vide'
   if (m.kind === 'pulley') return a ? `${a} de chaque côté du chariot` : null
-  return a ? `${m.two ? 'haltères' : 'haltère'} de ${fr(m.base)} kg, avec ${a} kg en plus dans ${m.two ? 'chaque' : 'la'} main` : null
+  const plus = [m.cuff && `un bracelet de ${fr(m.cuff)} kg ${m.two ? 'à chaque' : 'au'} poignet`, a && `${a} kg en plus dans ${m.two ? 'chaque' : 'la'} main`].filter(Boolean).join(' et ')
+  return plus ? `${m.two ? 'haltères' : 'haltère'} de ${fr(m.base)} kg, avec ${plus}` : null
 }
 
 /** Ce qu'il faut prendre pour un mouvement, prêt à dessiner. */

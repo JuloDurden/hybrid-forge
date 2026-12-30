@@ -1,10 +1,12 @@
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, isoDay, mondayOf, parseDay, quickByDay, quickText, sessionsOf, type Activity, type AppData, type Session } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { buildCalendar, loadState, PLANS, type Instance } from '../lib/plans'
-import { loadDetails } from '../lib/sessions'
+import { boColor, rated, rpeWord, tracks, zoneName } from '../lib/bobos'
+import { loadDetails, loadFeel, type Feel } from '../lib/sessions'
 import { Ic, Roll, useFlip, Legend, Modal, MCard, NotchCard, Stat, Title, fmtMin, useSize, type IconName } from '../components/ui'
 import { ACT, ACT_COL, CAT_ACT } from './Home'
+import { useViewport } from '../components/stage'
 import { DatePick, rangeLabel, type Range } from '../components/DatePick'
 import type { Alert } from '../lib/alerts'
 import { Slide } from './Health'
@@ -38,6 +40,8 @@ export function Journal({ config, data, initial, alerts }: { config: RepoConfig;
   const rules = data.profile?.activityRules
   const all = useMemo(() => quickByDay(sessionsOf(data.activities, rules).filter((s) => s.category !== 'warmup' && s.category !== 'other')).sort((a, b) => b.start.localeCompare(a.start)), [data, rules])
   const [plan, setPlan] = useState<Instance[]>([])
+  const [feel, setFeel] = useState<Record<string, Feel>>({})
+  useEffect(() => { loadFeel(config).then((r) => setFeel(r.data)).catch(() => {}) }, [config, initial])
   useEffect(() => {
     loadState(config).then((r) => {
       const st = r.data
@@ -50,12 +54,12 @@ export function Journal({ config, data, initial, alerts }: { config: RepoConfig;
     const [aid, focus] = initial.split('~'), s = all.find((x) => x.activities.some((a) => String(a.id) === aid))
     if (s) return <SessionStats key={initial} config={config} data={data} s={s} all={all} plan={plan} focus={focus} />
   }
-  return <Overview config={config} data={data} all={all} plan={plan} alerts={alerts} />
+  return <Overview config={config} data={data} all={all} plan={plan} feel={feel} alerts={alerts} />
 }
 
 let keep: Range | null = null
 
-function Overview({ config, data, all, plan, alerts }: { config: RepoConfig; data: AppData; all: Session[]; plan: Instance[]; alerts?: Alert[] | null }) {
+function Overview({ config, data, all, plan, feel, alerts }: { feel: Record<string, Feel>; config: RepoConfig; data: AppData; all: Session[]; plan: Instance[]; alerts?: Alert[] | null }) {
   // dates choisies au calendrier : gardées pendant qu'on ouvre une séance et qu'on revient
   const [rg, setRg0] = useState<Range | null>(keep), setRg = (r: Range | null) => { keep = r; setRg0(r) }
   const [period, setPeriod] = useState<Period>(() => (localStorage.getItem('hf.journal.p') as Period) || '3')
@@ -117,6 +121,8 @@ function Overview({ config, data, all, plan, alerts }: { config: RepoConfig; dat
   const lb = data.status.loadBalance
   const pastPlan = plan.filter((x) => x.date <= isoDay(today) && x.date <= to && x.date >= from)
   const planDone = pastPlan.filter((x) => x.activity)
+  // bilans des séances du plan : non rempli = normale, sans bobo
+  const bilOf = useMemo(() => Object.fromEntries(rated(plan, feel).filter((r) => r.x.activity).map((r) => { const n = Object.values(r.bobos).filter((v) => v > 0).length; return [String(r.x.activity!.id), `effort ${r.rpe}${n ? `, ${n} bobo${n > 1 ? 's' : ''}` : ''}`] })), [plan, feel]) as Record<string, string>
   const zones = [0, 1, 2, 3, 4].map((i) => inP.filter((s) => s.category !== 'walk').reduce((t, s) => t + s.activities.reduce((u, a) => u + (a.hrZonesS?.[i] ?? 0), 0), 0))
   const zt = zones.reduce((a, b) => a + b, 0) || 1
   const effects = Object.entries(train.reduce((m, s) => { const k = mainAct(s).teLabel ?? 'UNKNOWN'; m[k] = (m[k] ?? 0) + 1; return m }, {} as Record<string, number>)).sort((a, b) => b[1] - a[1])
@@ -179,7 +185,7 @@ function Overview({ config, data, all, plan, alerts }: { config: RepoConfig; dat
           <div className="jr-row head"><span>Date</span><span>Séance</span><span>Durée</span><span>FC moy.</span><span className="jr-sp">FC dans le temps</span><span>Charge</span><span className="jr-te">Effet</span><span /></div>
           <div className="jr-list" ref={rows}>
             {list.length === 0 && <div className="muted small" style={{ padding: 12 }}>Aucune séance sur cette période pour ce filtre.</div>}
-            {list.map((s, i) => <Row key={s.start} s={s} config={config} i={i} warn={warn.row[s.start]} />)}
+            {list.map((s, i) => <Row key={s.start} s={s} config={config} i={i} warn={warn.row[s.start]} bil={bilOf[String(mainAct(s).id)] ?? s.activities.map((x) => bilOf[String(x.id)]).find(Boolean)} />)}
           </div>
         </NotchCard>
         <div className="jr-side">
@@ -202,6 +208,8 @@ function Overview({ config, data, all, plan, alerts }: { config: RepoConfig; dat
           </NotchCard>
         </div>
       </div>
+
+      <Bilans rows={rated(plan, feel).filter((r) => r.x.date >= from && r.x.date <= to)} />
 
       <Modal open={allOpen} wide className="jr-allm" onClose={() => setAllOpen(false)} title="Toutes les séances">
         <div className="jr-allm-in">
@@ -229,7 +237,7 @@ function Overview({ config, data, all, plan, alerts }: { config: RepoConfig; dat
                   const inM = l.filter((x) => x.start.startsWith(m))
                   out.push(<div key={'m' + m} className="jr-month">{parseDay(m + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}<span>{inM.length} séance{inM.length > 1 ? 's' : ''} · {fmtMin(inM.reduce((t, x) => t + x.durationS / 60, 0))}</span></div>)
                 }
-                out.push(<Row key={s.start + i} s={s} config={config} i={Math.min(i, 12)} />)
+                out.push(<Row key={s.start + i} s={s} config={config} i={Math.min(i, 12)} bil={s.activities.map((x) => bilOf[String(x.id)]).find(Boolean)} />)
               })
               return out.length ? out : <div className="muted small" style={{ padding: 12 }}>Aucune séance pour ce filtre.</div>
             })()}
@@ -255,7 +263,29 @@ function Overview({ config, data, all, plan, alerts }: { config: RepoConfig; dat
   )
 }
 
-function Row({ s, config, i, warn }: { s: Session; config: RepoConfig; i: number; warn?: string }) {
+/** Effort et bobos, séance du plan par séance du plan, avec la tendance et ce qui revient ces jours-là. */
+function Bilans({ rows }: { rows: ReturnType<typeof rated> }) {
+  const { w } = useViewport(), R = rows.slice(w < 900 ? -6 : w < 1300 ? -8 : -10), T = tracks(R)
+  const hd = (x: Instance) => { const d = parseDay(x.date); return `${d.getDate()}/${d.getMonth() + 1}` }
+  const cell = (x: Instance, v: string | number, c: string | null, t: string) => { const k = { className: c ? undefined : 'no', style: c ? { background: c } : undefined, title: t }; return x.activity ? <a key={x.id} {...k} href={`#seances/${x.activity.id}`} aria-label={t}>{v}</a> : <i key={x.id} {...k}>{v}</i> }
+  return (
+    <section className="hf-card jb" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <Title icon="heart" color="#FDBA74">Ressenti et bobos</Title>
+      {!R.length ? <span className="small muted">Aucune séance du plan sur cette période.</span> : <>
+        <div className="jb-g"><span /><div className="jb-c">{R.map((r) => <small key={r.x.id}>{hd(r.x)}</small>)}</div><span className="jb-w" />
+          <span className="jb-n"><b>Effort</b><small>{String(Math.round((R.reduce((t, r) => t + r.rpe, 0) / R.length) * 10) / 10).replace('.', ',')} en moyenne</small></span>
+          <div className="jb-c">{R.map((r) => cell(r.x, r.rpe, r.noted ? (r.rpe <= 3 ? '#C8F26A' : r.rpe <= 6 ? '#FDBA74' : r.rpe <= 8 ? '#FF8B2B' : '#F87171') : null, `${r.x.t.title}, effort ${r.rpe} sur 10, ${r.noted ? rpeWord(r.rpe).toLowerCase() : 'par défaut'}`))}</div>
+          <span className="jb-w">En gris : bilan non rempli, compté 5 sur 10</span>
+          {T.map((t) => <Fragment key={t.z}><span className="jb-n"><b>{zoneName(t.z)}</b><small>{t.trend}</small></span>
+            <div className="jb-c">{R.map((r, i) => cell(r.x, t.vals[i] || '·', t.vals[i] ? boColor(t.vals[i]) : null, `${zoneName(t.z)}, ${r.x.t.title} : ${t.vals[i]} sur 10`))}</div>
+            <span className="jb-w">{t.move ?? 'Aucun mouvement en commun'}</span></Fragment>)}</div>
+        {!T.length && <span className="small muted">Aucun bobo noté sur ces séances.</span>}
+        {(() => { const n = R.filter((r) => r.note).slice(-2); return n.length > 0 && <div style={{ display: 'grid', gap: 6 }}>{n.map((r) => <span key={r.x.id} className="small"><b>{hd(r.x)}</b> <span className="muted">{r.note}</span></span>)}</div> })()}
+      </>}
+    </section>
+  )
+}
+function Row({ s, config, i, warn, bil }: { s: Session; config: RepoConfig; i: number; warn?: string; bil?: string }) {
   const a = mainAct(s)
   const k = actOf(s)
   const c = ACT_COL[k]
@@ -281,7 +311,7 @@ function Row({ s, config, i, warn }: { s: Session; config: RepoConfig; i: number
   return (
     <a ref={ref} className="jr-row" data-k={s.start} href={`#seances/${a.id}`} style={{ animationDelay: `${Math.min(i, 14) * 30}ms` }}>
       <span className="jr-date"><b>{d.getDate()} {MOIS[d.getMonth()]}</b><small>{JOURS[d.getDay()]} {s.start.slice(11, 16)}</small></span>
-      <span className="jr-name"><i className="tl" style={{ ['--k' as string]: c }}><Ic n={iconOf(k)} s={20} /></i><span><b>{sessTitle(s)}</b>{warn ? <small className="wn"><Ic n="warn" s={14} />{warn}</small> : <small>{sub}</small>}</span></span>
+      <span className="jr-name"><i className="tl" style={{ ['--k' as string]: c }}><Ic n={iconOf(k)} s={20} /></i><span><b>{sessTitle(s)}</b>{warn ? <small className="wn"><Ic n="warn" s={14} />{warn}</small> : <small>{sub}{bil ? ` · ${bil}` : ''}</small>}</span></span>
       <b>{fmtMin(s.durationS / 60)}</b>
       <span>{hrAvg ?? '–'} <small className="muted">bpm</small></span>
       <span className="jr-sp">{hr && hr.length > 3 ? <Spark vals={hr} h={30} col={c} w={130} /> : null}</span>

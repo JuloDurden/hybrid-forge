@@ -192,7 +192,7 @@ export function advise(h: Health, n: P, ctx: { data: AppData; feel: Record<strin
     }
     if (n === 28) {
       const recent = data.activities.filter((a) => h.isSession(a) && a.start.slice(0, 10) > h.days[Math.max(0, h.N - 29)])
-      const rated = recent.filter((a) => feel[String(a.id)]?.rpe != null)
+      const rated = recent.filter((a) => feel[String(a.id)]?.rpe != null || plan.some((x) => x.activity?.id === a.id)) // séance du plan non notée : normale, 5 sur 10
       if (recent.length >= 4 && rated.length < recent.length / 2) return { tone: worse || rhrUp ? 'w' : 'g', state: worse || rhrUp ? 'à surveiller' : 'normal', figs, viz: 'rdy', title: 'Note ton ressenti après chaque séance', act: { k: 'follow', id: 'feel' },
         text: `**${pl(rated.length, 'séance')} sur ${recent.length}** ${rated.length > 1 ? 'ont' : 'a'} une note d’effort. Avec quelques semaines de notes, tu verras si une même séance te coûte plus que d’habitude.`,
         why: 'Les capteurs ne voient pas tout. Un effort noté en hausse pour une charge égale est un signe de fatigue facile à repérer. La note se met dans le Journal, sur la fiche de la séance.' }

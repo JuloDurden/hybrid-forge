@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { quickText, recoveryLabel, addDays, categorize, isoDay, mondayOf, parseDay, type Activity, type AppData, type Category } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, mondayIso, quickTips, quickWeek, streak, targetOn, type QuickTip, type RepsFile } from '../lib/reps'
+import { FeelModal } from '../components/SessionFeel'
 import { QuickTips, QuickWeekView } from '../components/QuickWeek'
 import { doneFor, fmtDone, sessionImage, sessionParts } from '../lib/sessionModel'
 import { usePlan, type PlanCtx } from '../lib/usePlan'
@@ -166,6 +167,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
   const intra = data.intraday?.date === today ? data.intraday : {}
   const [modal, setModal] = useState<ModalKey>(null)
   const close = () => setModal(null)
+  const [bil, setBil] = useState(false)
   const week = useWeek(data, ctx, today)
 
   // quickies (montre + séances + saisies)
@@ -313,6 +315,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
         </div>
       )}
       {inst.note && !prop && <div style={{ display: 'flex', gap: 8, fontSize: 13, padding: '10px 12px', borderRadius: 14, background: 'rgba(255,255,255,0.1)' }}><Ic n="spark" s={15} c="#FF8A2A" />{inst.note}</div>}
+      {inst.activity && <button className="hf-btn ghost" onClick={() => setBil(true)}><Ic n="edit" s={16} c="#fff" />{ctx.feelOf(inst)?.rpe ? `Bilan ${ctx.feelOf(inst)!.rpe}/10` : 'Faire le bilan'}</button>}
       {inst.activity && (inst.status === 'ok' || inst.status === 'warn')
         ? <a className="hf-go done" href={`#seances/${inst.activity.id}`}><Ic n="chart" s={18} c="#fff" />Voir les stats de la séance</a>
         : <a className="hf-go" href="#jour"><Ic n="play" s={18} c="#fff" />Commencer la séance</a>}
@@ -351,6 +354,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
           </div>
         )}
       </div>
+      {inst && <FeelModal open={bil} onClose={() => setBil(false)} title={inst.t.title} min={inst.activity?.durationS ? Math.round(inst.activity.durationS / 60) : null} value={ctx.feelOf(inst)} onSave={(f) => ctx.rate(inst, f)} />}
       <HomeModals config={config} modal={modal} close={close} data={data} today={today} week={week} qToday={qToday} qStreak={qStreak} reps={reps} both={both} tips={qTips} onReps={setReps} weekInt={weekInt} inst={inst} walksToday={walksToday} />
     </>
   )

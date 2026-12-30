@@ -7,6 +7,8 @@ import { addDays, categorize, isoDay, parseDay, type Activity, type AppData, typ
 import { writeJson, type RepoConfig } from '../lib/github'
 import { buildReverse, loadLibraryData, type ExerciseHistory, type Movement, type Overrides } from '../lib/library'
 import type { Instance } from '../lib/plans'
+import { FeelModal } from '../components/SessionFeel'
+import { boColor, zoneName } from '../lib/bobos'
 import { blocks, fmtKg, loadCorrections, loadDetails, loadFeel, loadLaps, loadSets, redoSteps, saveFixes, type SetFix, saveFeel, topSet, trend, volume, type Details, type ExerciseBlock, type Feel, type Lap, type SetRow, type Trend } from '../lib/sessions'
 import { loadMine, roundMoves, saveMine, WMOVES, type Wod } from '../lib/wod'
 import { ACT_COL } from './Home'
@@ -65,9 +67,9 @@ export function SessionStats({ config, data, s, all, plan, focus }: { config: Re
   const [openRest, setOpenRest] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [date, setDate] = useState(isoDay(addDays(new Date(), 1)))
-  const fid = String(s.activities[0].id)
+  const planId = plan.find((x) => s.activities.some((y) => y.id === x.activity?.id))?.activity?.id
+  const fid = String(planId ?? s.activities[0].id)
   const feel = feelAll[fid] ?? {}
-  const [note, setNote] = useState('')
 
   useEffect(() => {
     if (s.start < DETAILS_SINCE) setDet(null); else if (s.category === 'quick') Promise.all(s.activities.map((x) => loadDetails(config, x.id))).then((L) => setDet(chain(L))); else loadDetails(config, a.id).then(setDet)
@@ -75,13 +77,13 @@ export function SessionStats({ config, data, s, all, plan, focus }: { config: Re
       .forEach((x) => loadSets(config, x.id).then((r) => setSets((m) => ({ ...m, [String(x.id)]: r }))).catch(() => {}))
     if (s.category === 'run') loadLaps(config, a.id).then(setLaps).catch(() => setLaps([]))
     loadLibraryData(config).then((d) => setLib({ rev: buildReverse(d.lib, d.overrides as Overrides), fr: d.garminFr, hist: d.history })).catch(() => {})
-    loadFeel(config).then((r) => { setFeelAll(r.data); feelSha.current = r.sha; setNote(r.data[fid]?.note ?? '') }).catch(() => {})
+    loadFeel(config).then((r) => { setFeelAll(r.data); feelSha.current = r.sha }).catch(() => {})
   }, [config, s, a.id, rules, fid])
 
   async function saveF(f: Feel) {
     const next = { ...feelAll, [fid]: f }
     setFeelAll(next)
-    try { feelSha.current = await saveFeel(config, next, feelSha.current, `ressenti ${fid}`) } catch { /* nouvel essai au prochain changement */ }
+    feelSha.current = await saveFeel(config, next, feelSha.current, `bilan ${fid}`)
   }
 
   const allBlocks: Block[] = s.activities.flatMap((x) => blocks(sets[String(x.id)] ?? []).map((b) => ({ ...b, act: x })))
@@ -217,11 +219,12 @@ export function SessionStats({ config, data, s, all, plan, focus }: { config: Re
         <h1 className="hf-rise">{sessTitle(s)}</h1>
         <span className="sub"><b style={{ color: col }}>{k.split(' ·')[0]}</b> · {d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · {s.start.slice(11, 16)}{a.location ? ` · ${a.location}` : ''} · {src}{inPlan ? ` · plan : ${inPlan.t.title}` : ''}</span>
         <div style={{ flex: 1 }} />
-        <button className="hf-btn" onClick={() => setModal('feel')}><Ic n="edit" s={15} />{feel.rpe ? `Ressenti ${feel.rpe}/10` : 'Ressenti'}</button>
+        <button className="hf-btn" onClick={() => setModal('feel')}><Ic n="edit" s={15} />{feel.rpe ? `Bilan ${feel.rpe}/10` : 'Bilan'}</button>
         {allBlocks.length > 0 && <button className="hf-btn" onClick={() => setModal('redo')}><Ic n="watch" s={15} />Refaire</button>}
       </div>
       {msg && <div className="hf-fade small" style={{ padding: '10px 14px', borderRadius: 14, background: 'rgba(201,242,107,0.14)', marginBottom: 12 }}>{msg}</div>}
 
+      {(feel.note || Object.keys(feel.bobos ?? {}).length > 0) && <button className="ss-bil hf-card" onClick={() => setModal('feel')}>{Object.entries(feel.bobos ?? {}).sort((x, y) => y[1] - x[1]).map(([z, v]) => <span key={z} className="fb-pill"><i style={{ background: boColor(v) }}>{v}</i>{zoneName(z)}</span>)}{feel.note && <span className="fb-nt">{feel.note}</span>}</button>}
       <div className="ss-strip hf-card">{strip.map(([l, v, u], i) => <div key={i}><span>{l}</span><b>{v} {u && <small>{u}</small>}</b></div>)}</div>
 
       {isTrack ? (
@@ -288,11 +291,7 @@ export function SessionStats({ config, data, s, all, plan, focus }: { config: Re
         </>
       )}
 
-      <Modal open={modal === 'feel'} onClose={() => setModal(null)} title="Ressenti" icon="edit" color="#FF8B2B">
-        <MCard><span className="hf-lab">Difficulté (RPE)</span><div className="pain-pick">{Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <button key={n} aria-pressed={feel.rpe === n} style={feel.rpe === n ? { background: n <= 4 ? '#C8F26A' : n <= 7 ? '#FDBA74' : '#F87171', color: '#0F0F11' } : undefined} onClick={() => saveF({ ...feel, rpe: n })}>{n}</button>)}</div></MCard>
-        <MCard><span className="hf-lab">Douleur au dos ou à la jambe</span><div className="pain-pick">{Array.from({ length: 11 }, (_, i) => i).map((n) => <button key={n} aria-pressed={(feel.pain ?? 0) === n} style={(feel.pain ?? 0) === n ? { background: n <= 2 ? '#C8F26A' : n <= 4 ? '#FDBA74' : '#F87171', color: '#0F0F11' } : undefined} onClick={() => saveF({ ...feel, pain: n })}>{n}</button>)}</div></MCard>
-        <MCard><span className="hf-lab">Note</span><textarea className="textarea" rows={3} placeholder="Ex. garder 20 kg la prochaine fois" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== (feel.note ?? '') && saveF({ ...feel, note })} /></MCard>
-      </Modal>
+      <FeelModal open={modal === 'feel'} onClose={() => setModal(null)} title={sessTitle(s)} min={Math.round(s.durationS / 60)} value={feel} onSave={(f) => saveF({ ...feel, ...f })} />
       <Modal open={modal === 'redo'} onClose={() => setModal(null)} title="Refaire cette séance" icon="watch" color="#FF8B2B">
         <MCard><span className="hf-lab">Envoyer à la 965</span><label className="small">Le <input type="date" className="select" value={date} onChange={(e) => setDate(e.target.value)} /></label><button className="hf-btn or" onClick={() => { redo(); setModal(null) }}><Ic n="watch" s={15} />Envoyer</button></MCard>
         <MCard><span className="hf-lab">Garder comme modèle</span><span className="small muted">Mouvements et charge de la meilleure série, modifiables ensuite dans le créateur de WOD.</span><button className="hf-btn" onClick={() => { saveModel(); setModal(null) }}>Enregistrer comme modèle</button></MCard>

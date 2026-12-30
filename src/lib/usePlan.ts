@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isoDay, type AppData } from './data'
 import { triggerSync, type RepoConfig } from './github'
-import { loadFeel, loadSets, planFeelKey, saveFeel, type Feel, type SetRow } from './sessions'
+import { boboAdjust, feelOf } from './bobos'
+import { addFeel, loadFeel, loadSets, planFeelKey, saveFeel, type Feel, type SetRow } from './sessions'
 import { withPain, calendars, EMPTY, loadState, proposals, publishSchedule, saveState, scheduleOf, type Adjust, type Instance, type PlanState } from './plans'
 
 /** État du plan partagé par l'accueil, l'écran Plan et la séance du jour : lecture, écriture, envoi à la montre. */
@@ -36,7 +37,12 @@ export function usePlan(config: RepoConfig, data: AppData) {
     if (!ids.length) return
     Promise.all(ids.map((id) => loadSets(config, id).then((r) => [id, r] as const).catch(() => [id, [] as SetRow[]] as const))).then((r) => setSetsOf((o) => ({ ...o, ...Object.fromEntries(r) })))
   }, [cal, config]) // eslint-disable-line react-hooks/exhaustive-deps
-  const props = useMemo(() => (plan && cal && !st.active?.paused ? proposals(plan, view, cal, data, setsOf) : []), [plan, cal, st, view, data, setsOf])
+  const props = useMemo(() => {
+    if (!plan || !cal || st.active?.paused) return []
+    const b = cal.finished ? null : boboAdjust(view, cal.weeks.flatMap((w) => w.inst), feel, cal.today, setsOf), rest = proposals(plan, view, cal, data, setsOf)
+    // dos ou jambe à 4 et plus : la mobilité remplace déjà la séance
+    return b && !rest.some((x) => x.id.startsWith('pain-')) ? [b, ...rest] : rest
+  }, [plan, cal, st, view, data, setsOf, feel])
 
   // calendrier publié pour la montre : suit le plan et ses ajustements
   const sched = useMemo(() => (loaded ? scheduleOf(st, cal, rcal) : null), [loaded, st, cal, rcal])
@@ -56,6 +62,8 @@ export function usePlan(config: RepoConfig, data: AppData) {
     await persist(next, `plan: ${x.t.title} déplacée au ${date}`, `« ${x.t.title} » déplacée. La 965 sera mise à jour d'ici quelques minutes.`)
     window.setTimeout(() => { triggerSync(config).catch(() => {}) }, 4000)
   }
+  /** Bilan d'une séance du plan, rattaché à l'activité Garmin si elle est arrivée. */
+  const rate = async (x: Instance, f: Feel) => { setFeel(await addFeel(config, x.activity ? String(x.activity.id) : planFeelKey(x), f)) }
   const setPain = (day: string, n: number) => persist({ ...st, pain: { ...st.pain, [day]: n } }, `douleur ${day}: ${n}`)
 
   const all = useMemo(() => [...(cal?.weeks ?? []), ...(rcal?.weeks ?? [])].flatMap((w) => w.inst).sort((a, b) => a.date.localeCompare(b.date)), [cal, rcal])
@@ -72,6 +80,6 @@ export function usePlan(config: RepoConfig, data: AppData) {
       setFeel(next)
     }).catch(() => { adopted.current = false })
   }, [all, feel, config])
-  return { st, view, loaded, msg, flash, persist, plan, rplan, cal, rcal, props, decide, moveSession, setPain, setsOf, all, today }
+  return { st, view, loaded, msg, flash, persist, plan, rplan, cal, rcal, props, decide, moveSession, setPain, rate, feel, feelOf: (x: Instance) => feelOf(x, feel), setsOf, all, today }
 }
 export type PlanCtx = ReturnType<typeof usePlan>

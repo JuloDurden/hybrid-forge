@@ -1,3 +1,5 @@
+import { FeelModal } from '../components/SessionFeel'
+import { boColor, zoneName } from '../lib/bobos'
 import { LoadPic } from '../components/Load'
 import { useEffect, useMemo, useState } from 'react'
 import { addDays, categorize, isoDay, parseDay, type AppData } from '../lib/data'
@@ -85,6 +87,7 @@ function Overview({ ctx, config, data }: { ctx: PlanCtx; config: RepoConfig; dat
   const adjLabel = (id: string) => {
     if (id.startsWith('hold-')) { const k = id.slice(5).split('-').slice(0, -3).join('-'); return `Progression tenue : ${(WMOVES[k]?.fr ?? k).toLowerCase()}` }
     if (id.startsWith('hrv-')) return 'Alléger, HRV basse'
+    if (id.startsWith('bobo-')) return `Séance adaptée : ${id.slice(id.indexOf(':') - 1).split('+').map((z) => zoneName(z.slice(0, -1)).toLowerCase()).join(', ')}`
     if (id.startsWith('pain-')) return 'Douleur : mobilité à la place'
     if (id.startsWith('move-')) return 'Séance manquée déplacée'
     if (id.startsWith('slow-')) return 'Allure à ralentir'
@@ -177,7 +180,7 @@ function Overview({ ctx, config, data }: { ctx: PlanCtx; config: RepoConfig; dat
       <Modal open={modal === 'adj'} onClose={() => setModal(null)} title="Ajustements" icon="spark" color="#FF8B2B">
         {ctx.props.length > 0 && <MCard><span className="hf-lab">À valider</span>{ctx.props.map((a) => (
           <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 0', borderTop: '1px solid var(--surface-2)' }}>
-            <b>{a.title}</b><span className="small muted">{a.why}</span><span className="small">{a.change}</span>
+            <b>{a.title}</b><span className="small muted">{a.why}</span>{a.diff ? <Diffs list={a.diff} /> : <span className="small">{a.change}</span>}
             <div style={{ display: 'flex', gap: 8 }}><button className="hf-btn or" onClick={() => ctx.decide(a, true)}>Valider</button><button className="hf-btn" onClick={() => ctx.decide(a, false)}>Ignorer</button></div>
           </div>))}</MCard>}
         <MCard><span className="hf-lab">Historique</span>
@@ -190,6 +193,7 @@ function Overview({ ctx, config, data }: { ctx: PlanCtx; config: RepoConfig; dat
   )
 }
 
+const Diffs = ({ list }: { list: { n: string; a: string; b: string }[] }) => <div className="fb-df">{list.map((d) => <div key={d.n}><span>{d.n}</span><b>{d.a && <s>{d.a}</s>}{d.b}</b></div>)}</div>
 const AdjRow = ({ icon, c, a, b }: { icon: IconName; c: string; a: string; b: string }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
     <span style={{ width: 24, height: 24, flexShrink: 0, borderRadius: 12, background: c, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic n={icon} s={13} c={DARK} w={2.6} /></span>
@@ -293,6 +297,7 @@ function Bilan({ w, today, q, pain }: { w: NonNullable<PlanCtx['cal']>['weeks'][
 }
 
 function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: RepoConfig; w: NonNullable<PlanCtx['cal']>['weeks'][number] }) {
+  const [bil, setBil] = useState(false), fl = ctx.feelOf(x)
   const t = KIND_ACT[x.t.kind], c = ACT_COL[t]
   const a = x.activity
   const sets = a ? ctx.setsOf[String(a.id)] : undefined
@@ -368,6 +373,9 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
       {x.note && <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', borderRadius: 14, background: 'rgba(237,79,1,0.14)', fontSize: 13 }}><Ic n="spark" s={16} c="var(--or2)" /><span>{x.note}</span></div>}
       {a && main?.key === 'main' && <span className="small muted">{rows.length - bad.length} mouvements sur {rows.length} conformes{bad.length ? ` · écart sur ${bad.map((r) => r.it.name.toLowerCase()).join(', ')}` : ''}</span>}
       {a && <a className="hf-btn or" href={`#seances/${a.id}`} style={{ alignSelf: 'flex-start' }}><Ic n="chart" s={16} c="currentColor" />Stats complètes</a>}
+      {a && <button className="hf-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setBil(true)}><Ic n="edit" s={16} />{fl?.rpe ? `Bilan ${fl.rpe}/10` : 'Faire le bilan'}</button>}
+      {a && Object.keys(fl?.bobos ?? {}).length > 0 && <div className="fb-ps">{Object.entries(fl!.bobos!).map(([z, v]) => <span key={z} className="fb-pill"><i style={{ background: boColor(v) }}>{v}</i>{zoneName(z)}</span>)}</div>}
+      <FeelModal open={bil} onClose={() => setBil(false)} title={x.t.title} min={a?.durationS ? Math.round(a.durationS / 60) : null} value={fl} onSave={(f) => ctx.rate(x, f)} />
       {!late && move}
     </div>
   )

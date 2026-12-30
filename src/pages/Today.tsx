@@ -6,7 +6,7 @@ import type { RepoConfig } from '../lib/github'
 import { modelOf, topZones, type Model, type PItem, type Step, type Vis } from '../lib/play'
 import { canCatchUp, type Instance } from '../lib/plans'
 import { combine, EMPTY_REPS, loadReps, loadWatchReps, targetOn, type RepsFile } from '../lib/reps'
-import { addFeel, planFeelKey } from '../lib/sessions'
+import { FeelModal } from '../components/SessionFeel'
 import { usePlan } from '../lib/usePlan'
 import { beep, clock, cls, Heat, layout, ls, lsSet, useCount, useViewport, type Box } from '../components/stage'
 import { Ic, Modal, useTheme } from '../components/ui'
@@ -81,7 +81,6 @@ function Strip({ list, cur, today, onPick }: { list: Instance[]; cur: string; to
 interface Run { m: Model; x: Instance; k: number; n: number; dn: number[]; done: boolean }
 interface Saved { k: number; n: number; dn: number[]; done?: boolean }
 interface Chrono { kind: 'work' | 'rest' | 'all' | 'up'; total: number; t0: number }
-const RPE = [['Facile', 4], ['Juste bien', 6], ['Dur', 8]] as const
 
 function useWakeLock(on: boolean) {
   useEffect(() => {
@@ -122,8 +121,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
 
   // ----- déroulé
   const [run, setRun] = useState<Run | null>(null)
-  const [pain, setPain] = useState<number | null>(null)
-  const [feel, setFeel] = useState<number | null>(null)
+  const [bil, setBil] = useState<Instance | null>(null) // bilan ouvert
   const [videoOf, setVideoOf] = useState<string | null>(null) // la vidéo ne s'ouvre que pour le mouvement où elle est demandée
   const store = (i: Instance) => `hf.play.${i.date}.${i.rehab ? 'r' : 'p'}.${i.id}`
   const saved = useMemo(() => (x ? ls<Saved | null>(store(x), null) : null), [x, run])
@@ -132,7 +130,6 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const start = (again?: boolean) => {
     if (!x || !model) return
     beep(660, 60) // débloque le son sur iPhone
-    setPain(null); setFeel(null)
     setRun({ m: model, x, k: again || !resumable ? 0 : saved!.k, n: again || !resumable ? 0 : saved!.n, dn: again || !resumable ? [] : saved!.dn, done: false })
   }
   const go = (r: Run, k: number, dn = r.dn): Run => (k < 0 ? r : k >= r.m.steps.length ? { ...r, dn, done: true } : { ...r, k, dn, n: r.m.steps[k].t === 'loop' && !dn.includes(k) ? 0 : r.n })
@@ -154,17 +151,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const jump = (f: (s: Step) => boolean) => setRun((r) => { if (!r || r.done) return r; const l = r.m.steps.map((s, k) => ({ s, k })).filter((o) => f(o.s)); const t = l.find((o) => !r.dn.includes(o.k)) ?? l[0]; return t && t.k !== r.k ? go(r, t.k) : r })
   const ouch = () => { if (!run) return; const p = run.m.parts.findIndex((q) => q.key === 'cool'); if (p < 0) setRun({ ...run, done: true }); else jump((s) => s.p === p && s.t !== 'break') }
   const quit = () => { setRun(null); setPart(null); setVideoOf(null) }
-  const finish = async () => {
-    if (!run) return
-    const r = run
-    quit()
-    if (pain == null && feel == null) return
-    try {
-      await addFeel(config, r.x.activity ? String(r.x.activity.id) : planFeelKey(r.x), { ...(feel != null ? { rpe: feel } : {}), ...(pain != null ? { pain } : {}) })
-      if (pain != null) await ctx.setPain(r.x.date, pain)
-      flash('Ressenti gardé. Il rejoindra les stats de la séance après la synchro.')
-    } catch (e) { flash((e as Error).message, true) }
-  }
+  const finish = (ask: boolean) => { if (!run) return; const x0 = run.x; quit(); if (ask) setBil(x0) }
 
   // ----- chrono d'appoint : jamais lancé tout seul, la montre fait foi
   const [tm, setTm] = useState<Chrono | null>(null)
@@ -265,6 +252,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const note = x.note ?? (x.adapted?.length ? 'Adaptée à la rééducation en cours.' : null)
   const w965 = x.activity || ctx.st.sendMode === 'off' ? null : x.date > today ? ((ctx.st.sendMode ?? 'day') === 'day' ? 'Part sur la 965 la veille au soir' : 'Part sur la 965 le dimanche d\'avant') : x.date === today ? (x.ov?.date === today ? 'Envoyée à ta 965' : 'Déjà sur ta 965') : null
   const late = !resumable && canCatchUp(x, today)
+  const bilOf = ctx.feelOf(x), bilTxt = bilOf?.rpe ? `Bilan ${bilOf.rpe}/10` : 'Bilan'
   const go1 = resumable ? 'Reprendre' : saved?.done || x.activity ? 'Refaire' : 'Commencer'
   const strip = <Strip list={ctx.all} cur={cur} today={today} onPick={(u) => { setPickId(u); setPart(null) }} />
   const qk = quick.length > 0 && <span className="sd-qk"><Ic n="bolt" s={15} c="var(--or2)" />{quick.length === 1 ? `${cap(quick[0][0])} ${quick[0][1]} sur ${targetOn(reps, today, quick[0][0])}` : quick.slice(0, 3).map(([m, n]) => `${cap(m)} ${n}/${targetOn(reps, today, m)}`).join(', ')}</span>
@@ -299,7 +287,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
             <div className="mb-cnt"><span><b>{n0}</b> mouvement{n0 > 1 ? 's' : ''}</span><span><b>{t0} min</b> environ</span></div>
             <div className="mb-acts"><button className="mb-cta" onClick={() => start()}><Ic n="play" s={20} c="#fff" />{go1}</button>
               {resumable && <button className="mb-cta2" onClick={() => start(true)}>Depuis le début</button>}
-              {x.activity ? <a className="mb-cta2" href={`#seances/${x.activity.id}`}><Ic n="chart" s={18} c="#fff" />Voir les stats</a> : late ? <button className="mb-cta2" onClick={() => ctx.moveSession(x, today)}><Ic n="move" s={18} c="#fff" />Passer à aujourd’hui</button> : w965 && !resumable && <span className="sd-wst"><Ic n="watch" s={18} c="#fff" />{w965}</span>}</div>
+              {x.activity ? <a className="mb-cta2" href={`#seances/${x.activity.id}`}><Ic n="chart" s={18} c="#fff" />Voir les stats</a> : late ? <button className="mb-cta2" onClick={() => ctx.moveSession(x, today)}><Ic n="move" s={18} c="#fff" />Passer à aujourd’hui</button> : w965 && !resumable && <span className="sd-wst"><Ic n="watch" s={18} c="#fff" />{w965}</span>}{(x.activity || saved?.done) && <button className="mb-cta2" onClick={() => setBil(x)}><Ic n="edit" s={18} c="#fff" />{bilTxt}</button>}</div>
           </div>
           <div className="mb-cap mb-swp" key={`cap-${cur}-${pi}-${ci}`}><b>{c.it.name}</b><small>{c.dose}</small></div>
           {run && !run.done && s !== 'break' && hasVid && <button className="mb-vbt" aria-pressed={video} onClick={() => setVideoOf(video ? null : `${stepKey}${v!.id}`)}><Ic n={video ? 'yoga' : 'play'} s={16} c="#fff" />{video ? 'Photo' : 'Vidéo'}</button>}
@@ -360,18 +348,18 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
             </div>
             <div className={cls('mb-fin sd-fin', run.done && 'on')} aria-hidden={!run.done}><svg width="120" height="120" viewBox="0 0 150 150" aria-hidden="true"><circle className="mb-fc" cx="75" cy="75" r="66" fill="none" stroke="var(--gn)" strokeWidth="10" pathLength="1" /><path className="mb-fk" d="M48 77l19 19 36-40" fill="none" stroke="var(--gn)" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" pathLength="1" /></svg>
               <h3>Séance terminée</h3><p>{sum} La montre enverra les chiffres exacts.</p>
-              <span className="mb-q">Une douleur au dos ou à la jambe ?</span><div className="sd-pn">{Array.from({ length: 11 }, (_, n) => <button key={n} tabIndex={run.done ? 0 : -1} aria-pressed={(pain ?? 0) === n} className={cls((pain ?? 0) === n && (n > 2 ? 'wa' : 'on'))} onClick={() => setPain(pain === n ? null : n)}>{n}</button>)}</div>
-              <span className="mb-q">C'était comment ?</span><div className="mb-fe">{RPE.map(([l, r]) => <button key={l} tabIndex={run.done ? 0 : -1} aria-pressed={feel === r} className={cls(feel === r && 'on')} onClick={() => setFeel(feel === r ? null : r)}>{l}</button>)}</div>
-              <button className="mb-cta" tabIndex={run.done ? 0 : -1} onClick={finish}>Terminer</button><button className="sd-ouch" tabIndex={run.done ? 0 : -1} onClick={back}>Revenir à la séance</button></div>
+              <span className="mb-q">Un bobo, ou quelque chose à noter ?</span><p>Sans bilan, la séance compte comme normale : 5 sur 10, sans bobo.</p>
+              <button className="mb-cta" tabIndex={run.done ? 0 : -1} onClick={() => finish(true)}><Ic n="edit" s={18} c="#fff" />Faire le bilan</button><button className="mb-cta2" tabIndex={run.done ? 0 : -1} onClick={() => finish(false)}>Tout va bien, terminer</button><button className="sd-ouch" tabIndex={run.done ? 0 : -1} onClick={back}>Revenir à la séance</button></div>
           </>}
         </section>
         <button className="mb-cls" onClick={quit} aria-label="Quitter la séance" tabIndex={run ? 0 : -1}><Ic n="close" s={20} /></button>
 
         {phone && <>
           <div className="mb-ylo sd-ylo" style={{ top: L0.H - 14 - 54 - 14 - 100 }}><div className="mb-cnt"><span><b>{n0}</b> mouvements</span><span><b>{t0} min</b></span></div>{mat}</div>
-          <div className="mb-yct"><button className="mb-cta" onClick={() => start()}><Ic n="play" s={20} c="#fff" />{go1}</button>{resumable ? <button className="mb-cta2" onClick={() => start(true)}>Du début</button> : x.activity ? <a className="mb-cta2" href={`#seances/${x.activity.id}`}><Ic n="chart" s={18} />Stats</a> : late ? <button className="mb-cta2" onClick={() => ctx.moveSession(x, today)}><Ic n="move" s={18} />Aujourd’hui</button> : w965 && <span className="sd-wst"><Ic n="watch" s={18} />{x.date > today ? 'Bientôt sur la 965' : 'Sur ta 965'}</span>}</div>
+          <div className="mb-yct"><button className="mb-cta" onClick={() => start()}><Ic n="play" s={20} c="#fff" />{go1}</button>{resumable ? <button className="mb-cta2" onClick={() => start(true)}>Du début</button> : x.activity ? <><a className="mb-cta2" href={`#seances/${x.activity.id}`} aria-label="Stats"><Ic n="chart" s={18} /></a><button className="mb-cta2" onClick={() => setBil(x)}><Ic n="edit" s={18} />{bilTxt}</button></> : late ? <button className="mb-cta2" onClick={() => ctx.moveSession(x, today)}><Ic n="move" s={18} />Aujourd’hui</button> : w965 && <span className="sd-wst"><Ic n="watch" s={18} />{x.date > today ? 'Bientôt sur la 965' : 'Sur ta 965'}</span>}</div>
         </>}
       </div>
+      {bil && <FeelModal open onClose={() => setBil(null)} title={bil.t.title} min={bil.activity?.durationS ? Math.round(bil.activity.durationS / 60) : null} value={ctx.feelOf(bil)} onSave={async (f) => { await ctx.rate(bil, f); flash('Bilan enregistré.') }} />}
       <Modal open={rules} onClose={() => setRules(false)} title="Consignes" icon="info" color="#FF8B2B">
         {([
           ['clock', '#C8F26A', "Échauffement libre en plus si tu veux : 10 à 15 min de tapis, marche rapide, FC sous 130."],

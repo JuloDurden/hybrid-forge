@@ -32,7 +32,9 @@ export const GEAR: { id: string; n: string; eq?: string }[] = [
 ]
 export const GEAR0: Gear = { own: ['bar', 'db', 'kb', 'ez', 'med', 'cable', 'band', 'trx', 'box', 'rack', 'banc', 'trac', 'dips', 'tapis', 'corde', 'ceinture', 'rouleau', 'abwheel', 'abmat', 'balle', 'swiss', 'glisse', 'lest', 'gants', 'maniques'], inv: INV0, v: 4 }
 let gear: Gear = GEAR0
-export const fullGear = (g?: Partial<Gear> | null): Gear => !g ? GEAR0 : { ...GEAR0, ...g, own: [...new Set([...(g.own ?? GEAR0.own), ...(g.v ? [] : ['rouleau', 'abwheel', 'abmat', 'balle']), ...((g.v ?? 0) < 3 ? ['swiss', 'glisse'] : []), ...((g.v ?? 0) < 4 ? ['lest', 'gants', 'maniques'] : [])])], inv: { ...INV0, ...g.inv }, v: 4 }
+const full = (g?: Partial<Gear> | null): Gear => !g ? GEAR0 : { ...GEAR0, ...g, own: [...new Set([...(g.own ?? GEAR0.own), ...(g.v ? [] : ['rouleau', 'abwheel', 'abmat', 'balle']), ...((g.v ?? 0) < 3 ? ['swiss', 'glisse'] : []), ...((g.v ?? 0) < 4 ? ['lest', 'gants', 'maniques'] : [])])], inv: { ...INV0, ...g.inv }, v: 4 }
+/** Les bracelets ne comptent dans les charges que s'ils sont cochés. */
+export const fullGear = (g?: Partial<Gear> | null): Gear => { const x = full(g); return { ...x, inv: { ...x.inv, cuff: x.own.includes('lest') ? x.inv.cuff || INV0.cuff : 0 } } }
 export const setGear = (g?: Partial<Gear> | null) => { gear = fullGear(g) }
 export const currentGear = () => gear
 const last = (L: { kg: number }[]) => L[L.length - 1]?.kg ?? 0
