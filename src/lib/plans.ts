@@ -1,7 +1,7 @@
 import raw from '../data/plans.json'
 import { addDays, categorize, isoDay, parseDay, type Activity, type AppData } from './data'
 import { readJsonWithSha, writeJson, type RepoConfig } from './github'
-import { estimate, garminWorkouts, mobilitySteps, WMOVES, type GStep, type Wod } from './wod'
+import { estimate, garminWorkouts, mobilitySteps, resolveMove, WMOVES, type GStep, type Wod } from './wod'
 
 // ---------- Modèles ----------
 
@@ -352,7 +352,9 @@ export function instanceJob(x: Instance) {
       return `${WMOVES[m.key]?.fr ?? m.key} ${m.sets ?? 3}×${m.reps ?? ''}${kg}`
     }).join(', ')
     : x.t.detail ?? ''
-  const description = `Hybrid Forge · ${detail}${x.note ? ' · ' + x.note : ''}`.slice(0, 200)
+  // charges écrites : celles que le matériel permet, comme dans les étapes envoyées
+  const real = (x.t.wod?.moves ?? []).reduce((t, m) => { const n = WMOVES[m.key]?.fr, kg = m.load ? resolveMove(m, 'rx', null).load : null; return n && kg ? t.split(', ').map((q) => (q.startsWith(n) ? q.replace(/@ [\d,.]+ kg/, `@ ${String(kg).replace('.', ',')} kg`) : q)).join(', ') : t }, detail)
+  const description = `Hybrid Forge · ${real}${x.note ? ' · ' + x.note : ''}`.slice(0, 200)
   if (x.ov?.mobility || x.t.kind === 'mobility') {
     const p = x.ov?.mobility ? 'cl-sciatique' : x.t.mob!.protocol
     const minutes = x.ov?.mobility ? 15 : x.t.mob!.minutes

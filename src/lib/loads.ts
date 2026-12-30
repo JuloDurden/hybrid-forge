@@ -32,6 +32,7 @@ export const INV0: Inv = {
 export interface Mount { kg: number; base: number; add: DiscSet[] }
 /** Longueur utile d'un manchon, en mètres. */
 export const SLEEVE = { bar: 0.39, ez: 0.15 }
+/** Tenu en main avec l'haltère : un seul disque, 1 kg au plus. */
 const SMALL = 1
 const U = 8 // unité : 125 g
 
@@ -58,7 +59,8 @@ export function loadsFor(inv: Inv, kind: LoadKind | 'pulley', two = false, bare 
     const base = kind === 'pulley' ? 0 : inv[kind]
     sums(D.map((s): [DiscSet, number] => [s, Math.floor(s.n / 2)]).filter((x) => x[1]), kind === 'ez' ? SLEEVE.ez : SLEEVE.bar).forEach((add, t) => { const kg = Math.round((base + (2 * t) / U) * 100) / 100; O.set(kg, { kg, base, add }) })
   } else {
-    const need = two ? 2 : 1, S = kind === 'db' && !bare ? sums(D.filter((s) => s.kg <= SMALL).map((s): [DiscSet, number] => [s, Math.floor(s.n / need)]).filter((x) => x[1]), 9) : new Map<number, DiscSet[]>([[0, []]])
+    const need = two ? 2 : 1, S = new Map<number, DiscSet[]>([[0, []]])
+    if (kind === 'db' && !bare) D.forEach((s) => { if (s.kg <= SMALL && s.n >= need) S.set(Math.round(s.kg * U), [s]) })
     for (const [k, p] of Object.entries(inv[kind])) if (p.n >= need) S.forEach((add, t) => { const kg = Math.round((Number(k) + t / U) * 100) / 100, o = O.get(kg); if (!o || o.add.length > add.length) O.set(kg, { kg, base: Number(k), add }) })
   }
   const L = [...O.values()].sort((a, b) => a.kg - b.kg)
