@@ -25,7 +25,7 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
     timer.current = window.setTimeout(async () => {
       try {
         const fresh = await loadReps(config)
-        const merged = { ...fresh.data, ...next, log: { ...fresh.data.log, [today]: next.log[today] ?? {} } }
+        const merged = { ...fresh.data, ...next, weeks: { ...next.weeks, ...fresh.data.weeks }, log: { ...fresh.data.log, [today]: next.log[today] ?? {} } }
         await saveReps(config, merged, fresh.sha, `reps du jour : ${dayTotal(merged, today)}`)
         setSaving('saved')
       } catch { setSaving('error') }
@@ -54,8 +54,6 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
   const total = dayTotal(both, today)
   const s = streak(both, new Date())
   const week = Array.from({ length: 7 }, (_, i) => isoDay(addDays(new Date(), i - 6)))
-  const past = Array.from({ length: 21 }, (_, i) => isoDay(addDays(new Date(), -i - 1))).filter((d) => !isOff(f, d)).slice(0, 14)
-  const ok14 = past.filter((d) => (both.log[d]?.[move] ?? 0) >= targetOn(f, d, move)).length
   const offToday = isOff(f, today)
   const label = (id: string) => REP_MOVES.find((m) => m.id === id)?.label ?? id
   const mv = REP_MOVES.find((m) => m.id === move)
@@ -99,7 +97,6 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
               return <div key={d} title={`${d} : ${dayTotal(both, d)} reps (meilleur mouvement ${b})`}><i style={{ height: `${Math.min(100, pt * 100)}%`, background: pt >= 1 ? 'var(--good)' : 'var(--lift)' }} /><span>{'DLMMJVS'[new Date(d + 'T12:00').getDay()]}</span></div>
             })}
           </div>
-          {ok14 >= 14 && target < 300 && <div className="notice">14 jours d'affilée à {target} : prêt à passer à {target + 50} ? <button className="link" onClick={() => setTarget(target + 50)}>Passer à {target + 50}</button></div>}
           <details className="small muted">
             <summary>Sur la montre et objectif</summary>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>

@@ -1672,3 +1672,12 @@ svg .hf-grow, svg .hf-growx { transform-box: fill-box; }
 .mb-inf .ld { margin-left:auto }
 .sd-ml p { display:flex;align-items:center;justify-content:space-between;gap:10px } .sd-ml b small { display:block;font-size:12.5px;font-weight:400;color:var(--m) }
 .sd-mid .sd-ml { margin-top:0;flex:none }
+/* semaine de quickies : avance, retard, suggestion */
+.qw { display:grid;gap:8px } .qw-r { display:grid;grid-template-columns:104px minmax(0,1fr) 92px;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--surface-2) } .qw-r:first-child { border-top:0 }
+.qw b { font-weight:600;font-size:16px;display:block } .qw small { font-size:12.5px;color:var(--muted) } .qw-b { display:flex;gap:8px;justify-content:space-between }
+.qw-b>div { flex:1;max-width:26px;text-align:center } .qw-b span { display:flex;flex-direction:column;justify-content:flex-end;gap:2px;height:66px;margin-bottom:4px } .qw i { display:block;border-radius:5px;transition:height .5s cubic-bezier(.2,.8,.2,1) }
+.qw i.ok,.qw i.nw { background:#FF8B2B } .qw i.nw { opacity:.6 } .qw i.lo { background:#A06A48 } .qw i.up { background:#A3D139 } .qw i.em { height:46px;border:1.5px dashed var(--muted);opacity:.45 } .qw i.ms { border-color:#FB923C;opacity:1 }
+.qw-s { text-align:right } .qw .qw-s b { font-size:24px;line-height:1.1 } .qw .qw-s b.p { color:var(--lime) } .qw .qw-s b.m { color:var(--or2) }
+.qw-l { display:flex;gap:16px;flex-wrap:wrap } .qw-l span { display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted) } .qw-l i { width:11px;height:11px;border-radius:4px }
+.qw-g { padding:12px 0;border-top:1px solid var(--surface-2) } .qw-g:first-of-type { border-top:0 } .qw-g>b { display:flex;justify-content:space-between;font-size:16px } .qw-g em { font-style:normal;color:var(--or2) } .qw-g p { margin:4px 0 0;font-size:14px;color:var(--muted);line-height:1.4 } .qw-g>div { display:flex;gap:8px;margin-top:10px }
+.qk-rows u { text-decoration:none;font-size:13px;font-weight:600;color:#FFE3B8 }
