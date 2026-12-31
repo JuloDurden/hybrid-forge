@@ -20,6 +20,7 @@ MUS = {
     'ankle-band': 'm|', 'pogo': 'm|q', 'lateral-hop': 'm|qgy', 'sl-rdl': 'ig|l', 'split-squat': 'qg|ix', 'wall-sit': 'q|g', 'step-down': 'q|g', 'clamshell': 'yg|', 'side-leg-raise': 'yg|',
     'sl-glute-bridge': 'g|ia', 'side-plank': 'a|ey', 'mcgill-curl-up': 'a|', 'dead-bug': 'a|', 'band-er': 'e|', 'side-lying-er': 'e|', 'band-pull-apart': 'et|d', 'floor-y': 't|e', 'floor-t': 'te|d',
     'wrist-curl': 'v|', 'reverse-wrist-curl': 'v|', 'wrist-iso-ext': 'v|', 'chin-tuck': 'c|', 'neck-iso': 'c|', 'short-foot': 'm|',
+    'incline-push-up': 'pr|ea', 'decline-push-up': 'pre|a', 'diamond-push-up': 'rp|ea', 'trx-feet-push-up': 'pra|e', 'archer-push-up': 'pr|ea', 'chin-up': 'db|va', 'wide-pull-up': 'd|bva', 'l-sit-pull-up': 'dba|v', 'inverted-row': 'd|btv', 'trx-one-arm-row': 'd|btva', 'negative-dip': 'rp|e', 'weighted-dip': 'rp|e', 'pike-elevated-push-up': 'er|pa', 'wall-handstand': 'e|rat', 'box-squat': 'qg|x', 'bulgarian-split-squat': 'qg|ix', 'cossack-squat': 'qgx|i', 'assisted-pistol': 'qg|im', 'hanging-leg-raise': 'a|vq', 'plank': 'a|e', 'hollow-hold': 'a|q', 'trx-rollout': 'a|der', 'sprawl': 'qa|eg', 'trx-burpee': 'pqa|rge',
 }
 
 

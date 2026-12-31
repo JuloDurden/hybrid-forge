@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { isoDay, type AppData } from './data'
+import { addDays, isoDay, type AppData } from './data'
+import type { Family } from './ladder'
+import { progressAdjust } from './progress'
+import { isRepsActivity } from './reps'
+import type { WodMove } from './wod'
 import { triggerSync, type RepoConfig } from './github'
 import { boboAdjust, feelOf } from './bobos'
 import { addFeel, loadFeel, loadSets, planFeelKey, saveFeel, type Feel, type SetRow } from './sessions'
@@ -31,6 +35,16 @@ export function usePlan(config: RepoConfig, data: AppData) {
   }, [st, feel, data])
   const { plan, rplan, cal, rcal } = useMemo(() => calendars(view, data), [view, data])
 
+  // séries des Quickies récents : elles comptent pour les paliers
+  const [quickSets, setQuickSets] = useState<{ d: string; sets: SetRow[] }[]>([])
+  useEffect(() => {
+    const from = isoDay(addDays(new Date(), -14)), l = data.activities.filter((a) => a.source === 'garmin' && a.start.slice(0, 10) >= from && isRepsActivity(a.name))
+    Promise.all(l.map((a) => loadSets(config, a.id).then((s) => ({ d: a.start.slice(0, 10), s })).catch(() => ({ d: a.start.slice(0, 10), s: [] as SetRow[] })))).then((r) => {
+      const m = new Map<string, SetRow[]>()
+      for (const x of r) m.set(x.d, [...(m.get(x.d) ?? []), ...x.s])
+      setQuickSets([...m].map(([d, sets]) => ({ d, sets })))
+    })
+  }, [data, config])
   // séries réelles des séances faites
   useEffect(() => {
     const ids = (cal?.weeks ?? []).flatMap((w) => w.inst).filter((x) => x.activity && x.t.wod).map((x) => String(x.activity!.id)).filter((id) => !(id in setsOf))
@@ -41,8 +55,9 @@ export function usePlan(config: RepoConfig, data: AppData) {
     if (!plan || !cal || st.active?.paused) return []
     const b = cal.finished ? null : boboAdjust(view, cal.weeks.flatMap((w) => w.inst), feel, cal.today, setsOf), rest = proposals(plan, view, cal, data, setsOf)
     // dos ou jambe à 4 et plus : la mobilité remplace déjà la séance
-    return b && !rest.some((x) => x.id.startsWith('pain-')) ? [b, ...rest] : rest
-  }, [plan, cal, st, view, data, setsOf, feel])
+    const up = cal.finished ? null : progressAdjust(view, cal.weeks.flatMap((w) => w.inst), feel, setsOf, quickSets, cal.today)
+    return [...(b && !rest.some((x) => x.id.startsWith('pain-')) ? [b] : []), ...rest, ...(up ? [up] : [])]
+  }, [plan, cal, st, view, data, setsOf, feel, quickSets])
 
   // calendrier publié pour la montre : suit le plan et ses ajustements
   const sched = useMemo(() => (loaded ? scheduleOf(st, cal, rcal) : null), [loaded, st, cal, rcal])
@@ -64,6 +79,17 @@ export function usePlan(config: RepoConfig, data: AppData) {
   }
   /** Bilan d'une séance du plan, rattaché à l'activité Garmin si elle est arrivée. */
   const rate = async (x: Instance, f: Feel) => { setFeel(await addFeel(config, x.activity ? String(x.activity.id) : planFeelKey(x), f)) }
+  /** Palier d'une famille, ou étape d'élastique, choisi à la main. */
+  const setLevel = (f: Family, i: number) => { const t = { ...st.trial }; delete t[f.id]; return persist({ ...st, levels: { ...st.levels, [f.id]: i }, levelFrom: { ...st.levelFrom, [f.id]: today }, trial: t }, `palier ${f.id}: ${f.levels[i].key}`, `« ${f.levels[i].name} » devient ton palier.`) }
+  const setBand = (kg: number) => persist({ ...st, band: kg, bandFrom: today }, `élastique: ${kg} kg`, `Tractions : ${kg} kg d’aide.`)
+  /** Varie un mouvement pour une seule séance. null : retour au mouvement prévu. */
+  const vary = (x: Instance, key: string, m: WodMove | null) => {
+    const all0 = (x.rehab ? st.rehabOverrides : st.overrides) ?? {}, ov = all0[x.id] ?? {}, swap = { ...ov.swap }
+    const src = Object.keys(swap).find((k) => { const v = swap[k]; return v && !Array.isArray(v) && v.key === key }) ?? key
+    if (m && m.key !== src) swap[src] = m; else delete swap[src]
+    const next = { ...all0, [x.id]: { ...ov, swap } }
+    return persist({ ...st, ...(x.rehab ? { rehabOverrides: next } : { overrides: next }) }, `plan: ${x.t.title}, ${key} -> ${m?.key ?? src}`).then(() => { window.setTimeout(() => { triggerSync(config).catch(() => {}) }, 4000) })
+  }
   const setPain = (day: string, n: number) => persist({ ...st, pain: { ...st.pain, [day]: n } }, `douleur ${day}: ${n}`)
 
   const all = useMemo(() => [...(cal?.weeks ?? []), ...(rcal?.weeks ?? [])].flatMap((w) => w.inst).sort((a, b) => a.date.localeCompare(b.date)), [cal, rcal])
@@ -80,6 +106,6 @@ export function usePlan(config: RepoConfig, data: AppData) {
       setFeel(next)
     }).catch(() => { adopted.current = false })
   }, [all, feel, config])
-  return { st, view, loaded, msg, flash, persist, plan, rplan, cal, rcal, props, decide, moveSession, setPain, rate, feel, feelOf: (x: Instance) => feelOf(x, feel), setsOf, all, today }
+  return { st, view, loaded, msg, flash, persist, plan, rplan, cal, rcal, props, decide, moveSession, setPain, setLevel, setBand, vary, quickSets, rate, feel, feelOf: (x: Instance) => feelOf(x, feel), setsOf, all, today }
 }
 export type PlanCtx = ReturnType<typeof usePlan>

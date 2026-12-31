@@ -107,7 +107,7 @@ export default function App() {
   } else if (!data) {
     content = <div className="muted">Chargement des données…</div>
   } else if (effectiveRoute === 'bibliotheque') {
-    content = <Bibliotheque config={config!} sub={param} />
+    content = <Bibliotheque config={config!} data={data} sub={param} item={route.split('/')[2]} />
   } else if (effectiveRoute === 'stats') {
     content = <Stats config={config!} data={data} />
   } else if (effectiveRoute === 'seances') {

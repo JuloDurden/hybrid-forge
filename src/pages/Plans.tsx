@@ -14,8 +14,8 @@ const ST_LABEL: Record<Instance['status'], [string, string]> = {
   ok: ['var(--good)', '✓ Fait'], warn: ['var(--warn)', '! Fait, hors cible'], missed: ['var(--bad)', '✕ Manquée'],
   today: ['var(--text)', '● Aujourd\'hui'], planned: ['var(--muted)', '○ Prévu'], moved: ['var(--muted)', '↷ Déplacée'],
 }
-const ADJ_COLOR: Record<Adjust['kind'], string> = { missed: 'var(--bad)', target: 'var(--warn)', form: 'var(--run)', pain: 'var(--warn)', week: 'var(--lift)' }
-const ADJ_LABEL: Record<Adjust['kind'], string> = { missed: 'Séance manquée', target: 'Objectif non tenu', form: 'État de forme', pain: 'Douleur', week: 'Fin de semaine' }
+const ADJ_COLOR: Record<Adjust['kind'], string> = { missed: 'var(--bad)', target: 'var(--warn)', form: 'var(--run)', pain: 'var(--warn)', week: 'var(--lift)', level: 'var(--lift)' }
+const ADJ_LABEL: Record<Adjust['kind'], string> = { missed: 'Séance manquée', target: 'Objectif non tenu', form: 'État de forme', pain: 'Douleur', week: 'Fin de semaine', level: 'Palier' }
 const fmtDate = (d: string, o: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric' }) => parseDay(d).toLocaleDateString('fr-FR', o)
 
 function PainPicker({ value, onPick }: { value: number | undefined; onPick: (n: number) => void }) {

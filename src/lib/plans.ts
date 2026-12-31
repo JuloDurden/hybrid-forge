@@ -2,6 +2,7 @@ import raw from '../data/plans.json'
 import { addDays, categorize, isoDay, parseDay, type Activity, type AppData } from './data'
 import { readJsonWithSha, writeJson, type RepoConfig } from './github'
 import { estimate, garminWorkouts, mobilitySteps, resolveMove, WMOVES, type GStep, type Wod, type WodMove } from './wod'
+import { atLevel } from './ladder'
 
 // ---------- Modèles ----------
 
@@ -37,7 +38,7 @@ export const SEND_MODES: { id: SendMode; label: string; hint: string }[] = [
 export interface Override {
   date?: string; min?: number; note?: string; mobility?: boolean; light?: boolean
   moves?: Record<string, { sets?: number; reps?: number; load?: number }> // séries, reps ou charge ajustées
-  swap?: Record<string, WodMove | null> // mouvement remplacé, ou retiré (null), pour ménager une zone
+  swap?: Record<string, WodMove | WodMove[] | null> // mouvement remplacé, coupé en deux, ou retiré (null), pour ménager une zone
   bobo?: number // palier d'adaptation déjà appliqué
   wod?: { minutes?: number; rounds?: number } // partie principale allégée (durée d'AMRAP/EMOM, nombre de tours)
 }
@@ -58,6 +59,13 @@ export interface PlanState {
   rehabPain?: Record<string, number>
   rehabOverrides?: Record<string, Override>
   sendMode?: SendMode
+  // progressions : palier par famille, étape d'élastique, essai du palier suivant en cours
+  levels?: Record<string, number>
+  levelFrom?: Record<string, string>
+  levelSet?: string // à partir de quand le plan se cale sur les paliers
+  band?: number
+  bandFrom?: string
+  trial?: Record<string, string>
   pain: Record<string, number>
   gates: Record<string, boolean>
   decisions: Record<string, 'accepted' | 'refused'>
@@ -75,6 +83,8 @@ export function withPain(st: PlanState, data: AppData, feel: Record<string, { pa
   if (st.active) for (let d = parseDay(st.active.start), end = isoDay(new Date()); isoDay(d) <= end; d = addDays(d, 1)) pain[isoDay(d)] ??= 0
   return { ...st, pain }
 }
+/** Premier jour où le plan se cale sur les paliers. */
+export const LEVEL_DAY = '2026-12-31'
 export const EMPTY: PlanState = { active: null, pain: {}, gates: {}, decisions: {}, overrides: {}, history: [] }
 export const STATE_PATH = 'data/plans/state.json'
 export const loadState = (c: RepoConfig) => readJsonWithSha<PlanState>(c, STATE_PATH, EMPTY)
@@ -142,8 +152,10 @@ export function buildCalendar(p: PlanT, st: PlanState, data: AppData, opt?: { su
     const inst: Instance[] = week.sessions.map((t0, k) => {
       const id = `${i}-${n}-${k}`
       const ov = st.overrides[id]
-      const { t: t1, adapted } = adaptSession(t0, opt?.subs)
-      const ts = ov?.swap && t1.wod ? { ...t1, wod: { ...t1.wod, moves: (t1.wod.moves ?? []).flatMap((m) => (m.key in ov.swap! ? (ov.swap![m.key] ? [ov.swap![m.key]!] : []) : [m])) } } : t1
+      const { t: ta, adapted } = adaptSession(t0, opt?.subs)
+      const lvl = !opt?.rehab && (ov?.date ?? isoDay(addDays(monday, t0.d))) >= (st.levelSet ?? LEVEL_DAY)
+      const t1 = lvl && ta.wod?.moves ? { ...ta, wod: { ...ta.wod, moves: atLevel(ta.wod.moves, st) } } : ta
+      const ts = ov?.swap && t1.wod ? { ...t1, wod: { ...t1.wod, moves: (t1.wod.moves ?? []).flatMap((m) => (m.key in ov.swap! ? [ov.swap![m.key] ?? []].flat() : [m])) } } : t1
       const t2 = ov?.moves && ts.wod ? { ...ts, wod: { ...ts.wod, moves: (ts.wod.moves ?? []).map((m) => (ov.moves![m.key] ? { ...m, ...ov.moves![m.key] } : m)) } } : ts
       const t = ov?.wod && t2.wod ? { ...t2, wod: { ...t2.wod, ...ov.wod } } : t2
       const baseDate = isoDay(addDays(monday, t.d))
@@ -239,7 +251,7 @@ export function applyLight(s: PlanState, list: Instance[]): PlanState {
 // ---------- Ajustements proposés ----------
 
 export interface Adjust {
-  id: string; kind: 'missed' | 'target' | 'form' | 'pain' | 'week'
+  id: string; kind: 'missed' | 'target' | 'form' | 'pain' | 'week' | 'level'
   title: string; why: string; change: string
   diff?: { n: string; a: string; b: string }[] // avant et après, mouvement par mouvement
   apply: (s: PlanState) => PlanState

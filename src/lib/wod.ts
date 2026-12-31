@@ -21,6 +21,7 @@ export interface WodMoveDef {
 export interface WodMove {
   key: string; reps?: number | null; load?: number | null; note?: string
   sets?: number // format « Séries » : nombre de séries de ce mouvement
+  band?: number // traction élastique : kg d'aide, voir ladder.ts
   rest?: number // repos propre à ce mouvement, en secondes (sinon celui de la séance)
   g?: string; label?: string; en?: string // mouvement hors dictionnaire (repris d'une séance Garmin)
 }
@@ -86,7 +87,7 @@ export function moveDef(m: WodMove): WodMoveDef {
   }
 }
 
-export interface ResolvedMove { key: string; def: WodMoveDef; amount: number | null; load: number | null; swapped?: string; note?: string }
+export interface ResolvedMove { key: string; def: WodMoveDef; amount: number | null; load: number | null; swapped?: string; note?: string; band?: number }
 
 const round = (n: number, step: number) => Math.max(step, Math.round(n / step) * step)
 
@@ -111,7 +112,7 @@ export function resolveMove(m: WodMove, level: Level, schemeReps: number | null)
       load = rx != null && mine != null ? Math.min(rx, mine) : (mine ?? rx)
     }
   }
-  return { key: def.key, def, amount, load: snapLoad(def.key, def.load, load), swapped, note: m.note }
+  return { ...(m.band && def.key === 'banded-pull-up' ? { band: m.band } : {}), key: def.key, def, amount, load: snapLoad(def.key, def.load, load), swapped, note: m.note }
 }
 
 /** Tous les mouvements concrets d'un tour (ou du tour i pour un schéma 21-15-9). */
@@ -209,7 +210,7 @@ export type GStep =
   | { t: 'rep'; n: number; steps: GStep[] }
 
 function exStep(r: ResolvedMove, timedSec?: number, extra = ''): ExStep {
-  const note = [fmtAmount(r) && r.def.unit !== 'reps' ? fmtAmount(r) : '', r.def.unit === 'reps' && r.amount && timedSec ? `${r.amount} reps` : '', r.load ? fmtKg(r.load) : '', extra]
+  const note = [r.band ? `aide ${r.band} kg` : '', fmtAmount(r) && r.def.unit !== 'reps' ? fmtAmount(r) : '', r.def.unit === 'reps' && r.amount && timedSec ? `${r.amount} reps` : '', r.load ? fmtKg(r.load) : '', extra]
     .filter(Boolean).join(' · ')
   const base = { t: 'ex' as const, g: r.def.garmin || 'CARDIO/CARDIO', kg: r.load ?? undefined, note: `${r.def.fr}${note ? ' · ' + note : ''}` }
   if (timedSec) return { ...base, sec: timedSec }

@@ -1,4 +1,5 @@
 import { addDays, isoDay, parseDay } from './data'
+import { famOf } from './ladder'
 import { wodDoable } from './prefs'
 import { planFeelKey, type Feel } from './sessions'
 import { WMOVES, type WodMove } from './wod'
@@ -103,6 +104,14 @@ export function ease(x: Instance, list: Sore[], lastKg: Record<string, number>):
       continue
     }
     if (!t) { out.push(m); continue }
+    // palier plus simple de la même famille, quand il existe
+    const fam = famOf(m.key), li = fam?.auto ? fam.levels.findIndex((l) => l.key === m.key) : -1, down = li > 0 ? fam!.levels[li - 1] : null
+    if (down && !keys.has(down.key) && !down.unit === !fam!.levels[li].unit) {
+      keys.add(down.key)
+      const z: WodMove = { key: down.key, ...(m.sets ? { sets: m.sets } : {}), ...(m.rest ? { rest: m.rest } : {}), reps: m.reps }
+      swap[m.key] = z; out.push(z); diff.push({ n, a: dose(m, sets), b: `${WMOVES[down.key].fr} ${dose(z, sets)}` })
+      continue
+    }
     const s0 = m.sets ?? 3, y: { sets?: number; reps?: number; load?: number } = {}
     if (sets && s0 > 2) y.sets = s0 - 1
     else if (m.reps) y.reps = Math.max(1, Math.round(m.reps * 0.75))

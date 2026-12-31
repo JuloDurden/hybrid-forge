@@ -8,7 +8,7 @@ import { coolExclude, estimate, fmtKg, formatLine, mainMoves, restFr, roundMoves
 
 export interface SItem {
   id: string; part: string; name: string; dose: string; extra?: string
-  key?: string; sets?: number; amount?: string; load?: string | null; mount?: string | null; take?: Loaded | null; role?: string; rest?: number
+  key?: string; sets?: number; amount?: string; load?: string | null; mount?: string | null; take?: Loaded | null; role?: string; rest?: number; band?: number
   libId?: string | null; garmin?: string | null; how?: string[]; mob?: MobMove; mobId?: string; sides?: boolean; yt?: string | null
 }
 export interface SPart { key: 'mob' | 'warm' | 'main' | 'cool' | 'run'; title: string; color: string; icon: 'yoga' | 'dumb' | 'moon' | 'bolt'; sub: string; items: SItem[] }
@@ -55,7 +55,7 @@ export function sessionParts(t: SessionT, mobilityOverride?: boolean): SPart[] {
       const load = r.load ? fmtKg(r.load) : null
       return {
         id: `main-${i}`, part: 'main', name: r.def.fr, dose, key: r.def.key, sets: w.format === 'sets' ? m.sets ?? 3 : undefined, amount, load,
-        mount: mountOf(r.def.key, r.def.load, r.load), take: loadedOf(r.def.key, r.def.load, r.load), role: [roleOf(w, i), m.rest && w.format === 'sets' ? `repos ${restFr(m.rest)}` : null].filter(Boolean).join(', ') || undefined, rest: w.format === 'sets' ? m.rest ?? w.rest ?? 90 : undefined, extra: m.note, libId: r.def.lib, garmin: r.def.garmin,
+        band: m.band, mount: mountOf(r.def.key, r.def.load, r.load), take: loadedOf(r.def.key, r.def.load, r.load), role: [roleOf(w, i), m.rest && w.format === 'sets' ? `repos ${restFr(m.rest)}` : null].filter(Boolean).join(', ') || undefined, rest: w.format === 'sets' ? m.rest ?? w.rest ?? 90 : undefined, extra: m.note, libId: r.def.lib, garmin: r.def.garmin,
         how: (CUES as Record<string, string[]>)[r.def.key] ?? r.def.how ?? MOVES[r.def.mob ?? m.key]?.how, mobId: r.def.mob, yt: r.def.yt,
       }
     })
@@ -85,6 +85,8 @@ export function doneFor(key: string, sets: SetRow[]): { reps: number[]; kg: numb
     if (s.reps) { reps.push(s.reps); kg.push(s.weightKg ?? 0) }
     else if ((s.durationS ?? 0) >= 5 || s.distanceM) { sec.push(Math.round(s.durationS ?? 0)); if (s.distanceM) m.push(s.distanceM); if (s.weightKg) kg.push(s.weightKg) }
   }
+  // pompes sur les genoux relevées par la montre comme des pompes, avant que le plan ne se cale sur le palier
+  if (!reps.length && !sec.length && key === 'knee-push-up') return doneFor('push-up', sets)
   return reps.length || sec.length ? { reps, kg, sec, m } : null
 }
 /** Nombre de séries faites (en reps ou en temps). */

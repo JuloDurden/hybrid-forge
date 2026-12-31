@@ -1,3 +1,4 @@
+import { demoFor } from './ladder'
 import { mountFor } from './loads'
 import { currentGear } from './prefs'
 import { gearOf, MOVES, thumbOf, bigOf } from './mobility'
@@ -45,7 +46,8 @@ export function visualOf(it: SItem): Vis | null {
   const ofMob = (): Vis | null => { const t = thumbOf(mob); if (mob?.vid?.includes('movekit') && !mob.yt) return mk(mob.vid.split('/').at(-2)!); return mob && t ? { id: 'mob-' + mob.id, img: t, big: bigOf(mob) ?? undefined, yt: mob.yt ?? undefined, vid: mob.vid ?? undefined } : null }
   if (it.mob) return ofMob()
   const k = it.key ?? ''
-  if (DEMO[k]) return mk(DEMO[k])
+  const dm = DEMO[k] ?? demoFor(k)?.s
+  if (dm) return mk(dm)
   const img = PHOTO[k] ?? (BAD.has(k) ? null : WMOVES[k]?.img)
   return ofMob() ?? (img ? { id: 'ph-' + k, img, yt: it.yt ?? undefined } : null)
 }
