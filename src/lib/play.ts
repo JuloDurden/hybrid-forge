@@ -14,7 +14,7 @@ import { restFr, WMOVES, type Wod } from './wod'
 const MK = 'https://previews.movekit.com/exercises/'
 /** Démo 3D MoveKit de chaque mouvement, vérifiée à l'œil : une démo voisine mais fausse vaut moins que pas de démo. */
 const DEMO: Record<string, string> = {
-  'air-squat': 'bodyweight-squat', 'back-extension': 'machine-45-degree-back-extension', 'back-squat': 'barbell-squat', 'band-er': 'band-external-rotation', 'banded-pull-up': 'band-assisted-pull-up',
+  'air-squat': 'bodyweight-squat', 'heel-squat': 'heel-elevated-dumbbell-front-squat', 'back-extension': 'machine-45-degree-back-extension', 'back-squat': 'barbell-squat', 'band-er': 'band-external-rotation', 'banded-pull-up': 'band-assisted-pull-up',
   'barbell-lunge': 'barbell-walking-lunge', 'barbell-row': 'barbell-bent-over-row-overhand', 'bench-dip': 'bench-dips', 'bench-press': 'barbell-bench-press',
   'bent-knee-calf-raise': 'bent-knee-soleus-raise', 'bird-dog': 'bird-dog', 'box-jump': 'box-jump', burpee: 'burpee', 'calf-iso': 'kettlebell-calf-raise', 'calf-raise': 'kettlebell-calf-raise',
   'chin-tuck': 'seated-chin-tuck-neck-retraction', clamshell: 'banded-clamshell', 'clean-and-jerk': 'barbell-clean-and-jerk', 'db-bench': 'dumbbell-bench-press',

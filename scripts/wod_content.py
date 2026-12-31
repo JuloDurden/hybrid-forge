@@ -57,6 +57,7 @@ M = {
     "wall-handstand": dict(fr='Équilibre contre le mur', en='Wall handstand hold', alias=[], garmin='PUSH_UP/HANDSTAND_PUSH_UP', unit='s'),
     "box-squat": dict(fr='Squat sur la box', en='Box squat', alias=[], garmin='SQUAT/BARBELL_BOX_SQUAT'),
     "bulgarian-split-squat": dict(fr='Fente bulgare haltères', en='Bulgarian split squat', alias=[], garmin='LUNGE/DUMBBELL_BULGARIAN_SPLIT_SQUAT', load='db', rx=17.5, my=12.5, sc=8),
+    "heel-squat": dict(fr='Squat talons surélevés', en='Heel-elevated squat', alias=["squats? talons sur[ée]lev[ée]s", "heels?[- ]elevated squats?", "cyclist squats?"], garmin='SQUAT/AIR_SQUAT'),
     "cossack-squat": dict(fr='Squat cosaque', en='Cossack squat', alias=[], garmin='LUNGE/SIDE_LUNGE'),
     "assisted-pistol": dict(fr='Pistol tenu', en='Assisted pistol squat', alias=[], garmin='SQUAT/PISTOL_SQUAT'),
     "hanging-leg-raise": dict(fr='Relevé de jambes suspendu', en='Hanging leg raise', alias=[], garmin='LEG_RAISE/HANGING_LEG_RAISE'),

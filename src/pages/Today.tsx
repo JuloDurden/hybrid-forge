@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { pref } from '../lib/prefs'
 import { addDays, isoDay, parseDay, type AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
+import FRAMES from '../data/frames.json'
 import { modelOf, topZones, type Model, type PItem, type Step, type Vis } from '../lib/play'
 import { canCatchUp, type Instance } from '../lib/plans'
 import { combine, EMPTY_REPS, loadReps, loadWatchReps, targetOn, type RepsFile } from '../lib/reps'
@@ -41,12 +42,23 @@ function Frame({ v, hd }: { v: Vis | null; hd?: boolean }) {
   const f = useFadeVis(v)
   return <><u><Ic n="yoga" s={28} c="var(--m)" /></u>{(['a', 'b'] as const).map((k) => <i key={k} className={cls(f.top === k && f[k] && 'on', f[k]?.loop && 'sd-iv')} style={bg(f[k], hd)} />)}</>
 }
-function StageVis({ v }: { v: Vis | null }) {
+type Fr = [number, number, number, number, number]
+/** Cadre du corps dans la démo (gauche, haut, droite, bas, largeur sur hauteur). */
+const frameOf = (v: Vis | null): Fr | null => (v?.loop ? (FRAMES as unknown as Record<string, Fr>)[v.id.replace(/^mk-/, '')] ?? [0.15, 0.06, 0.85, 0.96, 1.8] : null)
+const isWide = (v: Vis | null) => { const f = frameOf(v); return !!f && ((f[2] - f[0]) * f[4]) / (f[3] - f[1]) > 1.15 }
+/** Place la démo pour que le corps entier tienne dans la zone libre de la scène, le plus grand possible. */
+function fit(v: Vis, W: number, H: number, k: 'play' | 'pick' | 'phone'): CSSProperties {
+  const [x0, y0, x1, y1, r] = frameOf(v)!, wide = isWide(v)
+  const z = k === 'play' ? [0.03, 0.04, 0.97, 0.97] : k === 'phone' ? (wide ? [0.05, 0.05, 0.95, 0.56] : [0.45, 0.04, 0.97, 0.97]) : wide ? [0.38, 0.1, 0.98, 0.94] : [0.52, 0.05, 0.97, 0.96]
+  const zw = (z[2] - z[0]) * W, zh = (z[3] - z[1]) * H, h = Math.min(zw / ((x1 - x0) * r), zh / (y1 - y0)), w = h * r
+  return { width: w, height: h, left: z[0] * W + zw / 2 - ((x0 + x1) / 2) * w, top: (k === 'phone' && wide ? z[1] * H + zh / 2 - ((y0 + y1) / 2) * h : z[3] * H - y1 * h) }
+}
+function StageVis({ v, b, at }: { v: Vis | null; b: Box; at: 'play' | 'pick' | 'phone' }) {
   const f = useFadeVis(v)
   return <>{(['a', 'b'] as const).map((k) => { const x = f[k]; return (
     <div key={k} className={cls('mb-im', f.top === k && 'on')}>
       {!x ? <u><Ic n="yoga" s={120} c="#4A4A52" w={1.4} /><span>Pas encore d'image, suis les consignes</span></u>
-        : x.loop ? <i className="sd-iv" style={bg(x)}><video key={x.loop} src={x.loop} poster={x.img} muted loop autoPlay playsInline /></i> : <i style={bg(x, true)} />}
+        : x.loop ? <i className="sd-iv sd-ft" style={fit(x, b.width, b.height, at)}><video key={x.loop} src={x.loop} poster={x.img} muted loop autoPlay playsInline /></i> : <i style={bg(x, true)} />}
     </div>
   ) })}</>
 }
@@ -185,13 +197,21 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   // ----- ce qui est affiché
   const L0 = useMemo(() => layout(W, H, run ? 'play' : 'pick'), [W, H, playing]) // eslint-disable-line react-hooks/exhaustive-deps
   const desk = L0.kind === 'desk', phone = L0.kind === 'ph', port = L0.kind === 'tab' && W <= H
+  const tight = phone && L0.H < 720, ring = tight && playing ? 92 : L0.ring
+  // iPhone, avant la séance : la scène garde une vraie hauteur, la page défile au besoin et « Commencer » reste en bas
+  const more = phone && !playing ? Math.max(0, (tight ? 226 : 300) - (L0.R.stg.height + L0.R.lft.height - 60)) : 0
   const R = useMemo(() => {
     const r: Record<string, Box> = { ...L0.R }
-    if (phone && playing) { r.flm = { ...r.flm, height: 96 }; r.ply = { ...r.ply, top: r.ply.top + 18, height: r.ply.height - 18 }; r.ht = { ...r.ht, top: r.ht.top + 18 } }
-    if (phone && !playing) { const d = r.lft.height - 60; r.lft = { ...r.lft, height: 60 }; r.stg = { ...r.stg, top: r.stg.top - d, height: r.stg.height + d } }
+    if (phone && playing) {
+      // le mouvement passe en premier : sur un petit écran (Safari avec ses barres), la pellicule se réduit aux vignettes
+      const f = tight ? 50 : 96, S = Math.round(Math.max(200, Math.min(r.stg.width * 0.82, L0.H - 32 - f - (tight ? 324 : 366)))), pt = 24 + S + f
+      r.stg = { ...r.stg, height: S }; r.flm = { ...r.flm, top: 16 + S, height: f }; r.ply = { ...r.ply, top: pt, height: L0.H - pt - 8 }; r.ht = { ...r.ht, top: pt + 18 + ring + 16 }
+    }
+    if (phone && !playing) { const d = r.lft.height - 60; r.lft = { ...r.lft, height: 60 }; r.stg = { ...r.stg, top: r.stg.top - d, height: r.stg.height + d + more }; r.flm = { ...r.flm, top: r.flm.top + more }; r.ht = { ...r.ht, top: r.ht.top + more } }
     if (playing) { const max = r.ply.top + r.ply.height - (desk ? 196 : 200) - r.ht.top; r.ht = { ...r.ht, height: max < 84 ? 0 : Math.min(r.ht.height, max) } }
     return r
-  }, [L0, phone, playing, desk])
+  }, [L0, phone, playing, desk, tight, more, ring])
+  const HH = L0.H + more
   const n0 = useCount(model?.moves ?? 0), t0 = useCount(x?.min ?? 0)
 
   const mat = <div className="sd-mat">{(run?.m ?? model)?.mat.map((t) => <span key={t}>{t}</span>)}</div>
@@ -228,7 +248,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const sg = CI / segs, gap = segs > 1 ? 14 : 0
   const big = tm ? (left >= 60 || tm.kind === 'up' || tm.kind === 'all' ? clock(left) : String(left)) : s === 'break' ? '2 à 5' : P.key === 'run' ? clock(c.sec) : amt(c)
   const small = tm ? { work: left ? 'secondes' : 'terminé', rest: left ? 'de repos' : 'à toi', all: left ? 'restantes' : 'terminé', up: 'écoulées' }[tm.kind] : s === 'break' ? 'minutes' : P.key === 'run' ? 'minutes' : c.unit || (/-/.test(c.num) ? 'reps' : '')
-  const bf = Math.round(L0.ring * (big.length > 5 ? 0.2 : big.length > 3 ? 0.26 : big.length > 2 ? 0.32 : 0.37))
+  const bf = Math.round(ring * (big.length > 5 ? 0.2 : big.length > 3 ? 0.26 : big.length > 2 ? 0.32 : 0.37))
   const rounds = lp?.taps ? Math.ceil(lp.taps / len) : 0
   const over = s === 'break' ? 'Prends ton temps' : s === 'set' ? `Série ${st!.n} sur ${c.n}${c.it.role ? `, ${c.it.role[0].toLowerCase()}${c.it.role.slice(1)}` : ''}` : s === 'loop' ? (lp!.fmt === 'emom' && !lp!.all ? `Minute ${loopN + 1} sur ${lp!.taps}` : lp!.fmt === 'emom' ? `Minute ${tour + 1} sur ${rounds}, mouvement ${mi + 1} sur ${len}` : `Tour ${tour + 1}${rounds ? ` sur ${rounds}` : ''}, mouvement ${mi + 1} sur ${len}`) : `${P.title}, ${ci + 1} sur ${len}`
   const cool = P.key === 'cool'
@@ -264,8 +284,8 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const qk = quick.length > 0 && <span className="sd-qk"><Ic n="bolt" s={15} c="var(--or2)" />{quick.length === 1 ? `${cap(quick[0][0])} ${quick[0][1]} sur ${targetOn(reps, today, quick[0][0])}` : quick.slice(0, 3).map(([m, n]) => `${cap(m)} ${n}/${targetOn(reps, today, m)}`).join(', ')}</span>
 
   return (
-    <div className={cls('mb-root', 'sd', `mb-${L0.kind}`, !desk && 'mb-dev', port && 'mb-port', run ? 'mb-play' : 'mb-pick', run?.done && 'mb-over', run && !R.ht.height && 'sd-noht', L0.H > H && 'mb-scroll')}>
-      <div className="mb-in" style={{ height: L0.H }}>
+    <div className={cls('mb-root', 'sd', `mb-${L0.kind}`, !desk && 'mb-dev', port && 'mb-port', run ? 'mb-play' : 'mb-pick', run?.done && 'mb-over', run && !R.ht.height && 'sd-noht', HH > H && 'mb-scroll', tight && 'sd-tight', more > 0 && 'sd-more')}>
+      <div className="mb-in" style={{ height: HH }}>
         {desk ? <div className="mb-ttl0"><h1>Séance du jour</h1>{strip}{qk}</div> : <>
           <div className="mb-yhd"><a href="#resume" className="mb-ybt" aria-label="Retour à l'accueil"><Ic n="left" s={20} w={2.2} /></a><h1>Séance du jour</h1>{L0.kind === 'tab' && !port && quick.length === 1 && qk}<button className="mb-ybt" onClick={() => setRules(true)} aria-label="Consignes de la séance"><Ic n="info" s={19} /></button><button className="mb-ybt" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}><Ic n={theme === 'dark' ? 'sun' : 'moon'} s={18} /></button></div>
           <div className="mb-ystw">{strip}</div>
@@ -282,8 +302,8 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
           {desk && <button className="mb-all" onClick={() => setRules(true)}><span>Consignes<small>Douleur, montre, échauffement libre</small></span><Ic n="info" s={18} c="var(--m)" /></button>}
         </section>
 
-        <section className="mb-stg" style={R.stg}>
-          <StageVis v={v} />
+        <section className={cls('mb-stg', v?.loop && 'sd-lp', isWide(v) && 'sd-wi')} style={R.stg}>
+          <StageVis v={v} b={R.stg} at={run ? 'play' : phone ? 'phone' : 'pick'} />
           {run && !run.done && video && v?.yt && <iframe key={'yt-' + v.id} className="mb-vid" src={`https://www.youtube-nocookie.com/embed/${v.yt}?autoplay=1&mute=1&loop=1&playlist=${v.yt}&controls=0&modestbranding=1&rel=0&playsinline=1`} title={c.it.name} allow="autoplay; encrypted-media" />}
           {run && !run.done && video && !v?.yt && v?.vid && <video key={'mk-' + v.id} className="mb-vid" src={v.vid} autoPlay muted loop playsInline />}
           <div className="mb-shade" />
@@ -337,8 +357,8 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
         <section className="mb-ply" style={R.ply} aria-hidden={!run}>
           {run && st && <>
             <div className={cls('mb-pin sd-pin', run.done && 'off')} style={{ '--k': P.color } as CSSProperties}>
-              <div className="mb-ptop"><div className="mb-ring" style={{ width: L0.ring, height: L0.ring }}>
-                <svg width={L0.ring} height={L0.ring} viewBox="0 0 264 264" aria-hidden="true">
+              <div className="mb-ptop"><div className="mb-ring" style={{ width: ring, height: ring }}>
+                <svg width={ring} height={ring} viewBox="0 0 264 264" aria-hidden="true">
                   <g className={cls('sd-rx', !tm && 'on')} fill="none" strokeWidth="16" transform="rotate(-90 132 132)"><circle cx="132" cy="132" r="118" stroke="var(--c2)" strokeDasharray={`${sg - gap} ${gap}`} />{Array.from({ length: segs }, (_, j) => <circle key={`${segs}-${j}`} className="sd-seg" cx="132" cy="132" r="118" stroke={j < segD ? 'var(--gn)' : s === 'break' ? 'var(--am)' : 'var(--k)'} strokeDasharray={`${sg - gap} ${CI - sg + gap}`} strokeDashoffset={-j * sg} opacity={j <= segD ? 1 : 0} />)}</g>
                   <g className={cls('sd-rx', tm && 'on')} fill="none" strokeWidth="16" transform="rotate(-90 132 132)"><circle cx="132" cy="132" r="118" stroke="var(--c2)" /><circle className={cls('mb-rg', (!tm || el === 0) && 'q')} cx="132" cy="132" r="118" stroke={tm?.kind === 'rest' || tm?.kind === 'up' ? 'var(--am)' : 'var(--k)'} strokeLinecap="round" strokeDasharray={CI} strokeDashoffset={!tm ? 0 : tm.kind === 'up' ? CI * (1 - Math.min(1, (el + 1) / 300)) : left === 0 ? CI : CI * (el === 0 ? 0 : 1 - (left - 1) / tm.total)} /></g>
                 </svg>
@@ -362,7 +382,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
         <button className="mb-cls" onClick={quit} aria-label="Quitter la séance" tabIndex={run ? 0 : -1}><Ic n="close" s={20} /></button>
 
         {phone && <>
-          <div className="mb-ylo sd-ylo" style={{ top: L0.H - 14 - 54 - 14 - 100 }}><div className="mb-cnt"><span><b>{n0}</b> mouvements</span><span><b>{t0} min</b></span></div>{mat}</div>
+          <div className="mb-ylo sd-ylo" style={{ top: HH - 14 - 54 - 14 - 100 }}><div className="mb-cnt"><span><b>{n0}</b> mouvements</span><span><b>{t0} min</b></span></div>{mat}</div>
           <div className="mb-yct"><button className="mb-cta" onClick={() => start()}><Ic n="play" s={20} c="#fff" />{go1}</button>{resumable ? <button className="mb-cta2" onClick={() => start(true)}>Du début</button> : x.activity ? <><a className="mb-cta2" href={`#seances/${x.activity.id}`} aria-label="Stats"><Ic n="chart" s={18} /></a><button className="mb-cta2" onClick={() => setBil(x)}><Ic n="edit" s={18} />{bilTxt}</button></> : late ? <button className="mb-cta2" onClick={() => ctx.moveSession(x, today)}><Ic n="move" s={18} />Aujourd’hui</button> : w965 && <span className="sd-wst"><Ic n="watch" s={18} />{x.date > today ? 'Bientôt sur la 965' : 'Sur ta 965'}</span>}</div>
         </>}
       </div>

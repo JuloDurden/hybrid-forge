@@ -11,7 +11,7 @@ MUS = {
     'pull-up': 'db|va', 'chest-to-bar': 'db|vat', 'banded-pull-up': 'db|va', 'jumping-pull-up': 'd|bqv', 'ring-row': 'd|btv', 'muscle-up': 'dr|bpa',
     'push-up': 'pr|ea', 'knee-push-up': 'pr|ea', 'hspu': 'er|ta', 'pike-push-up': 'er|p', 'db-press': 'er|a', 'dip': 'rp|e', 'bench-dip': 'r|ep',
     'toes-to-bar': 'a|dvq', 'knees-to-elbows': 'a|dv', 'knee-raise': 'a|v', 'rope-climb': 'dbv|a', 'pistol': 'qg|ima', 'handstand-walk': 'e|rat', 'bear-crawl': 'ea|qr', 'l-sit': 'a|qr',
-    'air-squat': 'qg|x', 'burpee': 'pq|rega', 'burpee-box-jump-over': 'pq|grema', 'bar-facing-burpee': 'pq|rgema', 'sit-up': 'a|', 'box-jump': 'qg|mi', 'step-up': 'qg|im',
+    'air-squat': 'qg|x', 'heel-squat': 'q|gx', 'burpee': 'pq|rega', 'burpee-box-jump-over': 'pq|grema', 'bar-facing-burpee': 'pq|rgema', 'sit-up': 'a|', 'box-jump': 'qg|mi', 'step-up': 'qg|im',
     'lunge': 'qg|ix', 'back-extension': 'l|gi', 'ghd-sit-up': 'a|q', 'double-under': 'm|evq', 'single-under': 'm|ev', 'mountain-climber': 'a|eq',
     'run': 'qm|gi', 'row': 'dq|gibl', 'row-cal': 'dq|gibl', 'bike-cal': 'q|gme', 'ski-cal': 'da|rg', 'rest': '|',
     'glute-bridge': 'g|i', 'bird-dog': 'al|ge', 'scap-pull': 'td|v', 'negative-pull-up': 'db|va', 'dead-hang': 'v|de', 'db-rdl': 'ig|lv', 'db-row': 'd|bvt', 'db-bench': 'pr|e',
