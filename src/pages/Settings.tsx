@@ -6,7 +6,7 @@ import { checkAccess, clearConfig, connectLink, DEFAULT_REPO, patchJson, readJso
 import { useMovementLang } from '../lib/lang'
 import { calendars, SCHEDULE_PATH, STATE_PATH, EMPTY, type PlanState, type SendMode } from '../lib/plans'
 import { doable, fullGear, pref, setGear, setPref, setStartPage, startPage, type Gear, type Pref } from '../lib/prefs'
-import { EMPTY_REPS, loadReps, MOVES0, offDaysOf, REP_MOVES, REPS_PATH, targetOn, withTarget, type RepsFile } from '../lib/reps'
+import { EMPTY_REPS, loadReps, MOVES0, moveOfName, offDaysOf, REP_MOVES, REPS_PATH, targetOn, withTarget, type RepsFile } from '../lib/reps'
 import { loadCorrections, saveFixes, type SetRow } from '../lib/sessions'
 import { Gym, type PlanLoad } from '../components/Gym'
 import { mountFor } from '../lib/loads'
@@ -214,7 +214,7 @@ function Board({ config, data, sub, input, onWeigh, alerts, dismissed, onDismiss
   const peak = useMemo(() => hrPeaks(data), [data]), hr = ath.hrMax, best = peak.best?.maxHR ?? 0, semi = goal('halfMarathonS'), trac = goal('strictPullUps'), poids = goal('weightKg')
   const off = offDaysOf(reps), own = reps.moves ?? MOVES0, watch = reps.watchMoves ?? EMPTY_REPS.watchMoves!
   const [mv, setMv] = useState('pompes')
-  const passOf = (k: string) => { const l = REP_MOVES.find((m) => m.id === k)?.label.toLowerCase(), q = data.activities.filter((a) => a.reps && /^\s*reps ·/i.test(a.name) && a.name.split('·').pop()!.trim().toLowerCase() === l).slice(-30); return q.length ? Math.round(q.reduce((t, a) => t + a.reps!, 0) / q.length) : null }
+  const passOf = (k: string) => { const q = data.activities.filter((a) => a.reps && /^\s*reps ·/i.test(a.name) && moveOfName(a.name) === k).slice(-30); return q.length ? Math.round(q.reduce((t, a) => t + a.reps!, 0) / q.length) : null }
   const val: Record<Sec, string> = {
     prof: `FC max ${hr}, ${f1(kv)} kg`, obj: `${cons.sessionsPerWeekMax} séances de ${cons.sessionMinutesMax} min`, qck: REP_MOVES.filter((m) => watch.includes(m.id)).map((m) => `${targetOn(reps, today, m.id)} ${m.label.toLowerCase()}`).join(', ') || 'Aucun sur la montre', mat: pl(gear.own.length, 'équipement'),
     aff: `${{ dark: 'Sombre', light: 'Clair', auto: 'Automatique' }[theme]}, noms ${lang === 'en' ? 'anglais' : 'français'}`, syn: sync.state === 'run' ? 'En cours…' : `${relativeTime(data.status.syncedAt)[0]?.toUpperCase() ?? ''}${relativeTime(data.status.syncedAt).slice(1)}`, app: 'Cet appareil est connecté', don: `${nf(data.activities.length)} activités`,

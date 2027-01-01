@@ -1,6 +1,9 @@
+import { FormModal, FormWeek, QuickRows, quickLines } from '../components/QuickForms'
+import { formsOf } from '../lib/forms'
+import { loadWatchReps, type RepsFile, type WatchReps } from '../lib/reps'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { calm as noMotion } from '../lib/prefs'
-import type { AppData } from '../lib/data'
+import { addDays, isoDay, type AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { demoOf } from '../lib/play'
 import { geoOf, makeStats, type Card, type Dot, type Per, type Sel, type Stats as Engine, type StatsDB, type Tab } from '../lib/stats'
@@ -15,7 +18,6 @@ const PERS: [Per, string][] = [['sc', 'Cette sem.'], ['sp', 'Sem. préc.'], ['4s
 const REG: [string, string, string][] = [['all', 'Tout', 'var(--t)'], ['strength', 'Muscu', 'var(--k-str)'], ['run', 'Course', 'var(--k-run)'], ['mobility', 'Mobilité', 'var(--k-mob)'], ['wod', 'WOD', 'var(--k-wod)'], ['other', 'Rameur', 'var(--k-oth)'], ['quick', 'Quickies', 'var(--k-qck)'], ['walk', 'Marche', 'var(--k-wlk)']]
 const RUNS: [string, string, string][] = [['pc', 'Allure', 'min par km'], ['ec', 'Économie', 'm par battement'], ['hr', 'Cœur', 'bpm en moyenne'], ['mn', 'Durée', 'minutes'], ['x', 'Allure à cœur égal', 'allure selon le cœur']]
 const QCOL: Record<string, string> = { all: 'var(--t)', pompes: 'var(--k-qck)', squats: 'var(--k-sqt)', pont: 'var(--k-mob)', fentes: 'var(--k-run)', burpees: 'var(--k-rhr)', situps: 'var(--k-oth)', autres: 'var(--k-wlk)' }
-const QVIS: Record<string, string> = { pompes: 'push-up', squats: 'air-squat', pont: 'glute-bridge', fentes: 'lunge', burpees: 'burpee', situps: 'sit-up' }
 // une couleur par famille de points ; l'ordre est celui du dessin
 const COL: [string, string][] = [
   ['bg', 'var(--c2)'], ['wld', 'color-mix(in srgb,var(--k-wlk) 55%,var(--c1))'], ['wlk', 'var(--k-wlk)'], ['std', 'color-mix(in srgb,var(--k-str) 42%,var(--c1))'], ['str', 'var(--k-str)'], ['wod', 'var(--k-wod)'],
@@ -167,15 +169,18 @@ export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
   if (err) return <div className="notice err">Impossible de lire l'historique des mouvements. Vérifie la connexion, puis recharge la page.</div>
   if (!extra) return <div className="muted">Chargement des statistiques…</div>
   if (!db) return <div className="empty">Aucune activité pour l'instant.</div>
-  return <Board db={db} data={data} />
+  return <Board db={db} data={data} config={config} reps={extra.reps} onReps={(reps) => setExtra({ ...extra, reps })} />
 }
 
-function Board({ db, data }: { db: StatsDB; data: AppData }) {
+function Board({ db, data, config, reps, onReps }: { db: StatsDB; data: AppData; config: RepoConfig; reps: RepsFile; onReps: (f: RepsFile) => void }) {
+  // variantes des Quickies : ce qui a été fait ces 7 derniers jours, et le choix du moment
+  const today = isoDay(new Date()), [watch, setWatch] = useState<WatchReps>({}), [form, setForm] = useState<string | null>(null)
+  useEffect(() => { let ok = true; loadWatchReps(config, data, isoDay(addDays(new Date(), -7)), reps).then((w) => ok && setWatch(w)).catch(() => {}); return () => { ok = false } }, [config, data]) // eslint-disable-line react-hooks/exhaustive-deps
   const { w: W, h: H } = useViewport(), P = useMemo(() => place(W, H), [W, H]), desk = P.kind === 'desk', ph = P.kind === 'ph'
   const E: Engine = useMemo(() => makeStats(db, geoOf(P.kind, P.stg.width, P.stg.height)), [db, P.kind, P.stg.width, P.stg.height]), G = useMemo(() => geoOf(P.kind, P.stg.width, P.stg.height), [P.kind, P.stg.width, P.stg.height])
   const [theme, toggleTheme] = useTheme()
   const [s, setS] = useState<Sel>(() => { const x = { ...START, ...ls<Partial<Sel>>('hf.stats', {}) }; return { ...x, f: db.mv[x.f] ? x.f : 'bench', q: x.q === 'all' || db.q.some((q) => q[3] === x.q) ? x.q : 'all' } })
-  const [bt, setBt] = useState<'a' | 'b'>('a'), [h, setH] = useState<number | null>(null), moving = useRef(false), strip = useRef<HTMLDivElement>(null)
+  const [bt, setBt] = useState<'a' | 'b' | 'c'>('a'), [h, setH] = useState<number | null>(null), moving = useRef(false), strip = useRef<HTMLDivElement>(null)
   const go = (n: Partial<Sel>) => { setH(null); setS((x) => ({ ...x, ...n })) }
   useEffect(() => { lsSet('hf.stats', s) }, [s])
   useEffect(() => { setH(null) }, [E])
@@ -265,12 +270,16 @@ function Board({ db, data }: { db: StatsDB; data: AppData }) {
   const visF = <Demo k={db.mv[s.f].vis} />, terrain = <div className="sx-two"><Big {...T.tapis} /><Big {...T.dehors} /></div>
   const q12 = <div className="sx-two"><Big {...T.q1} /><Big {...T.q2} /></div>, q34 = <div className="sx-two"><Big {...T.q3} /><Big {...T.q4} /></div>
 
+  const week = (part?: 'a' | 'b') => <FormWeek key={s.q + part} part={part} f={reps} passes={watch.passes ?? []} move={s.q} color={QCOL[s.q]} onPick={() => setForm(s.q)} />
+  const forms = formsOf(s.q).length ? week() : <QuickRows f={reps} list={quickLines(reps, watch, today)} onPick={setForm} />
+  const pick = form && <FormModal config={config} f={reps} move={form} today={today} onClose={() => setForm(null)} onDone={onReps} />
+
   if (desk) {
     const pp = db.mv.pull.s[db.mv.pull.s.length - 1]
     const R: Record<Tab, ReactNode> = {
       r: <><Sdh i="cal">Tes jours préférés</Sdh>{b7}<Sdh i="paw">Avec Willow</Sdh>{willow}{wil}<span className="mb-hint">Les 100 derniers jours. {pl(wst, 'jour')} d’affilée jusqu’à hier.</span><Sdh i="star">Repères</Sdh><Kvs l={T.reg} /></>,
       f: <>{visF}<Sdh i="star">Meilleures séries de la période</Sdh><div>{keys.map(rec)}</div><Sdh i="flag">Objectif tractions</Sdh><div className="sx-two"><Big v={`${g0} sur ${g1}`} l="tractions strictes" />{pp && <Big v={pp[1].map((x) => x[0]).join(', ')} l={`à l’élastique, le ${dd(pp[0])}`} />}</div><div className="sx-g5" style={{ gridTemplateColumns: `repeat(${g1},1fr)` }}>{Array.from({ length: g1 }, (_, i) => <i key={i} className={cls(i < g0 && 'on')} />)}</div></>,
-      q: <><Demo k={QVIS[s.q] ?? 'push-up'} /><Sdh i="cal">Par semaine</Sdh>{q12}<Sdh i="bolt">Par jour</Sdh>{q34}<Kvs l={T.quick} /><Sdh i="clock">Quand tu les fais</Sdh>{sl}</>,
+      q: <>{forms}<Sdh i="cal">Par semaine</Sdh>{q12}<Sdh i="bolt">Par jour</Sdh>{q34}<Kvs l={T.quick} /><Sdh i="clock">Quand tu les fais</Sdh>{sl}</>,
       c: <><Demo k="run" /><Sdh i="star">Repères</Sdh><Kvs l={[...T.run1, ...T.run2]} /><Sdh i="heart">Tapis ou dehors</Sdh>{terrain}<span className="mb-hint">Le tapis flatte l’allure. Pour comparer deux sorties, compare le même terrain.</span></>,
     }
     return (
@@ -279,6 +288,7 @@ function Board({ db, data }: { db: StatsDB; data: AppData }) {
         {lists}{stage}
         <section className="sx-crd" key={key} style={{ position: 'absolute', ...P.crd }}>{cards.map((c, i) => <CardView key={c.t} c={c} i={i} />)}</section>
         {TABS.map(([k]) => <section key={k} className={cls('sx-rv', s.v === k && 'on')} style={P.rgt} aria-hidden={s.v !== k}>{(s.v === k || k === 'r') && R[k]}</section>)}
+        {pick}
       </div></div>
     )
   }
@@ -289,12 +299,13 @@ function Board({ db, data }: { db: StatsDB; data: AppData }) {
   const DT: Record<Tab, ReactNode> = {
     r: <>{bx('Tes jours préférés', b7)}{bx('Avec Willow', <>{willow}{wil}{!ph && <span className="mb-hint">Les 100 derniers jours, {pl(wst, 'jour')} d’affilée.</span>}</>)}{bx('Repères', <Kvs l={T.reg} />)}</>,
     f: <>{bx('Démo', visF, true)}{ph ? <>{bx('Meilleures séries', keys.slice(0, 5).map(rec))}{bx('Meilleures séries, suite', <>{keys.slice(5).map(rec)}{strict}</>)}</> : <div className="sx-rec2"><div>{keys.slice(0, 5).map(rec)}</div><div>{keys.slice(5).map(rec)}{strict}</div></div>}</>,
-    q: <>{bx('Par semaine et par jour', <div className="sx-stk">{q12}{q34}</div>)}{bx('Repères', <Kvs l={T.quick} />)}{bx('Quand tu les fais', sl)}</>,
+    q: ph ? <>{bx('Par semaine et par jour', <div className="sx-stk">{q12}{q34}</div>)}{bx('Repères', <Kvs l={T.quick} />)}{bx('Quand tu les fais', sl)}</> : <>{bx('Par semaine et par jour', <div className="sx-stk">{q12}{q34}</div>)}{bx('Repères', <Kvs l={T.quick} />)}{bx('Quand tu les fais', sl)}</>,
     c: <>{bx('Repères', <Kvs l={T.run1} />)}{bx('Terrain', <Kvs l={T.run2} />)}{bx('Tapis ou dehors', <>{terrain}<span className="mb-hint" style={{ display: 'block', marginTop: 14 }}>Le tapis flatte l’allure. Compare toujours le même terrain.</span></>)}</>,
   }
   const crds = cards.map((c, i) => <CardView key={`${key}${c.t}`} c={c} i={i} />), dts = TABS.map(([k]) => <div key={k} className={cls('sx-dt3', s.v === k && 'on')}>{s.v === k && DT[k]}</div>)
   const wide = P.kind === 'tab' && !P.port, vw = ph ? W - 24 : wide ? (W >= 1140 ? 408 : 344) : Math.round((W - 52) * 0.52), pw = ph ? W - 24 : wide ? (W >= 1140 ? 368 : 308) : W - 52 - vw
   const at = (b2: Partial<Box>): CSSProperties => ({ position: 'absolute', ...b2 })
+  const b3 = bt === 'c' && s.v !== 'q' ? 'b' : bt
   const vt = <Seg c="sx-vtab" label="Vue" list={TABS} cur={s.v} onPick={(v) => go({ v })} style={ph ? at({ left: 12, top: 60, width: vw }) : wide ? { width: vw } : at({ left: 20, top: 82, width: vw })} />
   const pt2 = <PerTab cur={s.per} onPick={(per) => go({ per })} style={ph ? at({ left: 12, top: P.pt.top, width: pw }) : wide ? { width: pw } : at({ left: 32 + vw, top: 82, width: pw })} />
   return (
@@ -302,9 +313,10 @@ function Board({ db, data }: { db: StatsDB; data: AppData }) {
       <div className="sx-dh" style={ph ? { top: 8 } : undefined}><a href="#resume" className="sx-dbt" aria-label="Retour à l'accueil"><Ic n="left" s={20} w={2.2} /></a><h1>Statistiques</h1>{wide && vt}{!ph && <span style={{ flex: 1 }} />}{wide && pt2}
         <button className="sx-dbt" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}><Ic n={theme === 'dark' ? 'sun' : 'moon'} s={18} /></button></div>
       {!wide && vt}{lists}{stage}{!wide && pt2}
-      {ph ? <div className="sx-stw" ref={strip} style={P.crd}><div className="sx-crd">{crds}</div>{dts}</div> : <>
-        <Seg c="sx-btab" label="Résumé" list={[['a', 'En clair'], ['b', 'En chiffres']]} cur={bt} onPick={setBt} style={P.pt.width ? { left: P.pt.left, top: P.pt.top, width: P.pt.width } : undefined} />
-        <div className={cls('sx-pnl l', bt === 'a' && 'on')} style={P.crd} aria-hidden={bt !== 'a'}><div className="sx-crd">{crds}</div></div><div className={cls('sx-pnl', bt === 'b' && 'on')} style={P.crd} aria-hidden={bt !== 'b'}>{dts}</div></>}
+      {ph ? <div className="sx-stw" ref={strip} style={P.crd}>{s.v === 'q' && (formsOf(s.q).length ? <>{bx('Ta variante', week('a'))}{bx('Tes 7 derniers jours', week('b'))}</> : quickLines(reps, watch, today).map((q) => bx(`${q.label} du jour`, <QuickRows f={reps} list={[q]} onPick={setForm} />)))}<div className="sx-crd">{crds}</div>{dts}</div> : <>
+        <Seg c="sx-btab" label="Résumé" list={s.v === 'q' ? [['a', 'En clair'], ['b', 'En chiffres'], ['c', 'Variantes']] : [['a', 'En clair'], ['b', 'En chiffres']]} cur={b3} onPick={setBt} style={P.pt.width ? { left: P.pt.left, top: P.pt.top, width: P.pt.width } : undefined} />
+        <div className={cls('sx-pnl l', b3 === 'a' && 'on')} style={P.crd} aria-hidden={b3 !== 'a'}><div className="sx-crd">{crds}</div></div><div className={cls('sx-pnl', b3 === 'b' && 'on')} style={P.crd} aria-hidden={b3 !== 'b'}>{dts}</div>{s.v === 'q' && <div className={cls('sx-pnl qf-tab', b3 === 'c' && 'on')} style={P.crd} aria-hidden={b3 !== 'c'}>{forms}</div>}</>}
+      {pick}
     </div></div>
   )
 

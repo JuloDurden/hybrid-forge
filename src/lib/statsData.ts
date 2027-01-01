@@ -3,7 +3,7 @@ import { maxLoads } from './prefs'
 import { readJson, type RepoConfig } from './github'
 import type { ExerciseHistory } from './library'
 import { calendars, EMPTY, instanceJob, loadState, type Instance, type PlanState } from './plans'
-import { EMPTY_REPS, loadReps, moveOfGarmin, offDaysOf, proposed, REP_MOVES, type RepsFile } from './reps'
+import { EMPTY_REPS, loadReps, moveOfGarmin, moveOfName, offDaysOf, proposed, REP_MOVES, type RepsFile } from './reps'
 import type { Lift, Move, Pass, Run, StatsDB } from './stats'
 
 /** Prépare les données de la page Statistiques : un index par jour depuis la première activité. */
@@ -44,7 +44,7 @@ export function buildStatsDB(data: AppData, x: StatsExtra, now = new Date()): St
   if (!acts.length) return null
   const d0 = acts[0].start.slice(0, 10), t0 = Date.parse(d0 + 'T12:00:00Z'), ix = (d: string) => Math.round((Date.parse(d.slice(0, 10) + 'T12:00:00Z') - t0) / 864e5), n = ix(today) + 1
   const cat: Record<string, number>[] = Array.from({ length: n }, () => ({})), wkm: number[] = new Array(n).fill(0), q: Pass[] = [], runs: Run[] = [], kind = new Map<string, string>()
-  const quickMove = (name: string) => { const l = name.split('·').pop()!.trim().toLowerCase(); return REP_MOVES.find((m) => m.label.toLowerCase() === l)?.id ?? 'autres' }
+  const quickMove = (name: string) => moveOfName(name) ?? 'autres'
   for (const a of acts) {
     const i = ix(a.start), c0 = categorize(a, data.profile?.activityRules), min = (a.durationS ?? 0) / 60
     // les « Pompes » de l'hiver 2024-25 étaient déjà des quickies ; l'échauffement compte comme de la mobilité
