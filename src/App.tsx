@@ -95,7 +95,7 @@ export default function App() {
   useEffect(() => { const f = () => setPh(kindOf(window.innerWidth) === 'ph'); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
 
   const [base, param] = route.split('/')
-  const effectiveRoute = !config ? 'reglages' : ph && !PHONE.includes(base) ? 'jour' : base
+  const effectiveRoute = !config ? 'reglages' : ph && !PHONE.includes(base) && !(base === 'seances' && param) ? 'jour' : base
 
   const dismiss = (id: string) => writeDis({ ...dismissed, [id]: isoDay(new Date()) })
   let content

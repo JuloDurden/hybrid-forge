@@ -7,6 +7,8 @@ import { addDays, categorize, isoDay, parseDay, type Activity, type AppData, typ
 import { writeJson, type RepoConfig } from '../lib/github'
 import { buildReverse, loadLibraryData, type ExerciseHistory, type Movement, type Overrides } from '../lib/library'
 import type { Instance } from '../lib/plans'
+import { AmrapView } from '../components/Amrap'
+import { amrapOf, isAmrap } from '../lib/amrap'
 import { FeelModal } from '../components/SessionFeel'
 import { boColor, zoneName } from '../lib/bobos'
 import { blocks, fmtKg, loadCorrections, loadDetails, loadFeel, loadLaps, loadSets, redoSteps, saveFixes, type SetFix, saveFeel, topSet, trend, volume, type Details, type ExerciseBlock, type Feel, type Lap, type SetRow, type Trend } from '../lib/sessions'
@@ -93,6 +95,9 @@ export function SessionStats({ config, data, s, all, plan, focus }: { config: Re
   const nameOf = (key: string) => lib?.rev.get(key)?.name ?? lib?.fr[key] ?? (key === 'INCONNU' ? 'Exercice non identifié' : key.split('/')[1] === key.split('/')[0] ? CAT_FR[key.split('/')[0]] ?? key.split('/')[0].toLowerCase().replace(/_/g, ' ') : key.split('/')[1].toLowerCase().replace(/_/g, ' '))
   const inPlan = plan.find((x) => s.activities.some((y) => y.id === x.activity?.id))
   const isTrack = !!det?.track?.length
+  const rowsA = sets[String(a.id)], amrap = rowsA && isAmrap(inPlan, sessTitle(s)) ? amrapOf(rowsA, inPlan, feel.score, (r) => nameOf(r.category && r.exercise ? `${r.category}/${r.exercise}` : r.category ? `${r.category}/${r.category}` : 'INCONNU')) : null
+  const before = amrap ? plan.filter((x) => x.activity && x.activity.start < s.start && isAmrap(x)).sort((x, y) => y.date.localeCompare(x.date))[0] : undefined
+  const prevAm = useMemo(() => (before ? { x: before, saved: feelAll[String(before.activity!.id)]?.score } : null), [before, feelAll])
   // charges prévues par le plan (exercice Garmin -> kg), pour les séries où la montre n'a pas relevé de charge
   const planKg = useMemo(() => {
     const m = new Map<string, { kg: number | null; m: number | null }>()
@@ -225,6 +230,7 @@ export function SessionStats({ config, data, s, all, plan, focus }: { config: Re
       {msg && <div className="hf-fade small" style={{ padding: '10px 14px', borderRadius: 14, background: 'rgba(201,242,107,0.14)', marginBottom: 12 }}>{msg}</div>}
 
       {(feel.note || Object.keys(feel.bobos ?? {}).length > 0) && <button className="ss-bil hf-card" onClick={() => setModal('feel')}>{Object.entries(feel.bobos ?? {}).sort((x, y) => y[1] - x[1]).map(([z, v]) => <span key={z} className="fb-pill"><i style={{ background: boColor(v) }}>{v}</i>{zoneName(z)}</span>)}{feel.note && <span className="fb-nt">{feel.note}</span>}</button>}
+      {amrap && <AmrapView key={fid} config={config} a={amrap} det={det} title={sessTitle(s)} prev={prevAm} onEdit={() => setModal('feel')} />}
       <div className="ss-strip hf-card">{strip.map(([l, v, u], i) => <div key={i}><span>{l}</span><b>{v} {u && <small>{u}</small>}</b></div>)}</div>
 
       {isTrack ? (
@@ -291,7 +297,7 @@ export function SessionStats({ config, data, s, all, plan, focus }: { config: Re
         </>
       )}
 
-      <FeelModal config={config} acts={s.activities.filter((a) => a.source === 'garmin')} open={modal === 'feel'} onClose={() => setModal(null)} title={sessTitle(s)} min={Math.round(s.durationS / 60)} value={feel} onSave={(f) => saveF({ ...feel, ...f })} />
+      <FeelModal config={config} acts={s.activities.filter((a) => a.source === 'garmin')} open={modal === 'feel'} onClose={() => setModal(null)} title={sessTitle(s)} min={Math.round(s.durationS / 60)} value={feel} x={inPlan} onSave={(f) => saveF({ ...feel, ...f })} />
       <Modal open={modal === 'redo'} onClose={() => setModal(null)} title="Refaire cette séance" icon="watch" color="#FF8B2B">
         <MCard><span className="hf-lab">Envoyer à la 965</span><label className="small">Le <input type="date" className="select" value={date} onChange={(e) => setDate(e.target.value)} /></label><button className="hf-btn or" onClick={() => { redo(); setModal(null) }}><Ic n="watch" s={15} />Envoyer</button></MCard>
         <MCard><span className="hf-lab">Garder comme modèle</span><span className="small muted">Mouvements et charge de la meilleure série, modifiables ensuite dans le créateur de WOD.</span><button className="hf-btn" onClick={() => { saveModel(); setModal(null) }}>Enregistrer comme modèle</button></MCard>

@@ -4,6 +4,7 @@ import type { RepoConfig } from '../lib/github'
 import { FormModal, QuickPodiums, QuickRows } from '../components/QuickForms'
 import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, mondayIso, quickTips, quickWeek, streak, targetOn, type Passage, type QuickTip, type RepsFile, type WatchReps } from '../lib/reps'
 import { rated, sores } from '../lib/bobos'
+import { AmrapLine } from '../components/Amrap'
 import { FeelModal } from '../components/SessionFeel'
 import { QuickTips, QuickWeekView } from '../components/QuickWeek'
 import { doneFor, fmtDone, sessionImage, sessionParts } from '../lib/sessionModel'
@@ -324,6 +325,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
         </div>
       )}
       {inst.note && !prop && <div style={{ display: 'flex', gap: 8, fontSize: 13, padding: '10px 12px', borderRadius: 14, background: 'rgba(255,255,255,0.1)' }}><Ic n="spark" s={15} c="#FF8A2A" />{inst.note}</div>}
+      {inst.activity && <AmrapLine glass config={config} x={inst} saved={ctx.feelOf(inst)?.score} />}
       {inst.activity && <button className="hf-btn ghost" onClick={() => setBil(true)}><Ic n="edit" s={16} c="#fff" />{ctx.feelOf(inst)?.rpe ? `Bilan ${ctx.feelOf(inst)!.rpe}/10` : 'Faire le bilan'}</button>}
       {inst.activity && (inst.status === 'ok' || inst.status === 'warn')
         ? <a className="hf-go done" href={`#seances/${inst.activity.id}`}><Ic n="chart" s={18} c="#fff" />Voir les stats de la séance</a>
@@ -363,7 +365,7 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
           </div>
         )}
       </div>
-      {inst && <FeelModal config={config} acts={inst.activity ? [inst.activity] : []} open={bil} onClose={() => setBil(false)} title={inst.t.title} min={inst.activity?.durationS ? Math.round(inst.activity.durationS / 60) : null} value={ctx.feelOf(inst)} onSave={(f) => ctx.rate(inst, f)} />}
+      {inst && <FeelModal config={config} acts={inst.activity ? [inst.activity] : []} open={bil} onClose={() => setBil(false)} title={inst.t.title} min={inst.activity?.durationS ? Math.round(inst.activity.durationS / 60) : null} value={ctx.feelOf(inst)} x={inst} onSave={(f) => ctx.rate(inst, f)} />}
       <HomeModals config={config} modal={modal} close={close} data={data} today={today} week={week} qToday={qToday} qStreak={qStreak} passes={(watch as WatchReps).passes ?? []} harder={harder} reps={reps} both={both} tips={qTips} onReps={setReps} weekInt={weekInt} inst={inst} walksToday={walksToday} />
     </>
   )

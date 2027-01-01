@@ -90,7 +90,7 @@ export const fmtKg = (n: number) => String(Math.round(n * 10) / 10).replace('.',
 
 // ---------- Ressenti ----------
 
-export interface Feel { rpe?: number; pain?: number; note?: string; bobos?: Record<string, number> } // bobos : zone -> intensité, voir bobos.ts
+export interface Feel { rpe?: number; pain?: number; note?: string; bobos?: Record<string, number>; score?: { r: number; x: number[] } | null } // bobos : zone -> intensité, voir bobos.ts ; score : AMRAP corrigé à la main
 export const FEEL_PATH = 'data/sessions/feel.json'
 export const loadFeel = (c: RepoConfig) => readJsonWithSha<Record<string, Feel>>(c, FEEL_PATH, {})
 export const saveFeel = (c: RepoConfig, f: Record<string, Feel>, sha: string | null, msg: string) => writeJson(c, FEEL_PATH, f, sha, msg)

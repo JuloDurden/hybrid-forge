@@ -1,6 +1,7 @@
 import { FeelModal } from '../components/SessionFeel'
 import { boColor, zoneName } from '../lib/bobos'
 import { BandPic } from '../components/Bands'
+import { AmrapLine } from '../components/Amrap'
 import { LoadPic } from '../components/Load'
 import { useEffect, useMemo, useState } from 'react'
 import { addDays, categorize, isoDay, parseDay, type AppData } from '../lib/data'
@@ -357,6 +358,7 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
         {a ? <><Stat l="Durée" v={`${Math.round((a.durationS ?? 0) / 60)}'`} u={`prévu ${x.min}'`} /><Stat l="FC moyenne" v={a.avgHR ?? '–'} u="bpm" /><Stat l="Énergie" v={Math.round(a.calories ?? 0)} u="kcal" /></>
           : <><Stat l="Durée prévue" v={`${x.min}'`} /><Stat l="Statut" v={x.status === 'today' ? "Aujourd'hui" : x.status === 'missed' ? 'Manquée' : 'À venir'} c={x.status === 'today' ? 'var(--or2)' : undefined} /><Stat l="Mouvements" v={parts.reduce((s, p) => s + p.items.length, 0)} /></>}
       </div>
+      {a && <AmrapLine config={config} x={x} saved={fl?.score} />}
       {late && move}
       {main && (
         <div>
@@ -383,7 +385,7 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
         <button className="hf-btn" onClick={() => setBil(true)}><Ic n="edit" s={16} />{fl?.rpe ? `Bilan ${fl.rpe}/10` : 'Faire le bilan'}</button>
       </div>}
       {a && Object.keys(fl?.bobos ?? {}).length > 0 && <div className="fb-ps">{Object.entries(fl!.bobos!).map(([z, v]) => <span key={z} className="fb-pill"><i style={{ background: boColor(v) }}>{v}</i>{zoneName(z)}</span>)}</div>}
-      <FeelModal config={config} acts={a ? [a] : []} open={bil} onClose={() => setBil(false)} title={x.t.title} min={a?.durationS ? Math.round(a.durationS / 60) : null} value={fl} onSave={(f) => ctx.rate(x, f)} />
+      <FeelModal config={config} acts={a ? [a] : []} open={bil} onClose={() => setBil(false)} title={x.t.title} min={a?.durationS ? Math.round(a.durationS / 60) : null} value={fl} x={x} onSave={(f) => ctx.rate(x, f)} />
       {!late && move}
     </div>
   )

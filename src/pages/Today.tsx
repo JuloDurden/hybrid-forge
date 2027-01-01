@@ -1,5 +1,6 @@
 import { BandPic } from '../components/Bands'
 import { LoadShot, RigModal } from '../components/Rig'
+import { specOf, type Score } from '../lib/amrap'
 import { changes, rigAt, rigsOf } from '../lib/rig'
 import { VaryModal } from '../components/Vary'
 import { bandTxt, famOf } from '../lib/ladder'
@@ -141,6 +142,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   // ----- déroulé
   const [run, setRun] = useState<Run | null>(null)
   const [bil, setBil] = useState<Instance | null>(null) // bilan ouvert
+  const [guess, setGuess] = useState<Score | undefined>() // tours comptés à l'écran
   const [vary, setVary] = useState<string | null>(null) // mouvement à varier
   // un mouvement varié en cours de séance : le déroulé suit, sans perdre sa place
   useEffect(() => { setRun((r) => { if (!r || r.done) return r; const n = ctx.all.find((i) => uid(i) === uid(r.x)); if (!n || n === r.x) return r; const m = modelOf(n); return m.steps.length === r.m.steps.length ? { ...r, x: n, m } : r }) }, [ctx.all])
@@ -188,7 +190,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const jump = (f: (s: Step) => boolean) => setRun((r) => { if (!r || r.done) return r; const l = r.m.steps.map((s, k) => ({ s, k })).filter((o) => f(o.s)); const t = l.find((o) => !r.dn.includes(o.k)) ?? l[0]; return t && t.k !== r.k ? go(r, t.k) : r })
   const ouch = () => { if (!run) return; const p = run.m.parts.findIndex((q) => q.key === 'cool'); if (p < 0) setRun({ ...run, done: true }); else jump((s) => s.p === p && s.t !== 'break') }
   const quit = () => { setRun(null); setPart(null); setVideoOf(null) }
-  const finish = (ask: boolean) => { if (!run) return; const x0 = run.x; quit(); if (ask) setBil(x0) }
+  const finish = (ask: boolean) => { if (!run) return; const x0 = run.x, lp0 = run.m.parts.find((q) => q.loop?.fmt === 'amrap'), sp = specOf(x0); setGuess(lp0 && sp && sp.moves.length === lp0.items.length ? { r: Math.floor(run.n / lp0.items.length), x: sp.moves.map((m, j) => (j < run.n % lp0.items.length ? m.n : 0)) } : undefined); quit(); if (ask) setBil(x0) }
 
   // ----- chrono d'appoint : jamais lancé tout seul, la montre fait foi
   const [tm, setTm] = useState<Chrono | null>(null)
@@ -408,7 +410,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
       </div>
       {rig && rigs[rig.at] && <RigModal key={`${rig.at}.${rig.part}`} list={rigs} start={rig.at} part={rig.part} when={run ? (st?.t === 'break' ? P.title : '') : ''} onClose={() => setRig(null)} />}
       {vary && (() => { const m = (run?.x ?? x).t.wod?.moves?.find((y) => y.key === vary); return m && <VaryModal m={m} when={s === 'set' ? `Série ${st!.n} sur ${c.n}` : M.title} onClose={() => setVary(null)} onPick={(n) => ctx.vary(run?.x ?? x, vary, n)} /> })()}
-      {bil && <FeelModal config={config} acts={bil.activity ? [bil.activity] : []} open onClose={() => setBil(null)} title={bil.t.title} min={bil.activity?.durationS ? Math.round(bil.activity.durationS / 60) : null} value={ctx.feelOf(bil)} onSave={async (f) => { await ctx.rate(bil, f); flash('Bilan enregistré.') }} />}
+      {bil && <FeelModal config={config} acts={bil.activity ? [bil.activity] : []} open onClose={() => setBil(null)} title={bil.t.title} min={bil.activity?.durationS ? Math.round(bil.activity.durationS / 60) : null} value={ctx.feelOf(bil)} x={bil} guess={guess} onSave={async (f) => { await ctx.rate(bil, f); flash('Bilan enregistré.') }} />}
       <Modal open={rules} onClose={() => setRules(false)} title="Consignes" icon="info" color="#FF8B2B">
         {([
           ['clock', '#C8F26A', "Échauffement libre en plus si tu veux : 10 à 15 min de tapis, marche rapide, FC sous 130."],

@@ -73,6 +73,8 @@ export const nearest = (L: Mount[], kg: number): Mount | null => L.reduce<Mount 
 // ---------- Mouvements ----------
 
 /** Un seul haltère ou kettlebell à la fois. */
+/** Un haltère ou un kettlebell dans chaque main ? */
+export const twoHanded = (key: string, load: string | null) => (load === 'db' || load === 'kb') && !ONE.test(key)
 const ONE = /^(goblet-squat|db-snatch|db-row|db-pullover|kb-|turkish|sl-calf|side-lying|sl-rdl)/
 /** Gestes lancés : pas de petit disque tenu en main. */
 const FAST = /^(db-snatch|db-thruster|db-clean)$/
