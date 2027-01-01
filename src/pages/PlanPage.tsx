@@ -1,14 +1,15 @@
 import { FeelModal } from '../components/SessionFeel'
 import { boColor, zoneName } from '../lib/bobos'
 import { BandPic } from '../components/Bands'
-import { LoadShot } from '../components/Rig'
+import { LoadPic } from '../components/Load'
 import { useEffect, useMemo, useState } from 'react'
 import { addDays, categorize, isoDay, parseDay, type AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
-import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, targetOn, type RepsFile } from '../lib/reps'
+import { combine, daySuccess, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, targetOn, type RepsFile } from '../lib/reps'
 import { doneCount, doneFor, fmtDone, sessionImage, sessionParts, type SItem } from '../lib/sessionModel'
 import { usePlan, type PlanCtx } from '../lib/usePlan'
 import { canCatchUp, type Instance } from '../lib/plans'
+import { FAMILIES } from '../lib/ladder'
 import { WMOVES } from '../lib/wod'
 import { ItemMedia, useItemVisual } from '../components/ItemMedia'
 import { DemoVideo } from '../components/Media'
@@ -62,7 +63,7 @@ function useQuick(config: RepoConfig, data: AppData) {
     const l = both.log[d] ?? {}, ks = [...new Set([...(d >= today ? f.watchMoves ?? [] : []), ...Object.keys(l).filter((k) => l[k] > 0)])].filter((k) => k !== 'autres')
     return (ks.length ? ks : [lead(d)[0]]).map((k) => ({ k, label: REP_MOVES.find((m) => m.id === k)?.label ?? k, n: l[k] ?? 0, t: targetOn(f, d, k) }))
   }
-  return { f, both, moves, n: (d: string) => lead(d)[1], target: (d: string) => targetOn(f, d, lead(d)[0]), off: (d: string) => isOff(f, d) }
+  return { f, both, moves, ok: (d: string) => daySuccess(both, d), off: (d: string) => isOff(f, d) }
 }
 
 function Overview({ ctx, config, data }: { ctx: PlanCtx; config: RepoConfig; data: AppData }) {
@@ -92,6 +93,10 @@ function Overview({ ctx, config, data }: { ctx: PlanCtx; config: RepoConfig; dat
     if (id.startsWith('pain-')) return 'Douleur : mobilité à la place'
     if (id.startsWith('move-')) return 'Séance manquée déplacée'
     if (id.startsWith('slow-')) return 'Allure à ralentir'
+    if (id.startsWith('prog-')) {
+      const f = FAMILIES.find((y) => id.startsWith(`prog-${y.id}-`)), i = f?.levels.findIndex((y) => id.slice(6 + f.id.length).replace(/\d*-\d{4}-\d{2}-\d{2}$/, '') === y.key) ?? -1, n = f && ctx.st.trial?.[f.id] ? f.levels[i + 1] : null
+      return f ? (n && i >= 0 ? `${f.name} : on essaie « ${n.name} »` : `${f.name} : changement de palier`) : 'Changement de palier'
+    }
     return id
   }
   const adjDate = (id: string) => id.match(/\d{4}-\d{2}-\d{2}/)?.[0]
@@ -218,7 +223,7 @@ function WeekBoard({ ctx, w, wk, go, q, sel, pick, phase, data }: { ctx: PlanCtx
         <div style={{ display: 'flex', flexDirection: 'column' }}><span style={{ fontSize: 22, fontWeight: 600 }}>Semaine {w.i + 1}{phase ? ` · ${phase}` : ''}{swapped && <span className="small muted" style={{ fontWeight: 500 }}> (contenu de la S{w.n})</span>}</span><span className="small muted">{fmt(w.monday, { day: 'numeric', month: 'short' })} → {fmt(w.end, { day: 'numeric', month: 'short' })}{w.monday > today ? ' · prévisionnel' : ''}</span></div>
         <button className="hf-close" aria-label="Semaine suivante" onClick={() => go(wk + 1)} disabled={wk === (ctx.cal?.weeks.length ?? 1) - 1}><Ic n="right" s={18} /></button>
         <div style={{ flex: 1 }} />
-        {([['Quickies', qPast.length ? `${qPast.filter((d) => q.n(d) >= q.target(d)).length} / ${qPast.length} j` : '–', 'var(--or2)'], ['Séances', `${done} / ${w.week.criteria.sessions}`, done >= w.week.criteria.sessions ? 'var(--lime)' : 'var(--or2)'], ['Douleur max', pains.length ? `${Math.max(...pains)} / ${w.week.criteria.pain}` : '–', 'var(--lime)'], ['Marche', w.walkMin ? fmtMin(w.walkMin) : '–', '#5EEAD4']] as const).map(([a, b, c]) => (
+        {([['Quickies', qPast.length ? `${qPast.filter(q.ok).length} / ${qPast.length} j` : '–', 'var(--or2)'], ['Séances', `${done} / ${w.week.criteria.sessions}`, done >= w.week.criteria.sessions ? 'var(--lime)' : 'var(--or2)'], ['Douleur max', pains.length ? `${Math.max(...pains)} / ${w.week.criteria.pain}` : '–', 'var(--lime)'], ['Marche', w.walkMin ? fmtMin(w.walkMin) : '–', '#5EEAD4']] as const).map(([a, b, c]) => (
           <span key={a} style={{ display: 'flex', gap: 6, alignItems: 'baseline', padding: '7px 12px', borderRadius: 999, background: 'var(--surface-2)', fontSize: 12, color: 'var(--muted)' }}>{a}<b style={{ fontSize: 14, color: c }}>{b}</b></span>
         ))}
       </div>
@@ -277,7 +282,7 @@ function Bilan({ w, today, q, pain }: { w: NonNullable<PlanCtx['cal']>['weeks'][
   const kc = done.reduce((a, x) => a + Math.round(x.activity!.calories ?? 0), 0)
   const days = Array.from({ length: 7 }, (_, k) => isoDay(addDays(parseDay(w.monday), k)))
   const qtot = days.reduce((a, d) => a + Object.entries(q.both.log[d] ?? {}).filter(([k]) => k !== 'autres').reduce((s, [, v]) => s + v, 0), 0)
-  const qDays = days.filter((d) => !q.off(d)).length, qOk = days.filter((d) => q.n(d) > 0 && q.n(d) >= q.target(d)).length
+  const qDays = days.filter((d) => !q.off(d)).length, qOk = days.filter(q.ok).length
   const ps = Object.entries(pain).filter(([d]) => d >= w.monday && d <= w.end).map(([, v]) => v)
   const pmax = ps.length ? Math.max(...ps) : null
   const left = w.inst.filter((x) => x.status === 'today' || x.status === 'planned')
@@ -362,10 +367,10 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
                 <span style={{ width: 24, height: 24, borderRadius: 12, background: ok === true ? 'var(--lime)' : ok === false ? '#FF8B2B' : 'var(--surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic n={ok === true ? 'check' : ok === false ? 'warn' : 'dash'} s={14} c={ok == null ? 'var(--muted)' : DARK} w={2.6} /></span>
                 <span style={{ fontWeight: 600, fontSize: 14 }}>{it.name}{it.role && <small className="mv-s">{it.role}</small>}</span>
                 <span style={{ fontSize: 14, fontWeight: 500 }}>{it.dose}{it.load && <small className="mv-s">{it.load}{it.take?.two ? ' par main' : ''}</small>}</span>
-                <span style={{ fontWeight: 600, fontSize: 14, color: ok === false ? 'var(--or2)' : txt === 'non relevé' ? 'var(--muted)' : 'var(--text)' }}>{txt ?? (!a && it.band ? <BandPic kg={it.band} /> : !a && it.take ? <LoadShot l={it.take} w={96} h={56} label={it.mount ?? it.load ?? ''} /> : '')}</span>
+                <span style={{ fontWeight: 600, fontSize: 14, color: ok === false ? 'var(--or2)' : txt === 'non relevé' ? 'var(--muted)' : 'var(--text)' }}>{txt ?? (!a && it.band ? <BandPic kg={it.band} /> : !a && it.take ? <LoadPic l={it.take} s={0.9} label={it.mount ?? it.load ?? ''} /> : '')}</span>
                 <span className="ch" style={{ display: 'flex' }}><Ic n="chev" s={16} c="var(--muted)" /></span>
               </button>
-              {open[it.id] && a && it.take && <div style={{ padding: '10px 12px 0 52px' }}><LoadShot l={it.take} w={170} h={104} label={it.mount ?? it.load ?? ''} /></div>}
+              {open[it.id] && a && it.take && <div style={{ padding: '10px 12px 0 52px' }}><LoadPic l={it.take} label={it.mount ?? it.load ?? ''} /></div>}
               {open[it.id] && <MoveExpand config={config} it={it} />}
             </div>
           ))}
@@ -373,8 +378,10 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
       )}
       {x.note && <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', borderRadius: 14, background: 'rgba(237,79,1,0.14)', fontSize: 13 }}><Ic n="spark" s={16} c="var(--or2)" /><span>{x.note}</span></div>}
       {a && main?.key === 'main' && <span className="small muted">{rows.length - bad.length} mouvements sur {rows.length} conformes{bad.length ? ` · écart sur ${bad.map((r) => r.it.name.toLowerCase()).join(', ')}` : ''}</span>}
-      {a && <a className="hf-btn or" href={`#seances/${a.id}`} style={{ alignSelf: 'flex-start' }}><Ic n="chart" s={16} c="currentColor" />Stats complètes</a>}
-      {a && <button className="hf-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setBil(true)}><Ic n="edit" s={16} />{fl?.rpe ? `Bilan ${fl.rpe}/10` : 'Faire le bilan'}</button>}
+      {a && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <a className="hf-btn or" href={`#seances/${a.id}`}><Ic n="chart" s={16} c="currentColor" />Stats complètes</a>
+        <button className="hf-btn" onClick={() => setBil(true)}><Ic n="edit" s={16} />{fl?.rpe ? `Bilan ${fl.rpe}/10` : 'Faire le bilan'}</button>
+      </div>}
       {a && Object.keys(fl?.bobos ?? {}).length > 0 && <div className="fb-ps">{Object.entries(fl!.bobos!).map(([z, v]) => <span key={z} className="fb-pill"><i style={{ background: boColor(v) }}>{v}</i>{zoneName(z)}</span>)}</div>}
       <FeelModal config={config} acts={a ? [a] : []} open={bil} onClose={() => setBil(false)} title={x.t.title} min={a?.durationS ? Math.round(a.durationS / 60) : null} value={fl} onSave={(f) => ctx.rate(x, f)} />
       {!late && move}

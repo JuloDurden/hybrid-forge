@@ -44,12 +44,19 @@ export function targetOn(f: RepsFile, d: string, move?: string): number {
 }
 /** Change l'objectif d'un mouvement à partir d'aujourd'hui. */
 export const withTarget = (f: RepsFile, move: string, target: number, today: string): RepsFile => ({ ...f, targets: { ...f.targets, [move]: target }, history: [...(f.history ?? []).filter((h) => !(h.move === move && h.from === today)), { from: today, target, move }] })
-/** Part de l'objectif atteinte par le meilleur mouvement du jour (1 = journée réussie). */
-export const dayPart = (f: RepsFile, d: string) => Math.max(0, ...Object.entries(f.log[d] ?? {}).map(([k, n]) => n / targetOn(f, d, k)))
+/** Depuis quand un mouvement a son objectif. */
+const since = (f: RepsFile, k: string) => (f.history ?? []).filter((h) => h.move === k).map((h) => h.from).sort()[0] ?? Object.keys(f.log).filter((d) => (f.log[d]?.[k] ?? 0) > 0).sort()[0]
+/** Les mouvements à faire ce jour-là ; avant le suivi par mouvement, le meilleur du jour suffisait. */
+export const dueMoves = (f: RepsFile, d: string) => (f.watchMoves ?? EMPTY_REPS.watchMoves ?? []).filter((k) => { const from = since(f, k); return k !== 'autres' && !!from && from <= d })
+/** Part de l'objectif du jour (1 = journée réussie : chaque mouvement prévu a atteint le sien). */
+export const dayPart = (f: RepsFile, d: string) => {
+  const r = (k: string) => (f.log[d]?.[k] ?? 0) / targetOn(f, d, k), L = dueMoves(f, d)
+  return L.length ? L.reduce((t, k) => t + Math.min(1, r(k)), 0) / L.length : Math.max(0, ...Object.keys(f.log[d] ?? {}).map(r))
+}
 
 /** Meilleur mouvement du jour (reps) : la journée est réussie dès qu'un mouvement atteint le sien. */
 export const dayBest = (f: RepsFile, d: string) => Math.max(0, ...Object.values(f.log[d] ?? {}))
-export const daySuccess = (f: RepsFile, d: string) => dayPart(f, d) >= 1
+export const daySuccess = (f: RepsFile, d: string) => dayPart(f, d) >= 0.9999
 
 /** Série en cours : jours consécutifs à l'objectif (aujourd'hui compte s'il est atteint, sinon on part d'hier). */
 export function streak(f: RepsFile, today: Date) {

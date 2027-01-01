@@ -66,29 +66,32 @@ function StageVis({ v, b, at }: { v: Vis | null; b: Box; at: 'play' | 'pick' | '
 
 // ---------- Jours ----------
 
+/** Quelques jours à la fois, de même largeur, et des flèches pour avancer ou reculer. */
 function Strip({ list, cur, today, onPick }: { list: Instance[]; cur: string; today: string; onPick: (id: string) => void }) {
-  const box = useRef<HTMLDivElement>(null), first = useRef(true)
-  const [pil, setPil] = useState<{ x: number; w: number } | null>(null)
-  useLayoutEffect(() => {
-    const el = box.current, b = el?.querySelector<HTMLElement>('button.on')
-    if (!el || !b) return
-    const f = () => setPil({ x: b.offsetLeft, w: b.offsetWidth })
-    f()
-    el.scrollTo({ left: b.offsetLeft - (el.clientWidth - b.offsetWidth) / 2, behavior: first.current ? 'auto' : 'smooth' })
-    first.current = false
-    document.fonts?.ready.then(f).catch(() => {})
-  }, [cur, list.length])
+  const box = useRef<HTMLDivElement>(null), [W, setW] = useState(0), [at, setAt] = useState<number | null>(null), [dir, setDir] = useState(0), x0 = useRef<number | null>(null)
+  useLayoutEffect(() => { const el = box.current; if (!el) return; const f = () => setW(el.clientWidth), o = new ResizeObserver(f); f(); o.observe(el); return () => o.disconnect() }, [])
+  const phone = W < 420, n = Math.min(list.length, Math.max(3, Math.min(5, Math.floor((W - 84) / (phone ? 92 : 116))))), i = Math.max(0, list.findIndex((x) => uid(x) === cur))
+  const clip = (k: number) => Math.max(0, Math.min(list.length - n, k))
+  useEffect(() => { setAt(null) }, [cur])
+  const from = clip(at ?? i - Math.floor(n / 2)), L = list.slice(from, from + n), on = L.findIndex((x) => uid(x) === cur)
+  const move = (q: number) => { setDir(q); setAt(clip(from + q * n)) }
   const t0 = parseDay(today)
   const name = (x: Instance) => {
-    const d = parseDay(x.date), n = Math.round((d.getTime() - t0.getTime()) / 864e5)
-    const day = n === 0 ? "Aujourd'hui" : n === 1 ? 'Demain' : n === -1 ? 'Hier' : cap(d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', ...(d.getMonth() !== t0.getMonth() ? { month: 'short' } : {}) }))
-    return day + (x.rehab ? ', rééd.' : '')
+    const d = parseDay(x.date), k = Math.round((d.getTime() - t0.getTime()) / 864e5)
+    return k === 0 ? "Aujourd'hui" : k === 1 ? 'Demain' : k === -1 ? 'Hier' : cap(d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }))
   }
+  const full = (x: Instance) => `${cap(parseDay(x.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}, ${x.t.title}${x.rehab ? ', rééducation' : ''}${x.activity ? ', faite' : ''}`
   return (
-    <div className="sd-strip" ref={box} role="tablist" aria-label="Séances du plan"><div>
-      {pil && <span className="mb-pil" style={{ width: pil.w, transform: `translateX(${pil.x}px)` }} />}
-      {list.map((x) => { const u = uid(x); return <button key={u} role="tab" aria-selected={u === cur} className={cls(u === cur && 'on')} onClick={() => onPick(u)}>{x.activity && <Ic n="check" s={13} w={3} />}{name(x)}</button> })}
-    </div></div>
+    <div className="sd-strip" ref={box} onTouchStart={(e) => { x0.current = e.touches[0].clientX }} onTouchEnd={(e) => { const d = e.changedTouches[0].clientX - (x0.current ?? 0); if (Math.abs(d) > 45) move(d < 0 ? 1 : -1) }}>
+      {W > 0 && <div style={{ maxWidth: n * 124 + 84 }}>
+        <button className="ar" aria-label="Séances d’avant" disabled={from === 0} onClick={() => move(-1)}><Ic n="left" s={16} w={2.4} /></button>
+        <div role="tablist" aria-label="Séances du plan">
+          {on >= 0 && <span className="mb-pil" style={{ width: `${100 / n}%`, transform: `translateX(${on * 100}%)` }} />}
+          <div key={from} className={cls(dir > 0 ? 'nx' : dir < 0 && 'pv')}>{L.map((x) => { const u = uid(x); return <button key={u} role="tab" aria-selected={u === cur} title={full(x)} className={cls(u === cur && 'on')} onClick={() => { setDir(0); onPick(u) }}>{x.activity && <Ic n="check" s={13} w={3} />}{name(x)}</button> })}</div>
+        </div>
+        <button className="ar" aria-label="Séances d’après" disabled={from >= list.length - n} onClick={() => move(1)}><Ic n="right" s={16} w={2.4} /></button>
+      </div>}
+    </div>
   )
 }
 
