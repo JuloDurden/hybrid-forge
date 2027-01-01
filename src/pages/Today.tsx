@@ -1,5 +1,6 @@
 import { BandPic } from '../components/Bands'
-import { LoadPic } from '../components/Load'
+import { LoadShot, RigModal } from '../components/Rig'
+import { changes, rigAt, rigsOf } from '../lib/rig'
 import { VaryModal } from '../components/Vary'
 import { bandTxt, famOf } from '../lib/ladder'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -140,6 +141,21 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const [vary, setVary] = useState<string | null>(null) // mouvement à varier
   // un mouvement varié en cours de séance : le déroulé suit, sans perdre sa place
   useEffect(() => { setRun((r) => { if (!r || r.done) return r; const n = ctx.all.find((i) => uid(i) === uid(r.x)); if (!n || n === r.x) return r; const m = modelOf(n); return m.steps.length === r.m.steps.length ? { ...r, x: n, m } : r }) }, [ctx.all])
+  // ----- charges : la vue 3D s'ouvre seule quand il faut toucher au matériel, et au toucher le reste du temps
+  const [rig, setRig] = useState<{ at: number; part?: number } | null>(null)
+  const shownM = run?.m ?? model, rigs = useMemo(() => (shownM ? rigsOf(shownM) : []), [shownM])
+  const last = useRef<number | null>(null), seen = useRef(new Set<string>()), rk = run && !run.done ? run.k : null
+  useEffect(() => {
+    const k0 = last.current; last.current = rk
+    if (rk == null || !run) { setRig(null); if (!run) seen.current.clear(); return }
+    const at = rigAt(run.m, rigs, rk), r = rigs[at], back = k0 != null && rk < k0
+    if (!r) { setRig(null); return }
+    const old = seen.current.has(r.id) || back || (k0 == null && run.m.steps[rk].t === 'set' && (run.m.steps[rk].n ?? 1) > 1), loop = !!run.m.parts[r.p].loop
+    rigs.forEach((q) => { if (q === r || (loop && q.p === r.p)) seen.current.add(q.id) })
+    if (!old && changes(rigs, at)) setRig({ at, part: loop ? r.p : undefined })
+  }, [rk]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rigFor = (key?: string, load?: string | null) => rigs.findIndex((q) => { const y = shownM!.parts[q.p].items[q.i].it; return y.key === key && y.load === load })
+  const openRig = (y: { key?: string; load?: string | null }) => { const at = rigFor(y.key, y.load); if (at >= 0) setRig({ at }) }
   const [videoOf, setVideoOf] = useState<string | null>(null) // la vidéo ne s'ouvre que pour le mouvement où elle est demandée
   const store = (i: Instance) => `hf.play.${i.date}.${i.rehab ? 'r' : 'p'}.${i.id}`
   const saved = useMemo(() => (x ? ls<Saved | null>(store(x), null) : null), [x, run])
@@ -186,7 +202,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   useEffect(() => { if (!playing) return; document.body.classList.add('mb-playing'); return () => document.body.classList.remove('mb-playing') }, [playing])
   const keys = useRef<(e: KeyboardEvent) => void>(() => {})
   keys.current = (e) => {
-    if (!run || rules || vary || /INPUT|TEXTAREA|BUTTON/.test((e.target as HTMLElement).tagName) && e.key !== 'Escape' && !e.key.startsWith('Arrow')) return
+    if (!run || rules || vary || rig || /INPUT|TEXTAREA|BUTTON/.test((e.target as HTMLElement).tagName) && e.key !== 'Escape' && !e.key.startsWith('Arrow')) return
     if (e.key === 'Escape') quit()
     else if (run.done) return
     else if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); next() }
@@ -256,7 +272,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
   const load = c.it.load ? `à ${c.it.load}` : ''
   const line = s === 'break' ? `Ensuite : ${P.title}` : s === 'time' ? (P.key === 'run' ? c.dose : st!.side || '') : tm || s === 'loop' ? `${amt(c)} ${c.unit} ${load}`.trim() : c.it.load ?? (c.unit === 'reps' && !/élastique|coquillage/i.test(c.it.name) ? 'Au poids du corps' : '')
   const mounts = M.parts.flatMap((p) => p.items).filter((q, i, A) => (q.it.take || q.it.band) && A.findIndex((z) => z.it.key === q.it.key && z.it.load === q.it.load) === i).map((q) => q.it).slice(0, 5)
-  const prep = mounts.length > 0 && <div className="sd-ml">{mounts.map((q) => <p key={q.id}><b>{q.name}<small>{q.band ? `${q.band} kg d’aide` : <>{q.load}{q.take!.two ? ' par main' : ''}</>}</small></b>{q.band ? <BandPic kg={q.band} /> : <LoadPic l={q.take!} s={q.take!.kind === 'db' || q.take!.kind === 'kb' ? 0.85 : 0.72} label={q.mount ?? q.load ?? ''} />}</p>)}</div>
+  const prep = mounts.length > 0 && <div className="sd-ml">{mounts.map((q) => { const t = <b>{q.name}<small>{q.band ? `${q.band} kg d’aide` : <>{q.load}{q.take!.two ? ' par main' : ''}</>}</small></b>; return q.band || q.take!.kind === 'pulley' ? <p key={q.id}>{t}{q.band ? <BandPic kg={q.band} /> : <LoadShot l={q.take!} w={104} h={66} label={q.mount ?? q.load ?? ''} />}</p> : <button key={q.id} onClick={() => openRig(q)} aria-label={`Voir la charge : ${q.name}, ${q.load}`}>{t}<LoadShot l={q.take!} w={104} h={66} label={q.mount ?? q.load ?? ''} /></button> })}</div>
   const take = s !== 'break' && s !== 'time' ? c.it.take : null
   const how = s === 'break' ? (cool ? ['Range le matériel.', 'Déroule ton tapis.', 'Marche un peu, laisse le cœur redescendre.'] : M.mat.filter((t) => t !== 'Tapis' && !(prep && /^(Haltère|Barre \d|Barre olympique|Kettlebell)/.test(t))).map((t) => `${t} à portée de main`)) : [...(c.it.how ?? []).slice(0, desk ? 4 : 3), ...(c.it.extra ? [c.it.extra] : [])]
   const l0 = c.it.key ? lastOf(c.it.key) : null
@@ -340,7 +356,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
               )
             })}
           </div>
-          <div className="mb-inf mb-swp" key={`inf-${cur}-${pi}-${ci}`}><span className="mb-tile" style={{ '--k': P.color } as CSSProperties}><Ic n="yoga" s={20} c="var(--k)" /></span><div><b>{c.it.name}</b><p>{c.it.band ? `${c.it.band} kg d’aide : ${bandTxt(c.it.band)}` : c.it.take ? `${c.it.load}${c.it.take.two ? ' par main' : ''}${c.it.role ? `, ${c.it.role.toLowerCase()}` : ''}` : c.it.role ?? c.it.mob?.why ?? c.it.how?.[0] ?? c.dose}</p></div>{c.it.take && <LoadPic l={c.it.take} s={c.it.take.kind === 'db' || c.it.take.kind === 'kb' ? 0.85 : 0.65} label={c.it.mount ?? c.it.load ?? ''} />}{c.it.band && <BandPic kg={c.it.band} s={1.15} />}</div>
+          <div className="mb-inf mb-swp" key={`inf-${cur}-${pi}-${ci}`}><span className="mb-tile" style={{ '--k': P.color } as CSSProperties}><Ic n="yoga" s={20} c="var(--k)" /></span><div><b>{c.it.name}</b><p>{c.it.band ? `${c.it.band} kg d’aide : ${bandTxt(c.it.band)}` : c.it.take ? `${c.it.load}${c.it.take.two ? ' par main' : ''}${c.it.role ? `, ${c.it.role.toLowerCase()}` : ''}` : c.it.role ?? c.it.mob?.why ?? c.it.how?.[0] ?? c.dose}</p></div>{c.it.take && <button className="rig-op" onClick={() => openRig(c.it)} aria-label="Voir la charge en 3D"><LoadShot l={c.it.take} w={92} h={50} label={c.it.mount ?? c.it.load ?? ''} /></button>}{c.it.band && <BandPic kg={c.it.band} s={1.15} />}</div>
         </section>
 
         {desk ? (
@@ -363,12 +379,13 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
                   <g className={cls('sd-rx', tm && 'on')} fill="none" strokeWidth="16" transform="rotate(-90 132 132)"><circle cx="132" cy="132" r="118" stroke="var(--c2)" /><circle className={cls('mb-rg', (!tm || el === 0) && 'q')} cx="132" cy="132" r="118" stroke={tm?.kind === 'rest' || tm?.kind === 'up' ? 'var(--am)' : 'var(--k)'} strokeLinecap="round" strokeDasharray={CI} strokeDashoffset={!tm ? 0 : tm.kind === 'up' ? CI * (1 - Math.min(1, (el + 1) / 300)) : left === 0 ? CI : CI * (el === 0 ? 0 : 1 - (left - 1) / tm.total)} /></g>
                 </svg>
                 <div className="mb-num" role={tm ? 'timer' : undefined}><b style={{ fontSize: bf }}>{big}</b><small>{small}</small></div></div>
-                <div className="mb-swp mb-pnm" key={`${run.k}-${loopN}`}><span className="mb-tag2" style={{ color: s === 'break' ? 'var(--am)' : 'var(--k)' }}>{over}</span><h3>{title}</h3><span className="mb-side1">{line}{take && <span className="sd-mt" key={c.it.id}><LoadPic l={take} s={desk ? 1.25 : port || L0.kind === 'tab' ? 1.15 : 0.95} label={c.it.mount ?? c.it.load ?? ''} /></span>}{c.it.band && s !== 'break' && <span className="sd-mt"><BandPic kg={c.it.band} s={desk ? 1.35 : 1.15} /></span>}</span></div></div>
+                <div className="mb-swp mb-pnm" key={`${run.k}-${loopN}`}><span className="mb-tag2" style={{ color: s === 'break' ? 'var(--am)' : 'var(--k)' }}>{over}</span><h3>{title}</h3><span className="mb-side1">{line}{take && <button className="sd-mt rig-op" key={c.it.id} onClick={() => openRig(c.it)} aria-label="Voir la charge en 3D"><LoadShot l={take} w={desk ? 168 : phone ? 104 : 140} h={desk ? 96 : phone ? 52 : 80} label={c.it.mount ?? c.it.load ?? ''} /></button>}{c.it.band && s !== 'break' && <span className="sd-mt"><BandPic kg={c.it.band} s={desk ? 1.35 : 1.15} /></span>}</span></div></div>
               <div className="sd-mid">{s === 'break' && !cool && prep}<ol className="mb-swp" key={`h${run.k}-${loopN}`}>{how.map((h, i) => <li key={i}><i>{i + 1}</i><p>{h}</p></li>)}</ol>
                 {l0 && (s === 'set' || s === 'loop') && <span className="sd-ltm"><Ic n="clock" s={15} />Dernière fois, le {l0.date} : {l0.txt}</span>}</div>
               <div className="sd-bot">
                 <div className="sd-chs">{chips.map((h) => <button key={h.k} className={cls('sd-ch', tm?.kind === h.k && 'on')} onClick={() => run0(h.k, h.t)}><Ic n={tm?.kind === h.k ? 'close' : 'clock'} s={15} />{tm?.kind === h.k ? 'Arrêter' : h.l}</button>)}
                   {s === 'loop' && lp!.taps == null && <button className="sd-ch" onClick={endLoop}><Ic n="check" s={15} w={3} />AMRAP terminé</button>}
+                  {tight && take && take.kind !== 'pulley' && <button className="sd-ch" onClick={() => openRig(c.it)}><Ic n="dumb" s={15} />Voir la charge</button>}
                   {P.key === 'main' && s !== 'break' && <button className="sd-ouch" onClick={ouch}><Ic n="warn" s={15} />Ça fait mal{W >= 1700 ? ', passer au retour au calme' : ''}</button>}</div>
                 <div className="sd-act"><button className="sd-sq" onClick={back} disabled={!run.k && !run.n} aria-label="Revenir en arrière"><Ic n="left" s={24} w={2.4} /></button><button className="sd-gob" onClick={next}><b>{act[0]}</b><small>{act[1]}</small></button></div>
               </div>
@@ -386,6 +403,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
           <div className="mb-yct"><button className="mb-cta" onClick={() => start()}><Ic n="play" s={20} c="#fff" />{go1}</button>{resumable ? <button className="mb-cta2" onClick={() => start(true)}>Du début</button> : x.activity ? <><a className="mb-cta2" href={`#seances/${x.activity.id}`} aria-label="Stats"><Ic n="chart" s={18} /></a><button className="mb-cta2" onClick={() => setBil(x)}><Ic n="edit" s={18} />{bilTxt}</button></> : late ? <button className="mb-cta2" onClick={() => ctx.moveSession(x, today)}><Ic n="move" s={18} />Aujourd’hui</button> : w965 && <span className="sd-wst"><Ic n="watch" s={18} />{x.date > today ? 'Bientôt sur la 965' : 'Sur ta 965'}</span>}</div>
         </>}
       </div>
+      {rig && rigs[rig.at] && <RigModal key={`${rig.at}.${rig.part}`} list={rigs} start={rig.at} part={rig.part} when={run ? (st?.t === 'break' ? P.title : '') : ''} onClose={() => setRig(null)} />}
       {vary && (() => { const m = (run?.x ?? x).t.wod?.moves?.find((y) => y.key === vary); return m && <VaryModal m={m} when={s === 'set' ? `Série ${st!.n} sur ${c.n}` : M.title} onClose={() => setVary(null)} onPick={(n) => ctx.vary(run?.x ?? x, vary, n)} /> })()}
       {bil && <FeelModal config={config} acts={bil.activity ? [bil.activity] : []} open onClose={() => setBil(null)} title={bil.t.title} min={bil.activity?.durationS ? Math.round(bil.activity.durationS / 60) : null} value={ctx.feelOf(bil)} onSave={async (f) => { await ctx.rate(bil, f); flash('Bilan enregistré.') }} />}
       <Modal open={rules} onClose={() => setRules(false)} title="Consignes" icon="info" color="#FF8B2B">

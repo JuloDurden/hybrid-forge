@@ -1,7 +1,7 @@
 import { FeelModal } from '../components/SessionFeel'
 import { boColor, zoneName } from '../lib/bobos'
 import { BandPic } from '../components/Bands'
-import { LoadPic } from '../components/Load'
+import { LoadShot } from '../components/Rig'
 import { useEffect, useMemo, useState } from 'react'
 import { addDays, categorize, isoDay, parseDay, type AppData } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
@@ -362,10 +362,10 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
                 <span style={{ width: 24, height: 24, borderRadius: 12, background: ok === true ? 'var(--lime)' : ok === false ? '#FF8B2B' : 'var(--surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic n={ok === true ? 'check' : ok === false ? 'warn' : 'dash'} s={14} c={ok == null ? 'var(--muted)' : DARK} w={2.6} /></span>
                 <span style={{ fontWeight: 600, fontSize: 14 }}>{it.name}{it.role && <small className="mv-s">{it.role}</small>}</span>
                 <span style={{ fontSize: 14, fontWeight: 500 }}>{it.dose}{it.load && <small className="mv-s">{it.load}{it.take?.two ? ' par main' : ''}</small>}</span>
-                <span style={{ fontWeight: 600, fontSize: 14, color: ok === false ? 'var(--or2)' : txt === 'non relevé' ? 'var(--muted)' : 'var(--text)' }}>{txt ?? (!a && it.band ? <BandPic kg={it.band} /> : !a && it.take ? <LoadPic l={it.take} s={0.9} label={it.mount ?? it.load ?? ''} /> : '')}</span>
+                <span style={{ fontWeight: 600, fontSize: 14, color: ok === false ? 'var(--or2)' : txt === 'non relevé' ? 'var(--muted)' : 'var(--text)' }}>{txt ?? (!a && it.band ? <BandPic kg={it.band} /> : !a && it.take ? <LoadShot l={it.take} w={96} h={56} label={it.mount ?? it.load ?? ''} /> : '')}</span>
                 <span className="ch" style={{ display: 'flex' }}><Ic n="chev" s={16} c="var(--muted)" /></span>
               </button>
-              {open[it.id] && a && it.take && <div style={{ padding: '10px 12px 0 52px' }}><LoadPic l={it.take} label={it.mount ?? it.load ?? ''} /></div>}
+              {open[it.id] && a && it.take && <div style={{ padding: '10px 12px 0 52px' }}><LoadShot l={it.take} w={170} h={104} label={it.mount ?? it.load ?? ''} /></div>}
               {open[it.id] && <MoveExpand config={config} it={it} />}
             </div>
           ))}

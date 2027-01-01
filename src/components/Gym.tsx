@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PE, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PE, type ReactNode } from 'react'
 import { BLACK, DBS, DISC, DISCS, KBS, loadsFor, lookOf, mountText, nearest, newSet, SLEEVE, type DiscSet, type Inv, type LoadKind, type Look, type Mount, type Piece } from '../lib/loads'
 import { calm, GEAR, type Gear } from '../lib/prefs'
 import type { Engine, Item, SceneCfg } from '../lib/scene3d'
 import { cls } from './stage'
+import { useScene } from './useScene'
 
 const f2 = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',')
 const pl = (n: number, s: string) => `${n} ${s}${n > 1 ? 's' : ''}`
@@ -52,28 +53,6 @@ function Seg<K extends string>({ list, cur, set, label }: { list: [K, string][];
 }
 const Colors = ({ label, cur, set, list = SWATCH }: { label: string; cur: string; set: (c: string) => void; list?: [string, string][] }) => <div className="gy-gp"><small>{label}</small><div className="gy-sw">{list.map(([c, n]) => <button key={c} style={{ background: c }} className={cls(c === cur && 'on')} aria-pressed={c === cur} aria-label={`${label} : ${n}`} onClick={() => set(c)} />)}</div></div>
 const Stepper = ({ v, set, label, step = 1, max }: { v: number; set: (n: number) => void; label: string; step?: number; max: number }) => <span className="rg-st" role="group" aria-label={label}><button onClick={() => set(Math.max(0, v - step))} aria-label={`${label}, moins`}>−</button><b style={{ minWidth: 30 }} aria-live="polite">{v}</b><button onClick={() => set(Math.min(max, v + step))} disabled={v >= max} aria-label={`${label}, plus`}>+</button></span>
-
-/** Une scène 3D attachée à un canvas : chargée à la demande, puis tenue au courant. */
-function useScene(box: RefObject<HTMLDivElement | null>, cv: RefObject<HTMLCanvasElement | null>, cfg: SceneCfg, on: { hover: (k: string | null) => void; pick: (k: string | null) => void; turn: () => void }) {
-  const eng = useRef<Engine | null>(null), cur = useRef(cfg), cbs = useRef(on), [state, setState] = useState<'load' | 'ok' | 'ko'>('load')
-  useLayoutEffect(() => { cur.current = cfg; cbs.current = on })
-  useEffect(() => {
-    let dead = false, ro: ResizeObserver | null = null
-    const font = document.fonts?.load ? Promise.all([document.fonts.load('700 40px Outfit'), document.fonts.load('600 40px Outfit')]).catch(() => {}) : Promise.resolve()
-    Promise.all([import('../lib/scene3d'), font]).then(([m]) => {
-      if (dead || !cv.current || !box.current) return
-      const e = m.make3D(cv.current, { hover: (k) => cbs.current.hover(k), pick: (k) => cbs.current.pick(k), turn: () => cbs.current.turn() })
-      eng.current = e
-      const fit = () => { const r = box.current; if (r?.clientWidth && r.clientHeight) e.size(r.clientWidth, r.clientHeight) }
-      fit(); e.set(cur.current); ro = new ResizeObserver(fit); ro.observe(box.current)
-      if (cur.current.kind === 'room') e.ready.then((ok) => { if (!dead) setState(ok ? 'ok' : 'ko') }); else setState('ok')
-    }).catch(() => { if (!dead) setState('ko') })
-    return () => { dead = true; ro?.disconnect(); eng.current?.dispose(); eng.current = null }
-  }, [box, cv])
-  const key = JSON.stringify(cfg)
-  useEffect(() => { eng.current?.set(cur.current) }, [key])
-  return [eng, state] as const
-}
 
 // ---------- Vignettes ----------
 
@@ -162,7 +141,7 @@ function Weights({ inv, set, plan, dark, sub, setSub }: { inv: Inv; set: (i: Inv
   const items: Item[] = []
   if (load) { if (cur) { if (bar) cur.add.forEach((s) => items.push({ id: s.id, kg: s.kg, n: 1 })); else items.push({ id: String(cur.base), kg: cur.base, n: 1 }) } } else if (bar) { let len = 0; for (const s of D) for (let j = 0; j < Math.floor(s.n / 2); j++) { const t = DISC[s.kg][1] + 0.001; if (len + t > SLEEVE[sub as 'bar' | 'ez']) { left++; continue } len += t; items.push({ id: s.id, kg: s.kg, n: 1 }) } } else items.push(...pieces(inv[sub as 'db' | 'kb']))
   const on = !load && sel && (bar ? items.some((i) => i.id === sel) || !!byId[sel]?.n : (inv[sub as 'db' | 'kb'][sel]?.n ?? 0) > 0) ? sel : null
-  const cfg: SceneCfg = { kind: sub, load, two: dual, dark, items, add: load && sub === 'db' && cur ? cur.add.map((s) => s.id) : [], discs: byId, col: bar ? {} : colors(inv[sub as 'db' | 'kb']), sel: on, pad: bar || load ? 1.03 : 1.13 }
+  const cfg: SceneCfg = { kind: sub, load, two: dual, dark, items, add: load && sub === 'db' && cur ? cur.add.map((s) => s.id) : [], cuff: load && sub === 'db' ? cur?.cuff : undefined, discs: byId, col: bar ? {} : colors(inv[sub as 'db' | 'kb']), sel: on, pad: bar || load ? 1.03 : 1.13 }
   const twins = (s: DiscSet) => inv.discs.filter((q) => q.kg === s.kg && q.n > 0), nameOf = (s: DiscSet) => { const T = twins(s); return `${f2(s.kg)} kg${T.length > 1 ? `, jeu ${T.findIndex((q) => q.id === s.id) + 1}` : ''}` }
   const [eng, state] = useScene(box, cv, cfg, {
     hover: (k) => { const p = k && k !== on && !load ? eng.current?.px(k).sort((a, b) => b[0] - a[0])[0] : null; setTip(p ? { x: p[0], y: Math.max(42, p[1] - (bar ? 92 : 44)), t: `${bar ? nameOf(byId[k!]) : `${f2(Number(k))} kg`}, touche pour le régler` } : null) },
