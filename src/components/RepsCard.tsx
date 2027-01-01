@@ -25,7 +25,7 @@ export function RepsCard({ config, data }: { config: RepoConfig; data: AppData }
     timer.current = window.setTimeout(async () => {
       try {
         const fresh = await loadReps(config)
-        const merged = { ...fresh.data, ...next, forms: fresh.data.forms ?? next.forms, mix: fresh.data.mix ?? next.mix, weeks: { ...next.weeks, ...fresh.data.weeks }, log: { ...fresh.data.log, [today]: next.log[today] ?? {} } }
+        const merged = { ...fresh.data, ...next, forms: fresh.data.forms ?? next.forms, mix: fresh.data.mix ?? next.mix, skip: fresh.data.skip ?? next.skip, weeks: { ...next.weeks, ...fresh.data.weeks }, log: { ...fresh.data.log, [today]: next.log[today] ?? {} } }
         await saveReps(config, merged, fresh.sha, `reps du jour : ${dayTotal(merged, today)}`)
         setSaving('saved')
       } catch { setSaving('error') }

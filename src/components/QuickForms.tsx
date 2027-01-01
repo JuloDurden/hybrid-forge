@@ -74,7 +74,7 @@ const nameOf = (m: string, k: string) => (k === 'seance' ? 'En séance' : formsO
 export function FormWeek({ f, passes, move, color, part, onPick }: { f: RepsFile; passes: Passage[]; move: string; color: string; part?: 'a' | 'b'; onPick: () => void }) {
   const now = new Date(), days = byForm(f, passes, move, Array.from({ length: 7 }, (_, i) => isoDay(addDays(now, i - 6)))), x = formNow(f, move)
   const used = [...new Set(days.flatMap((d) => d.l.map(([k]) => k)))], top = Math.max(1, ...days.map((d) => d.l.reduce((s, [, n]) => s + n, 0))), forms = used.filter((k) => k !== 'seance')
-  const col = (k: string) => (k === 'seance' ? 'var(--k-str)' : `color-mix(in oklab, ${color} ${[100, 62, 38, 80][forms.indexOf(k) % 4]}%, ${forms.indexOf(k) % 2 ? 'var(--t)' : 'var(--surface)'})`)
+  const col = (k: string) => (k === 'seance' ? 'var(--k-str)' : `color-mix(in oklab, ${color} ${[100, 48, 30, 70][forms.indexOf(k) % 4]}%, ${forms.indexOf(k) === 2 ? 'var(--t)' : 'var(--surface)'})`)
   return (
     <div className="qf-wk">
       {x && part !== 'b' && <button className="qf-wp" onClick={onPick} aria-label={`${label(move)}, ${x.name}. Changer la variante`}><Podium k={x.key} p={1} play /><span className="qf-t"><b>{x.name}</b><em>Ta variante du moment</em></span><span className="qf-go"><Ic n="swap" s={15} />Changer</span></button>}

@@ -291,7 +291,7 @@ export function SessionStats({ config, data, s, all, plan, focus }: { config: Re
         </>
       )}
 
-      <FeelModal open={modal === 'feel'} onClose={() => setModal(null)} title={sessTitle(s)} min={Math.round(s.durationS / 60)} value={feel} onSave={(f) => saveF({ ...feel, ...f })} />
+      <FeelModal config={config} acts={s.activities.filter((a) => a.source === 'garmin')} open={modal === 'feel'} onClose={() => setModal(null)} title={sessTitle(s)} min={Math.round(s.durationS / 60)} value={feel} onSave={(f) => saveF({ ...feel, ...f })} />
       <Modal open={modal === 'redo'} onClose={() => setModal(null)} title="Refaire cette séance" icon="watch" color="#FF8B2B">
         <MCard><span className="hf-lab">Envoyer à la 965</span><label className="small">Le <input type="date" className="select" value={date} onChange={(e) => setDate(e.target.value)} /></label><button className="hf-btn or" onClick={() => { redo(); setModal(null) }}><Ic n="watch" s={15} />Envoyer</button></MCard>
         <MCard><span className="hf-lab">Garder comme modèle</span><span className="small muted">Mouvements et charge de la meilleure série, modifiables ensuite dans le créateur de WOD.</span><button className="hf-btn" onClick={() => { saveModel(); setModal(null) }}>Enregistrer comme modèle</button></MCard>

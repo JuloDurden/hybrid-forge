@@ -2,13 +2,16 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { quickText, recoveryLabel, addDays, categorize, isoDay, mondayOf, parseDay, type Activity, type AppData, type Category } from '../lib/data'
 import type { RepoConfig } from '../lib/github'
 import { FormModal, QuickPodiums, QuickRows } from '../components/QuickForms'
-import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, mondayIso, quickTips, quickWeek, streak, targetOn, type QuickTip, type RepsFile } from '../lib/reps'
+import { combine, EMPTY_REPS, isOff, loadReps, loadWatchReps, REP_MOVES, mondayIso, quickTips, quickWeek, streak, targetOn, type Passage, type QuickTip, type RepsFile, type WatchReps } from '../lib/reps'
+import { rated, sores } from '../lib/bobos'
 import { FeelModal } from '../components/SessionFeel'
 import { QuickTips, QuickWeekView } from '../components/QuickWeek'
 import { doneFor, fmtDone, sessionImage, sessionParts } from '../lib/sessionModel'
 import { usePlan, type PlanCtx } from '../lib/usePlan'
 import type { Instance, Kind } from '../lib/plans'
 import { WMOVES } from '../lib/wod'
+import { FormTipCard, MixModal, PassChips } from '../components/QuickMix'
+import { formTip } from '../lib/forms'
 import { RepsCard } from '../components/RepsCard'
 import { Roll, Dot, fmtMin, fmtNum, Gauge, Ic, Legend, MCard, Modal, MRow, NotchCard, RingG, shapePath, Stat, Title, useSize } from '../components/ui'
 
@@ -180,6 +183,11 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
   const qToday = qMoves.map((k) => ({ k, label: REP_MOVES.find((m) => m.id === k)?.label ?? k, t: targetOn(reps, today, k), n: both.log[today]?.[k] ?? 0, s: (watch as { session?: Record<string, Record<string, number>> }).session?.[today]?.[k] ?? 0 }))
   const qStreak = streak(both, new Date())
   const offToday = isOff(reps, today)
+  // l'effort noté a-t-il monté cette semaine ? (ou une vraie douleur)
+  const harder = useMemo(() => {
+    const cut = isoDay(addDays(parseDay(today), -7)), old = isoDay(addDays(parseDay(today), -14)), R = rated(ctx.all, ctx.feel), avg = (l: typeof R) => (l.length ? l.reduce((s, r) => s + r.rpe, 0) / l.length : 5), now = R.filter((r) => r.x.date > cut), was = R.filter((r) => r.x.date > old && r.x.date <= cut)
+    return avg(now) > avg(was) + 0.5 || sores(ctx.all, ctx.feel, today).some((h) => /épaule|coude|poignet|genou|lombaire/.test(h.z))
+  }, [ctx.all, ctx.feel, today])
   const qTips = Object.keys(watch).length ? quickTips(both, today, ctx.view.pain) : [], qAsk = qTips.some((t) => t.to !== t.from)
 
   // séance du jour, et la dernière fois
@@ -355,17 +363,17 @@ export function Home({ config, data }: { config: RepoConfig; data: AppData }) {
           </div>
         )}
       </div>
-      {inst && <FeelModal open={bil} onClose={() => setBil(false)} title={inst.t.title} min={inst.activity?.durationS ? Math.round(inst.activity.durationS / 60) : null} value={ctx.feelOf(inst)} onSave={(f) => ctx.rate(inst, f)} />}
-      <HomeModals config={config} modal={modal} close={close} data={data} today={today} week={week} qToday={qToday} qStreak={qStreak} reps={reps} both={both} tips={qTips} onReps={setReps} weekInt={weekInt} inst={inst} walksToday={walksToday} />
+      {inst && <FeelModal config={config} acts={inst.activity ? [inst.activity] : []} open={bil} onClose={() => setBil(false)} title={inst.t.title} min={inst.activity?.durationS ? Math.round(inst.activity.durationS / 60) : null} value={ctx.feelOf(inst)} onSave={(f) => ctx.rate(inst, f)} />}
+      <HomeModals config={config} modal={modal} close={close} data={data} today={today} week={week} qToday={qToday} qStreak={qStreak} passes={(watch as WatchReps).passes ?? []} harder={harder} reps={reps} both={both} tips={qTips} onReps={setReps} weekInt={weekInt} inst={inst} walksToday={walksToday} />
     </>
   )
 }
 
-function HomeModals({ config, modal, close, data, today, week, qToday, qStreak, both, tips, onReps, weekInt, inst, walksToday }: {
-  tips: QuickTip[]; onReps: (f: RepsFile) => void
+function HomeModals({ passes, harder, config, modal, close, data, today, week, qToday, qStreak, both, tips, onReps, weekInt, inst, walksToday }: {
+  passes: Passage[]; harder: boolean; tips: QuickTip[]; onReps: (f: RepsFile) => void
   config: RepoConfig; modal: ModalKey; close: () => void; data: AppData; today: string; week: ReturnType<typeof useWeek>; qToday: { k: string; label: string; n: number; s: number; t: number }[]; qStreak: number; reps: RepsFile; both: RepsFile; weekInt: number; inst?: Instance; walksToday: number
 }) {
-  const [form, setForm] = useState<string | null>(null)
+  const [form, setForm] = useState<string | null>(null), [mix, setMix] = useState<Passage | null>(null), ftip = modal === 'quick' ? formTip(both, passes, qToday.map((q) => q.k), today, harder) : null
   const hd = data.health[today] ?? {}
   const intra = data.intraday?.date === today ? data.intraday : {}
   const lv = intra.sleep?.levels ?? []
@@ -425,10 +433,12 @@ function HomeModals({ config, modal, close, data, today, week, qToday, qStreak, 
         {(intra.bb?.length ?? 0) > 1 && <MCard><span className="hf-lab">Body Battery dans la journée</span><Bars vals={intra.bb!.map((x) => ({ v: x.v }))} h={110} color="#C8F26A" max={100} gap={2} /><div className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}><span>0 h</span><span>plus haut {hd.bbHigh ?? '–'} · plus bas {hd.bbLow ?? '–'}</span></div></MCard>}
         <MCard><span className="hf-lab">Variabilité</span><MRow a="HRV cette nuit" b={`${hd.hrv ?? '–'} ms`} n={hd.hrvBaseLow ? `zone ${hd.hrvBaseLow}-${hd.hrvBaseHigh}` : undefined} /><MRow a="Moyenne 7 jours" b={`${hd.hrvWeekly ?? '–'} ms`} /><MRow a="Charge aiguë" b={hd.acuteLoad ?? '–'} /></MCard>
       </Modal>
-      <Modal open={modal === 'quick' && !form} onClose={close} title="Quickies" icon="bolt" color={ACC.forme} wide head className="qf-md">
+      <Modal open={modal === 'quick' && !form && !mix} onClose={close} title="Quickies" icon="bolt" color={ACC.forme} wide head className="qf-md">
         {window.innerWidth < 700 ? <QuickRows f={both} list={qToday} onPick={setForm} /> : <QuickPodiums f={both} list={qToday} onPick={setForm} />}
         <div className="qf-2">
           <div>
+            <MCard><span className="hf-lab">Tes passages du jour</span><PassChips f={both} passes={passes} moves={qToday.map((q) => q.k)} today={today} onPick={setMix} /></MCard>
+            {ftip && <MCard><span className="hf-lab">Ta variante</span><FormTipCard t={ftip} config={config} today={today} onSee={() => setForm(ftip.move)} onDone={onReps} /></MCard>}
             {tips.length > 0 && <MCard><span className="hf-lab">Pour la suite</span><QuickTips list={tips} config={config} today={today} onDone={onReps} /></MCard>}
             <MCard><span className="hf-lab">Ma semaine de Quickies</span><QuickWeekView list={quickWeek(both, mondayIso(today), today)} /></MCard>
             <MCard><span className="hf-lab">Suivi</span><MRow a="Série en cours" b={`${qStreak} jour${qStreak > 1 ? 's' : ''}`} c="var(--lime)" />{qToday.map((q) => <MRow key={q.k} a={`Objectif, ${q.label.toLowerCase()}`} b={q.t} />)}</MCard>
@@ -436,6 +446,7 @@ function HomeModals({ config, modal, close, data, today, week, qToday, qStreak, 
           <div className="hf-old" style={{ padding: 0 }}><RepsCard key={JSON.stringify([both.weeks, both.targets, both.forms])} config={config} data={data} /></div>
         </div>
       </Modal>
+      {modal === 'quick' && mix && <MixModal config={config} f={both} passes={passes} start={mix} onClose={() => setMix(null)} onDone={onReps} />}
       {modal === 'quick' && form && <FormModal config={config} f={both} move={form} today={today} onClose={() => setForm(null)} onDone={onReps} />}
       <Modal open={modal === 'energie'} onClose={close} title="Énergie" icon="flame" color={ACC.energie}>
         <MCard><div style={{ display: 'flex', alignItems: 'center', gap: 16 }}><RingG pct={(hd.activeKcal ?? 0) / 750} size={130} color={ACC.energie} label="Calories actives"><span style={{ fontSize: 28, fontWeight: 600, lineHeight: 1 }}>{fmtNum(hd.activeKcal)}</span><span className="small muted">kcal actives</span></RingG><div style={{ display: 'flex', flexDirection: 'column' }}><span style={{ fontSize: 30, fontWeight: 600 }}>{fmtNum(hd.totalKcal)}</span><span className="small muted">kcal au total aujourd'hui</span></div></div></MCard>

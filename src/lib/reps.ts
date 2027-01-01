@@ -14,6 +14,7 @@ export interface RepsFile {
   offDays?: number[] // jours de repos (0 = dimanche … 6 = samedi) : rien sur la montre, la série n'est pas cassée
   forms?: { at: string; move: string; key: string; name: string; g: string }[] // variante choisie, à partir d'un moment ; nom et exercice lus par l'envoi vers la montre
   mix?: Record<string, Record<string, Record<string, number>>> // passage -> mouvement -> variante -> reps, noté après coup
+  skip?: Record<string, string> // mouvement -> jour où une variante plus dure a été refusée
   weeks?: Record<string, Record<string, number>> // suggestions de fin de semaine déjà tranchées (lundi -> mouvement -> objectif retenu)
 }
 export const REPS_PATH = 'data/daily/reps.json'
@@ -87,7 +88,7 @@ export function moveOfName(name: string): string | undefined {
 
 type DayMoves = Record<string, Record<string, number>>
 /** Un passage : des reps d'un mouvement dans une activité (un Quickie, ou la part d'une séance). */
-export interface Passage { id: string; at: string; move: string; n: number; session?: boolean }
+export interface Passage { id: string; at: string; move: string; n: number; session?: boolean; g?: string } // g : exercice Garmin relevé
 const add = (m: DayMoves, d: string, k: string, n: number) => { m[d] = { ...(m[d] ?? {}), [k]: (m[d]?.[k] ?? 0) + n } }
 
 export type WatchReps = DayMoves & { session?: DayMoves; passes?: Passage[] }
@@ -104,15 +105,15 @@ export async function loadWatchReps(c: RepoConfig, data: AppData, from: string, 
   const load = (list: typeof acts) => Promise.all(list.map((a) => loadSets(c, a.id).then((sets) => ({ a, d: a.start.slice(0, 10), sets })).catch(() => ({ a, d: a.start.slice(0, 10), sets: [] }))))
   const [rq, rs] = await Promise.all([load(quick), load(sess)])
   const m: DayMoves = {}, by = new Map<string, Passage>()
-  const note = (a: (typeof acts)[number], k: string, n: number, session?: boolean) => { const i = `${a.id}:${k}`, p = by.get(i); if (p) p.n += n; else by.set(i, { id: String(a.id), at: a.start.slice(0, 16).replace(' ', 'T'), move: k, n, session }) }
-  for (const r of rq) for (const x of r.sets) if (x.type === 'ACTIVE' && x.reps) { const k = moveOfName(r.a.name) ?? moveOfGarmin(x.category, x.exercise); add(m, r.d, k, x.reps); note(r.a, k, x.reps) }
+  const note = (a: (typeof acts)[number], k: string, n: number, g: string, session?: boolean) => { const i = `${a.id}:${k}`, p = by.get(i); if (p) p.n += n; else by.set(i, { id: String(a.id), at: a.start.slice(0, 16).replace(' ', 'T'), move: k, n, session, g }) }
+  for (const r of rq) for (const x of r.sets) if (x.type === 'ACTIVE' && x.reps) { const k = moveOfName(r.a.name) ?? moveOfGarmin(x.category, x.exercise); add(m, r.d, k, x.reps); note(r.a, k, x.reps, `${x.category}/${x.exercise}`) }
   // mouvements du défi en cours ce jour-là : activés sur la montre, ou déjà commencés (montre ou saisie)
   const active = (d: string) => new Set([...(f?.watchMoves ?? EMPTY_REPS.watchMoves ?? []), ...Object.keys(m[d] ?? {}), ...Object.keys(f?.log[d] ?? {})].filter((k) => k !== 'autres'))
   const session: DayMoves = {}
   for (const r of rs) for (const x of r.sets) {
     if (x.type !== 'ACTIVE' || !x.reps) continue
     const k = moveOfGarmin(x.category, x.exercise)
-    if (k !== 'autres' && active(r.d).has(k)) { add(session, r.d, k, x.reps); note(r.a, k, x.reps, true) }
+    if (k !== 'autres' && active(r.d).has(k)) { add(session, r.d, k, x.reps); note(r.a, k, x.reps, `${x.category}/${x.exercise}`, true) }
   }
   for (const [d, mv] of Object.entries(session)) for (const [k, n] of Object.entries(mv)) add(m, d, k, n)
   Object.defineProperty(m, 'session', { value: session, enumerable: false }) // hors des boucles sur les jours

@@ -376,7 +376,7 @@ function Detail({ ctx, x, config, w }: { ctx: PlanCtx; x: Instance; config: Repo
       {a && <a className="hf-btn or" href={`#seances/${a.id}`} style={{ alignSelf: 'flex-start' }}><Ic n="chart" s={16} c="currentColor" />Stats complètes</a>}
       {a && <button className="hf-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setBil(true)}><Ic n="edit" s={16} />{fl?.rpe ? `Bilan ${fl.rpe}/10` : 'Faire le bilan'}</button>}
       {a && Object.keys(fl?.bobos ?? {}).length > 0 && <div className="fb-ps">{Object.entries(fl!.bobos!).map(([z, v]) => <span key={z} className="fb-pill"><i style={{ background: boColor(v) }}>{v}</i>{zoneName(z)}</span>)}</div>}
-      <FeelModal open={bil} onClose={() => setBil(false)} title={x.t.title} min={a?.durationS ? Math.round(a.durationS / 60) : null} value={fl} onSave={(f) => ctx.rate(x, f)} />
+      <FeelModal config={config} acts={a ? [a] : []} open={bil} onClose={() => setBil(false)} title={x.t.title} min={a?.durationS ? Math.round(a.durationS / 60) : null} value={fl} onSave={(f) => ctx.rate(x, f)} />
       {!late && move}
     </div>
   )

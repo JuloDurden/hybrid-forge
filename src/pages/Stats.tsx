@@ -1,6 +1,7 @@
 import { FormModal, FormWeek, QuickRows, quickLines } from '../components/QuickForms'
+import { MixModal, PassChips } from '../components/QuickMix'
 import { formsOf } from '../lib/forms'
-import { loadWatchReps, type RepsFile, type WatchReps } from '../lib/reps'
+import { loadWatchReps, type Passage, type RepsFile, type WatchReps } from '../lib/reps'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { calm as noMotion } from '../lib/prefs'
 import { addDays, isoDay, type AppData } from '../lib/data'
@@ -174,7 +175,7 @@ export function Stats({ config, data }: { config: RepoConfig; data: AppData }) {
 
 function Board({ db, data, config, reps, onReps }: { db: StatsDB; data: AppData; config: RepoConfig; reps: RepsFile; onReps: (f: RepsFile) => void }) {
   // variantes des Quickies : ce qui a été fait ces 7 derniers jours, et le choix du moment
-  const today = isoDay(new Date()), [watch, setWatch] = useState<WatchReps>({}), [form, setForm] = useState<string | null>(null)
+  const today = isoDay(new Date()), [watch, setWatch] = useState<WatchReps>({}), [form, setForm] = useState<string | null>(null), [mix, setMix] = useState<Passage | null>(null)
   useEffect(() => { let ok = true; loadWatchReps(config, data, isoDay(addDays(new Date(), -7)), reps).then((w) => ok && setWatch(w)).catch(() => {}); return () => { ok = false } }, [config, data]) // eslint-disable-line react-hooks/exhaustive-deps
   const { w: W, h: H } = useViewport(), P = useMemo(() => place(W, H), [W, H]), desk = P.kind === 'desk', ph = P.kind === 'ph'
   const E: Engine = useMemo(() => makeStats(db, geoOf(P.kind, P.stg.width, P.stg.height)), [db, P.kind, P.stg.width, P.stg.height]), G = useMemo(() => geoOf(P.kind, P.stg.width, P.stg.height), [P.kind, P.stg.width, P.stg.height])
@@ -272,14 +273,15 @@ function Board({ db, data, config, reps, onReps }: { db: StatsDB; data: AppData;
 
   const week = (part?: 'a' | 'b') => <FormWeek key={s.q + part} part={part} f={reps} passes={watch.passes ?? []} move={s.q} color={QCOL[s.q]} onPick={() => setForm(s.q)} />
   const forms = formsOf(s.q).length ? week() : <QuickRows f={reps} list={quickLines(reps, watch, today)} onPick={setForm} />
-  const pick = form && <FormModal config={config} f={reps} move={form} today={today} onClose={() => setForm(null)} onDone={onReps} />
+  const chips = <PassChips f={reps} passes={watch.passes ?? []} moves={formsOf(s.q).length ? [s.q] : quickLines(reps, watch, today).map((q) => q.k)} today={today} onPick={setMix} />
+  const pick = mix ? <MixModal config={config} f={reps} passes={watch.passes ?? []} start={mix} onClose={() => setMix(null)} onDone={onReps} /> : form && <FormModal config={config} f={reps} move={form} today={today} onClose={() => setForm(null)} onDone={onReps} />
 
   if (desk) {
     const pp = db.mv.pull.s[db.mv.pull.s.length - 1]
     const R: Record<Tab, ReactNode> = {
       r: <><Sdh i="cal">Tes jours préférés</Sdh>{b7}<Sdh i="paw">Avec Willow</Sdh>{willow}{wil}<span className="mb-hint">Les 100 derniers jours. {pl(wst, 'jour')} d’affilée jusqu’à hier.</span><Sdh i="star">Repères</Sdh><Kvs l={T.reg} /></>,
       f: <>{visF}<Sdh i="star">Meilleures séries de la période</Sdh><div>{keys.map(rec)}</div><Sdh i="flag">Objectif tractions</Sdh><div className="sx-two"><Big v={`${g0} sur ${g1}`} l="tractions strictes" />{pp && <Big v={pp[1].map((x) => x[0]).join(', ')} l={`à l’élastique, le ${dd(pp[0])}`} />}</div><div className="sx-g5" style={{ gridTemplateColumns: `repeat(${g1},1fr)` }}>{Array.from({ length: g1 }, (_, i) => <i key={i} className={cls(i < g0 && 'on')} />)}</div></>,
-      q: <>{forms}<Sdh i="cal">Par semaine</Sdh>{q12}<Sdh i="bolt">Par jour</Sdh>{q34}<Kvs l={T.quick} /><Sdh i="clock">Quand tu les fais</Sdh>{sl}</>,
+      q: <>{forms}<Sdh i="bolt">Tes passages du jour</Sdh>{chips}<Sdh i="cal">Par semaine</Sdh>{q12}<Sdh i="bolt">Par jour</Sdh>{q34}<Kvs l={T.quick} /><Sdh i="clock">Quand tu les fais</Sdh>{sl}</>,
       c: <><Demo k="run" /><Sdh i="star">Repères</Sdh><Kvs l={[...T.run1, ...T.run2]} /><Sdh i="heart">Tapis ou dehors</Sdh>{terrain}<span className="mb-hint">Le tapis flatte l’allure. Pour comparer deux sorties, compare le même terrain.</span></>,
     }
     return (
@@ -313,9 +315,9 @@ function Board({ db, data, config, reps, onReps }: { db: StatsDB; data: AppData;
       <div className="sx-dh" style={ph ? { top: 8 } : undefined}><a href="#resume" className="sx-dbt" aria-label="Retour à l'accueil"><Ic n="left" s={20} w={2.2} /></a><h1>Statistiques</h1>{wide && vt}{!ph && <span style={{ flex: 1 }} />}{wide && pt2}
         <button className="sx-dbt" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}><Ic n={theme === 'dark' ? 'sun' : 'moon'} s={18} /></button></div>
       {!wide && vt}{lists}{stage}{!wide && pt2}
-      {ph ? <div className="sx-stw" ref={strip} style={P.crd}>{s.v === 'q' && (formsOf(s.q).length ? <>{bx('Ta variante', week('a'))}{bx('Tes 7 derniers jours', week('b'))}</> : quickLines(reps, watch, today).map((q) => bx(`${q.label} du jour`, <QuickRows f={reps} list={[q]} onPick={setForm} />)))}<div className="sx-crd">{crds}</div>{dts}</div> : <>
+      {ph ? <div className="sx-stw" ref={strip} style={P.crd}>{s.v === 'q' && (formsOf(s.q).length ? <>{bx('Ta variante', week('a'))}{bx('Tes 7 derniers jours', week('b'))}</> : quickLines(reps, watch, today).map((q) => bx(`${q.label} du jour`, <QuickRows f={reps} list={[q]} onPick={setForm} />)))}{s.v === 'q' && bx('Tes passages du jour', chips)}<div className="sx-crd">{crds}</div>{dts}</div> : <>
         <Seg c="sx-btab" label="Résumé" list={s.v === 'q' ? [['a', 'En clair'], ['b', 'En chiffres'], ['c', 'Variantes']] : [['a', 'En clair'], ['b', 'En chiffres']]} cur={b3} onPick={setBt} style={P.pt.width ? { left: P.pt.left, top: P.pt.top, width: P.pt.width } : undefined} />
-        <div className={cls('sx-pnl l', b3 === 'a' && 'on')} style={P.crd} aria-hidden={b3 !== 'a'}><div className="sx-crd">{crds}</div></div><div className={cls('sx-pnl', b3 === 'b' && 'on')} style={P.crd} aria-hidden={b3 !== 'b'}>{dts}</div>{s.v === 'q' && <div className={cls('sx-pnl qf-tab', b3 === 'c' && 'on')} style={P.crd} aria-hidden={b3 !== 'c'}>{forms}</div>}</>}
+        <div className={cls('sx-pnl l', b3 === 'a' && 'on')} style={P.crd} aria-hidden={b3 !== 'a'}><div className="sx-crd">{crds}</div></div><div className={cls('sx-pnl', b3 === 'b' && 'on')} style={P.crd} aria-hidden={b3 !== 'b'}>{dts}</div>{s.v === 'q' && <div className={cls('sx-pnl qf-tab', b3 === 'c' && 'on')} style={P.crd} aria-hidden={b3 !== 'c'}>{forms}{chips}</div>}</>}
       {pick}
     </div></div>
   )

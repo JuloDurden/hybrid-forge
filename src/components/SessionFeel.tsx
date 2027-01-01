@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import body from '../data/body.json'
 import { backPain, boColor, KIND_FR, kindOf, RPE0, rpeWord, zoneId, zoneName } from '../lib/bobos'
 import type { Feel } from '../lib/sessions'
+import { saveCuts } from '../lib/forms'
+import type { RepoConfig } from '../lib/github'
+import { SessionMix, type MixDraft } from './QuickMix'
 import { cls, useViewport } from './stage'
 import { Ic, Modal } from './ui'
 
@@ -38,14 +41,16 @@ function Figure({ side, v, onPick }: { side: Side; v: Record<string, number>; on
 const nums = Array.from({ length: 10 }, (_, i) => i + 1)
 const effC = (n: number) => (n <= 3 ? '#C8F26A' : n <= 6 ? '#FDBA74' : n <= 8 ? '#FF8B2B' : '#F87171')
 
-export function FeelModal(p: { open: boolean; onClose: () => void; title: string; min?: number | null; value?: Feel; onSave: (f: Feel) => Promise<unknown> }) { return p.open ? <Inner {...p} /> : null }
-function Inner({ onClose, title, min, value, onSave }: { onClose: () => void; title: string; min?: number | null; value?: Feel; onSave: (f: Feel) => Promise<unknown> }) {
+type Acts = { id: number | string; start: string }[]
+export function FeelModal(p: { open: boolean; onClose: () => void; title: string; min?: number | null; value?: Feel; onSave: (f: Feel) => Promise<unknown>; config: RepoConfig; acts?: Acts }) { return p.open ? <Inner {...p} /> : null }
+function Inner({ onClose, title, min, value, onSave, config, acts }: { onClose: () => void; title: string; min?: number | null; value?: Feel; onSave: (f: Feel) => Promise<unknown>; config: RepoConfig; acts?: Acts }) {
+  const mix = useRef<MixDraft>([])
   const { w } = useViewport(), phone = w < 760
   const [rpe, setRpe] = useState(value?.rpe ?? RPE0), [bo, setBo] = useState<Record<string, number>>(value?.bobos ?? {}), [note, setNote] = useState(value?.note ?? '')
   const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [err, setErr] = useState('')
   useEffect(() => { if (!value) return; setRpe(value.rpe ?? RPE0); setBo(value.bobos ?? {}); setNote(value.note ?? '') }, [value])
   const pick = (z: string) => setBo((o) => { const n = { ...o }; if (z in n) delete n[z]; else n[z] = kindOf(z) === 'm' ? 0 : 2; return n })
-  const save = () => { setBusy(true); setErr(''); onSave({ rpe, bobos: bo, note: note.trim(), pain: backPain(bo) }).then(onClose).catch((e: Error) => { setErr(e.message); setBusy(false) }) }
+  const save = () => { setBusy(true); setErr(''); onSave({ rpe, bobos: bo, note: note.trim(), pain: backPain(bo) }).then(() => (mix.current.length ? saveCuts(config, mix.current) : undefined)).then(onClose).catch((e: Error) => { setErr(e.message); setBusy(false) }) }
   const effort = <div className="fb-bx" key="e"><h3>Comment s’est passée la séance ?</h3><p className="fb-big">{rpe} <span style={{ color: effC(rpe) === '#C8F26A' ? 'var(--lime)' : 'var(--or2)' }}>{rpeWord(rpe)}</span></p>
     <div className="fb-ef" role="radiogroup" aria-label="Effort de 1 à 10">{nums.map((n) => <button key={n} role="radio" aria-checked={n === rpe} aria-label={`${n}, ${rpeWord(n)}`} onClick={() => setRpe(n)}><i style={{ height: `calc((100% - 28px) * ${(0.3 + 0.07 * n).toFixed(2)})`, background: n <= rpe ? effC(rpe) : undefined }} /><b>{n}</b></button>)}</div>
     <div className="fb-en"><small>Facile</small><small>Modéré</small><small>Difficile</small><small>Maximal</small></div></div>
@@ -57,13 +62,14 @@ function Inner({ onClose, title, min, value, onSave }: { onClose: () => void; ti
       <div className="fb-pk" role="radiogroup" aria-label={`Intensité, ${zoneName(z)}`}>{kindOf(z) === 'm' && <button role="radio" className="zero" aria-checked={v === 0} style={v === 0 ? { background: boColor(0), color: '#141416' } : undefined} onClick={() => setBo((o) => ({ ...o, [z]: 0 }))}>0, simple courbature</button>}{nums.map((n) => <button key={n} role="radio" aria-checked={n === v} style={n === v ? { background: boColor(v), color: '#141416' } : undefined} onClick={() => setBo((o) => ({ ...o, [z]: n }))}>{n}</button>)}</div></div>)}
     {L.some(([, v]) => v >= 7) && <p className="fb-sm wa">À ce niveau, prends l’avis d’un médecin ou d’un kiné avant de recharger la zone.</p>}</div>
   const free = <div className="fb-bx" key="n"><h3>Autre chose à noter ?</h3><textarea className="textarea" rows={3} aria-label="Note" placeholder="Matériel, sommeil, charge à reprendre…" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+  const how = acts?.length ? <SessionMix config={config} acts={acts} onChange={(d) => { mix.current = d }} /> : null
   const ok = <button className="hf-btn or" disabled={busy} onClick={save}>{busy ? 'Un instant…' : 'Enregistrer'}</button>
   const panes = [effort, bobo, free]
   return (
     <Modal open wide className="fb-md" onClose={onClose} title={`Bilan : ${title}`}>
       <header className="fb-h"><div><small>Bilan de séance{min ? `, ${min} min` : ''}</small><h2>{title}</h2></div><button className="hf-close" aria-label="Fermer" onClick={onClose}><Ic n="close" s={16} /></button></header>
       {phone && <div className="fb-st" aria-label={`Étape ${step + 1} sur 3`}>{panes.map((_, i) => <button key={i} aria-label={`Étape ${i + 1}`} className={cls(i <= step && 'on')} onClick={() => setStep(i)} />)}</div>}
-      <div className="fb-in">{phone ? <div className="fb-pn" key={step}>{panes[step]}</div> : <div className="fb-tw"><div>{effort}{free}<div className="fb-ft">{ok}<button className="hf-btn" onClick={onClose}>Plus tard</button></div><p className="fb-sm">Sans bilan, la séance compte comme normale : 5 sur 10, sans bobo.</p></div>{bobo}</div>}
+      <div className="fb-in">{phone ? <>{panes.map((x, i) => <div className="fb-pn" key={i} hidden={i !== step}>{x}{i === 0 && how}</div>)}</> : <div className="fb-tw"><div>{effort}{how}{free}<div className="fb-ft">{ok}<button className="hf-btn" onClick={onClose}>Plus tard</button></div><p className="fb-sm">Sans bilan, la séance compte comme normale : 5 sur 10, sans bobo.</p></div>{bobo}</div>}
         {err && <p className="fb-sm wa">{err}</p>}</div>
       {phone && <div className="fb-ft">{step ? <button className="hf-btn" onClick={() => setStep(step - 1)}>Retour</button> : null}{step < 2 ? <><button className="hf-btn or" onClick={() => setStep(step + 1)}>Suivant</button></> : ok}</div>}
     </Modal>

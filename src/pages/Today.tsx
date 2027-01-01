@@ -387,7 +387,7 @@ export function Today({ config, data }: { config: RepoConfig; data: AppData }) {
         </>}
       </div>
       {vary && (() => { const m = (run?.x ?? x).t.wod?.moves?.find((y) => y.key === vary); return m && <VaryModal m={m} when={s === 'set' ? `Série ${st!.n} sur ${c.n}` : M.title} onClose={() => setVary(null)} onPick={(n) => ctx.vary(run?.x ?? x, vary, n)} /> })()}
-      {bil && <FeelModal open onClose={() => setBil(null)} title={bil.t.title} min={bil.activity?.durationS ? Math.round(bil.activity.durationS / 60) : null} value={ctx.feelOf(bil)} onSave={async (f) => { await ctx.rate(bil, f); flash('Bilan enregistré.') }} />}
+      {bil && <FeelModal config={config} acts={bil.activity ? [bil.activity] : []} open onClose={() => setBil(null)} title={bil.t.title} min={bil.activity?.durationS ? Math.round(bil.activity.durationS / 60) : null} value={ctx.feelOf(bil)} onSave={async (f) => { await ctx.rate(bil, f); flash('Bilan enregistré.') }} />}
       <Modal open={rules} onClose={() => setRules(false)} title="Consignes" icon="info" color="#FF8B2B">
         {([
           ['clock', '#C8F26A', "Échauffement libre en plus si tu veux : 10 à 15 min de tapis, marche rapide, FC sous 130."],
